@@ -128,3 +128,7 @@ electron/                  Isolated Windows desktop wrapper
 - Version snapshots keep at most 100 per note and are throttled to approximately 30 seconds while editing. Markdown diffs do not separately visualize table-cell differences, but restoring a snapshot restores the entire structured note.
 - Browser data is scoped to the current origin/device. No cloud sync, encryption-at-rest, collaborative editing, or automatic external backups are implied. Export `.vlm` backups before clearing browser storage.
 - This is an implemented application and build scaffold, not a completed security audit or Windows release certification.
+
+## Vercel deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the included static `out/` deployment configuration, exact Vercel settings, and corrected commit identity.

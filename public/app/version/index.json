@@ -1,8 +1,10 @@
 {
-  "version": "1796412345323",
+  "version": "1796414147784",
   "files": {
-    "/404/index.html": "3e6da6e58081b168b824ae374e11ee5c28cdda1b85b381e372d444fd6d956d74",
-    "/404.html": "3e6da6e58081b168b824ae374e11ee5c28cdda1b85b381e372d444fd6d956d74",
+    "/404/index.html": "43191ff500ed11a5ec30e7e655820aacdc99b5ecb98a80f40aab804849cd52da",
+    "/404.html": "43191ff500ed11a5ec30e7e655820aacdc99b5ecb98a80f40aab804849cd52da",
+    "/_next/static/bvgO9wgJ9BVtNJMmjfIb1/_buildManifest.js": "793772d0c900cd7f6b049beb5e1ac131dabcf2e5470e10bbe9749aea77061697",
+    "/_next/static/bvgO9wgJ9BVtNJMmjfIb1/_ssgManifest.js": "678f6ce2cb80b1fe72fc67e7412be6e2ab6ada083111b64f7c40d35e3cba5e00",
     "/_next/static/chunks/255-a23b829258495bdd.js": "63a19586dc6713546a87f0f14c537af55af56615678ac95352713ca614a8f1e9",
     "/_next/static/chunks/300-986127d35f5a7de2.js": "f4dba6c8bdde7396e7399e2dfb82efdb020e55e7a352e3f48faf6653653c7720",
     "/_next/static/chunks/4bd1b696-409494caf8c83275.js": "d7fd4b1b9d7f818cc97ddd7b672944e523f23d36a2963d5769caf809141fb9e6",
@@ -29,15 +31,13 @@
     "/_next/static/chunks/polyfills-42372ed130431b0a.js": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
     "/_next/static/chunks/webpack-5689d135d21e3fe9.js": "f5fb370d51eb287fb4a1dbab49d7ad35573db0807ae00cf13fa7a0a28b3e1a6f",
     "/_next/static/css/f77f9cfecd0994de.css": "feaf5637d4856f21e042b94d0165a71497ac0ad6d12960ff8eb37846abc0cf62",
-    "/_next/static/uE3lRWx54sm6NHx0rjzZc/_buildManifest.js": "793772d0c900cd7f6b049beb5e1ac131dabcf2e5470e10bbe9749aea77061697",
-    "/_next/static/uE3lRWx54sm6NHx0rjzZc/_ssgManifest.js": "678f6ce2cb80b1fe72fc67e7412be6e2ab6ada083111b64f7c40d35e3cba5e00",
     "/icon-192.png": "81a0c156900bae87f77a3d20deafbe717e19e415d3de4d16c09230c06cb8b1d5",
     "/icon-512.png": "00287acfa7d11e0d7053a890c42316eed64f42cc1a111c16b68cf4cb4efa6e9d",
     "/icon.svg": "dfaf34448e1b5d19d46b0b5f8b3ae5752dc6eeb828e1700245aa34e06d789004",
-    "/index.html": "976e7aeeb09f70a3c6a64139e0e78ac6e955df8aa61fc411137d895f0f25408c",
-    "/index.txt": "ac39f4722b5bcfe95b2ecabebfed9f1489e5e21eede6f3c423e55a5f0ba31f49",
-    "/installer-preview/index.html": "6e893245fd9477e23b94e4b46bbc9a5e6640bca7b2a17429418a58e37bb2c80a",
-    "/installer-preview/index.txt": "93cfb59cd17c092c85a563e3ca4905bc89ad986036929ac8ef25cd8afef36051",
+    "/index.html": "1b106603b015d2172787e3e10db20fc2fb7b8d64267b38e30df4b8433ae75207",
+    "/index.txt": "8626af528e238dedcd0ceeac814de218f8c947952a07426ce42dbee4074dcc23",
+    "/installer-preview/index.html": "844e44a6465b4170352916710c54b6cfb1c6b9d74e5e4c7671baa3af873f92c0",
+    "/installer-preview/index.txt": "03532bf3f4b34bd3b425a516afe1c756c2874d7fa79ea44f5cb11ac42a7446ef",
     "/manifest.json": "6ece92b897ed4a6f12d43c04c5a09d03d808d2ad763279a39bfe2f7173f4107a"
   }
 }
