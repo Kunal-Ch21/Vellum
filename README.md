@@ -1,0 +1,130 @@
+# Vellum
+
+**A little space for big ideas.** A local-first notes studio for the web, Android via installable PWA, and Windows via Electron.
+
+## Run
+
+Use **Node.js 22.12+** (the Windows packaging toolchain requires it).
+
+```sh
+npm ci
+npm run dev                  # http://localhost:3000
+```
+
+The development server binds to `0.0.0.0` and permits the Arena preview host. No API keys, account, backend, CDN fonts, or external graphing services are required.
+
+```sh
+npm run typecheck
+npm run test                 # binary, formula, graph expression, and CSS safety tests
+npm run build                # Next static export, then SHA-256 asset manifest
+npm start                    # production static server, default port 3000
+```
+
+Set `PORT=3001` to change the production port. `npm start` serves `/app/version` as JSON. Static-only hosts can serve `/app/version/index.json`; the updater uses that portable URL.
+
+### Browser tests
+
+```sh
+npx playwright install --with-deps chromium
+PORT=3001 npm start
+# In another terminal:
+npm run test:e2e
+node scripts/export-test.mjs
+node scripts/offline-test.mjs
+```
+
+`VELLUM_TEST_URL` overrides the main smoke test URL. Tests use an isolated browser profile; they do not touch your real notes. Service workers are deliberately disabled in editor smoke tests, and tested separately in the offline test.
+
+## A tour
+
+- **Editor:** Tiptap, selection formatting bubble, desktop formatting strip, mobile bottom toolbar, headings, bold/italic/underline/strike, lists, checklists, quotes, links, images, files, dividers, and collapsible toggle blocks. All insertion and formatting have UI controls.
+- **Insert:** type `/` for a searchable, keyboard-navigable block menu. `[[` opens wiki-link autocomplete. Wiki links resolve to other notes; backlinks collect at the bottom.
+- **Modes:** Formatted, Markdown, Split, Read only. Raw Markdown synchronizes in both directions. Split stacks on small phones. Read-only removes editing controls and sets titles, table cells, equations, and the editor to non-editable, avoiding soft keyboard activation.
+- **Code:** lowlight syntax highlighting, auto-detection, language selector, line numbers, copy button. Notes do **not** execute code.
+- **Data:** editable tables with cell selection and formula bar. Supports `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, ranges, references, and arithmetic, with circular-reference detection. Add rows with the table footer. Chart blocks bind to a table using their source dropdown and switch between bar, line, area, and pie.
+- **Graphs:** a self-contained SVG coordinate plane (no external Desmos dependency), multiple explicit `y = f(x)` expressions, an `a` slider, zoom, drag-to-pan, and coordinate tracing. Try `sin(x) * x` or `a * x^2`. Mathematical expressions are parsed through a restricted mathjs AST, not JavaScript evaluation.
+- **Organization:** nested folders, pinned notes, tags, title/body/tag/code search, in-note find and replace with previous/next navigation, heading outline drawer, automatic snapshots with text diff and full-note restore, and 30-day trash.
+- **Themes:** Paper Light, Midnight OLED, Sepia, Nord. Settings also include typeface, spellcheck, saved export defaults, and a CSS editor/upload panel. Custom styles are parsed, selector-scoped to the note canvas, and rejected if they contain imports, URL loads, escapes, executable legacy CSS, unsafe at-rules, or overlay positioning.
+- **Exports:** `.vlm`, `.pdf`, `.docx`, `.md`, `.html`, `.txt`. Image, attachment, and theme preferences are saved in Settings. Attached binary files can be embedded in Vellum/PDF; otherwise attachment blocks remain lightweight reference cards.
+- **Import:** use the note's `…` menu to import `.vlm`, `.md`, or `.txt`.
+- **Shortcuts:** Ctrl/⌘ K global search, Ctrl/⌘ N new note, Ctrl/⌘ F in-note find. Native editor shortcuts also work.
+
+## Binary container
+
+`lib/vlmBinary.ts` uses this little-endian format:
+
+| Segment               | Format                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Magic header          | 8 bytes: `56 4c 4d 30 31 01 00 00` (`VLM01`, version 1, reserved)                                          |
+| Note stream           | fflate-compressed JSON containing Markdown and structured table/graph metadata                             |
+| Asset streams         | Raw binary bytes, deduplicated by SHA-256                                                                  |
+| Cross-reference table | UTF-8 JSON with stream offset/length/hash, unique asset offsets/lengths/hashes, and named asset references |
+| Footer                | 8-byte XREF offset + 8-byte XREF length + 8-byte `VLMXREF1` signature                                      |
+
+Embedded image data URLs are replaced by asset IDs in the compressed note stream, avoiding duplicate base64 payloads. They are hydrated when displaying the note.
+
+`VlmReader.open(blob)` reads only the header, footer, index, and compressed note stream with `Blob.slice()`. `getAsset(id)` reads and verifies one asset on demand. The UI's `importVlm()` validates all checksums sequentially before accepting a file, but keeps non-image attachments as Blob-backed lazy references in IndexedDB rather than materializing all of them. Displayed images are hydrated. Full validation necessarily scans attachment bytes; Web Crypto SHA-256 temporarily holds one asset at a time. `readVlm()` is an intentionally eager convenience API for tests and consumers that want a complete in-memory document.
+
+The importer checks signatures, integer boundaries, non-overlapping offsets, asset references, document/table/graph structure, and SHA-256 checksums. Note decompression is streamed with a 20 MB retained-output limit. Checksums detect corruption; they are **not** a cryptographic signature proving the publisher's identity.
+
+## PWA and hash-manifest updates
+
+- `public/manifest.json` and generated 192/512px icons support browser installation. On Android, install through Chrome's **Install app / Add to Home screen**. This project does not produce an Android APK.
+- `scripts/generate-version.mjs` runs in `postbuild`, hashes exported assets, and generates `public/app/version/index.json` plus the production `/app/version` representation.
+- `public/sw.js` stages verified resources in a new cache, copies unchanged resources from the old cache without downloading them, omits deleted paths, and commits using a single metadata pointer.
+- First cache warmup is silent. Subsequent versions display a non-blocking refresh banner. Activation is acknowledged over a MessageChannel before reload.
+- A previous cache is retained until the new app acknowledges a successful boot; reported errors or an unconfirmed failed navigation trigger rollback.
+- The service worker is **production-only** to avoid caching development hot-reload assets. Verify offline use with `npm run build && npm start` on HTTPS or localhost. Browser-controlled installation and persistent storage policies still apply.
+
+## Windows desktop and installer
+
+```sh
+# Develop with npm run dev running in another terminal:
+# PowerShell:
+$env:VELLUM_DEV_URL = 'http://localhost:3000'
+npm run electron:dev
+
+# Build the installer on Windows with Node 22.12+:
+npm run dist:win
+```
+
+The packaging command prepares `build/installer.nsh`, branded BMP sidebar/header artwork, and the ICO from the persistent `packaging/` source files, then compiles the web app and Electron wrapper and invokes electron-builder. The unsigned `.exe` is written to `release/`. A Windows workflow is included in `.github/workflows/windows.yml`.
+
+The Electron wrapper has a frameless titlebar, context-isolated/sandboxed preload, disabled Node integration, a restricted local-content protocol, allowlisted IPC channels, external-link handling, single-instance behavior, and `.vlm` open-file delivery. The NSIS setup adds a branded welcome/finish experience and interactive options for directory, `.vlm` registry association, desktop/Start Menu shortcuts, and initial theme. The selected theme is saved as `resources/initial-config.json` and applied on the first run, without overriding later user settings.
+
+**`/installer-preview/`** is an interactive browser design preview. It never changes your filesystem or Windows Registry. The real installer uses branded native NSIS pages and the same choices; it is not a pixel-identical webview of that preview.
+
+**Native verification boundary:** TypeScript compilation of `electron/main.ts` and `preload.ts` is verified here. The `.exe` has not been compiled, signed, installed, or exercised on Windows in this Linux environment. Run the supplied Windows workflow and test association/uninstall behavior before shipping. Code signing is intentionally not configured; an unsigned installer may trigger SmartScreen.
+
+## Project map
+
+```text
+app/                       Next.js routes, responsive themes and styles
+components/Studio.tsx      Workspace, navigation, IndexedDB persistence
+components/Editor.tsx      Tiptap, slash/wiki menus, raw sync, formatting
+components/DataBlocks.tsx  Formula tables, table-bound Recharts blocks
+components/Graph.tsx       Local pan/zoom/trace function plotter
+components/Modals.tsx      Search, export, themes, history, trash
+lib/db.ts                  Dexie schema and trash retention
+lib/formulas.ts            Spreadsheet formulas and restricted graph parser
+lib/cssSanitizer.ts        Parsed, scoped custom CSS validation
+lib/vlmBinary.ts           Binary reader/writer, lazy asset resolution
+lib/exporter.ts            Six local export formats
+lib/otaUpdater.ts          Service-worker registration and update signaling
+public/sw.js               Integrity-checked transactional delta cache
+scripts/                   Build manifest, static server, browser checks
+packaging/                 Persistent NSIS source and branded artwork
+build/                     Recreated installer resources (generated)
+electron/                  Isolated Windows desktop wrapper
+```
+
+## Practical boundaries
+
+- PDF output is rasterized/paginated with html2canvas + pdf-lib, not a selectable-text/typesetting engine. Binary attachments are native PDF attachments when enabled.
+- DOCX is a portable text/heading/image representation, with data tables represented as aligned row text and charts rasterized. It is not a lossless Word round trip of the interactive editor. HTML and Markdown preserve the relevant text; custom block HTML contains Vellum IDs, so `.vlm` is the lossless format for editable structured data.
+- Current-theme export preserves palette and permitted custom canvas styles; cross-format pixel fidelity is not guaranteed. Images are PNG/JPEG-friendly in DOCX.
+- Graphs currently support explicit functions of `x`, one named variable `a`, and listed standard functions; not implicit equations, arbitrary slider variables, or a full symbolic CAS.
+- Tables have fixed columns per block and an add-row UI; they are not a complete Excel implementation. Standard aggregations and arithmetic work; nested aggregate functions and cross-table formulas are not supported.
+- Version snapshots keep at most 100 per note and are throttled to approximately 30 seconds while editing. Markdown diffs do not separately visualize table-cell differences, but restoring a snapshot restores the entire structured note.
+- Browser data is scoped to the current origin/device. No cloud sync, encryption-at-rest, collaborative editing, or automatic external backups are implied. Export `.vlm` backups before clearing browser storage.
+- This is an implemented application and build scaffold, not a completed security audit or Windows release certification.

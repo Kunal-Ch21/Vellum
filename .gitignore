@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+dist
+release
+electron-dist
+*.tsbuildinfo
+
+test-results

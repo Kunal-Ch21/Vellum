@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeVlm, readVlm, VlmReader } from '../lib/vlmBinary';
+import { evaluateCell, compileExpression } from '../lib/formulas';
+import { sanitizeCSS } from '../lib/cssSanitizer';
+import { seedNotes } from '../lib/seed';
+
+test('formulas: range aggregates, arithmetic, references, and cycles', () => {
+  const rows = [
+    ['1', '2'],
+    ['3', '4'],
+    ['=SUM(A1:B2)', '=AVERAGE(A1:B2)'],
+    ['=MIN(A1:B2)', '=MAX(A1:B2)'],
+    ['=COUNT(A1:B2)', '=A1+B2*2'],
+    ['=A6', ''],
+  ];
+  assert.equal(evaluateCell(rows, 2, 0), 10);
+  assert.equal(evaluateCell(rows, 2, 1), 2.5);
+  assert.equal(evaluateCell(rows, 3, 0), 1);
+  assert.equal(evaluateCell(rows, 3, 1), 4);
+  assert.equal(evaluateCell(rows, 4, 0), 4);
+  assert.equal(evaluateCell(rows, 4, 1), 9);
+  assert.equal(evaluateCell(rows, 5, 0), '#CYCLE!');
+});
+test('math expressions are mathematical only', () => {
+  assert.equal(compileExpression('y = a * x^2')(3, 2), 18);
+  assert.equal(compileExpression('sin(x) * x')(0, 1), 0);
+  assert.throws(() => compileExpression('import("evil")'));
+  assert.throws(() => compileExpression('a = 5'));
+});
+test('CSS selectors are scoped; unsafe styles are rejected', () => {
+  const css = sanitizeCSS(
+    'h2, p:hover { color: red; } @media (min-width: 600px) { p { font-size: 20px; } }',
+  );
+  assert.match(css, /\.vellum-theme-scope h2/);
+  assert.match(css, /\.vellum-theme-scope\s+p:hover/);
+  assert.throws(() => sanitizeCSS('@import "https://example.org/evil.css";'));
+  assert.throws(() => sanitizeCSS('p { background: u/**/rl(https://example.org/x); }'));
+  assert.throws(() => sanitizeCSS('p { width: expression(alert(1)); }'));
+  assert.throws(() => sanitizeCSS('p { position: fixed; }'));
+  assert.throws(() => sanitizeCSS('@font-face { src: "https://example.org/x"; }'));
+});
+test('VLM round trip, binary deduplication, and lazy assets', async () => {
+  const note = structuredClone(seedNotes[0]);
+  const bytes = new Uint8Array([1, 2, 3, 255, 0, 90]);
+  note.assets = [
+    { id: 'a', name: 'one.bin', mime: 'application/octet-stream', image: false, bytes },
+    { id: 'b', name: 'two.bin', mime: 'application/octet-stream', image: false, bytes },
+  ];
+  const binary = await writeVlm(note);
+  assert.deepEqual([...binary.slice(0, 8)], [86, 76, 77, 48, 49, 1, 0, 0]);
+  const reader = await VlmReader.open(new Blob([binary]));
+  assert.equal(reader.assetCount, 2);
+  assert.equal(reader.note.assets.length, 0);
+  const back = await reader.materialize();
+  assert.equal(back.content, note.content);
+  assert.equal(back.assets.length, 2);
+  assert.deepEqual(back.assets[0].bytes, bytes);
+  const tail = new DataView(binary.buffer, binary.length - 24);
+  const offset = Number(tail.getBigUint64(0, true));
+  const length = Number(tail.getBigUint64(8, true));
+  const index = JSON.parse(new TextDecoder().decode(binary.slice(offset, offset + length)));
+  assert.equal(Object.keys(index.assets).length, 1);
+});
+test('VLM rejects invalid magic, offsets, and checksum corruption', async () => {
+  await assert.rejects(() => readVlm(new Blob(['not a note'])));
+  const binary = await writeVlm(structuredClone(seedNotes[0]));
+  const head = binary.slice();
+  head[0] = 0;
+  await assert.rejects(() => VlmReader.open(new Blob([head])), /magic/);
+  const corrupt = binary.slice();
+  corrupt[20] ^= 255;
+  await assert.rejects(() => VlmReader.open(new Blob([corrupt])), /checksum/);
+  const badOffset = binary.slice();
+  new DataView(badOffset.buffer).setBigUint64(badOffset.length - 24, 1n, true);
+  await assert.rejects(() => VlmReader.open(new Blob([badOffset])), /boundaries/);
+});
+test('VLM validates attachment hashes before importing', async () => {
+  const note = structuredClone(seedNotes[0]);
+  note.assets = [
+    {
+      id: 'x',
+      name: 'x.bin',
+      mime: 'application/octet-stream',
+      image: false,
+      bytes: new Uint8Array([90, 91, 92]),
+    },
+  ];
+  const binary = await writeVlm(note);
+  const tail = new DataView(binary.buffer, binary.length - 24);
+  const offset = Number(tail.getBigUint64(0, true));
+  const index = JSON.parse(new TextDecoder().decode(binary.slice(offset, binary.length - 24)));
+  const asset = Object.values(index.assets)[0] as { offset: number };
+  binary[asset.offset] = 0;
+  const reader = await VlmReader.open(new Blob([binary]));
+  assert.equal(reader.note.title, note.title);
+  await assert.rejects(() => reader.materialize(), /checksum/i);
+});
+test('VLM stores image bytes only once and rehydrates Markdown references', async () => {
+  const note = structuredClone(seedNotes[0]);
+  note.assets = [
+    {
+      id: 'img',
+      name: 'pixel.png',
+      mime: 'image/png',
+      image: true,
+      bytes: new Uint8Array([1, 2, 3]),
+    },
+  ];
+  note.content = '![pixel](data:image/png;base64,AQID)\n\n![again](data:image/png;base64,AQID)';
+  const bytes = await writeVlm(note);
+  const reader = await VlmReader.open(new Blob([bytes]));
+  assert.ok(!reader.note.content.includes('data:image'));
+  assert.match(reader.note.content, /vellum-asset:img/);
+  const restored = await reader.materialize();
+  assert.equal(restored.content, note.content);
+});
+test('safe importing retains heavy attachments lazily in the original Blob', async () => {
+  const { importVlm, resolveAsset } = await import('../lib/vlmBinary');
+  const note = structuredClone(seedNotes[0]);
+  const data = new Uint8Array(1024 * 1024).fill(42);
+  note.assets = [
+    { id: 'heavy', name: 'large.bin', mime: 'application/octet-stream', image: false, bytes: data },
+  ];
+  const binary = await writeVlm(note);
+  const imported = await importVlm(new Blob([binary]));
+  assert.equal(imported.assets[0].bytes.length, 0);
+  assert.equal(imported.assets[0].lazy, true);
+  assert.ok(imported.container instanceof Blob);
+  assert.deepEqual((await resolveAsset(imported, imported.assets[0])).bytes, data);
+  const roundTrip = await readVlm(new Blob([await writeVlm(imported)]));
+  assert.deepEqual(roundTrip.assets[0].bytes, data);
+});
