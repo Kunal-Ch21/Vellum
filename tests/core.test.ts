@@ -131,3 +131,37 @@ test('safe importing retains heavy attachments lazily in the original Blob', asy
   const roundTrip = await readVlm(new Blob([await writeVlm(imported)]));
   assert.deepEqual(roundTrip.assets[0].bytes, data);
 });
+
+test('keyboard shortcuts match exact modifiers, shifted digits, and context menu keys', async () => {
+  const { matchesShortcut, shortcuts } = await import('../lib/shortcuts');
+  const key = (patch: Record<string, unknown>) =>
+    ({
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      key: '',
+      code: '',
+      ...patch,
+    }) as KeyboardEvent;
+  assert.equal(matchesShortcut(key({ ctrlKey: true, key: 'k', code: 'KeyK' }), 'Mod+K'), true);
+  assert.equal(matchesShortcut(key({ metaKey: true, key: 'k', code: 'KeyK' }), 'Mod+K'), true);
+  assert.equal(
+    matchesShortcut(key({ ctrlKey: true, altKey: true, key: 'k', code: 'KeyK' }), 'Mod+K'),
+    false,
+  );
+  assert.equal(
+    matchesShortcut(
+      key({ ctrlKey: true, shiftKey: true, key: '!', code: 'Digit1' }),
+      'Mod+Shift+1',
+    ),
+    true,
+  );
+  assert.equal(
+    matchesShortcut(key({ shiftKey: true, key: 'F10', code: 'F10' }), 'Shift+F10'),
+    true,
+  );
+  assert.equal(matchesShortcut(key({ ctrlKey: true, key: '/', code: 'Slash' }), 'Mod+/'), true);
+  assert.equal(new Set(shortcuts.map((s) => s.keys)).size, shortcuts.length);
+  assert.ok(shortcuts.length >= 45);
+});

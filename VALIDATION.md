@@ -14,3 +14,17 @@ Completed in the provided Linux workspace:
 Windows boundary: Electron source compilation was checked, but Windows NSIS compilation, executable signing, registry changes, actual installation/uninstallation, and native file association were not exercised here. No compiled `.exe` is included. Use `npm run dist:win` on Node 22.12+ on Windows, or run the included Windows build workflow.
 
 Additional implementation boundaries and exact test commands are documented in README.md. Offline browser behavior and local persistence remain subject to browser storage policies; export backups of important notes.
+
+## Vellum 1.1 visual and interaction update
+
+Revalidated after the glass UI, logo refresh, context menus, fullscreen workspace, and shortcut catalog changes:
+
+- TypeScript and Electron main/preload compilation passed.
+- 9 core tests passed, including exact shortcut modifier matching and uniqueness.
+- Production build passed; the regenerated manifest contains 42 hashed assets.
+- Dedicated `test:ui` Chromium checks passed for non-active note context actions, editor insertion submenu, data-block shortcuts, fullscreen edit/read, read-only context restrictions, absence of the removed message, all four mode shortcuts, searchable shortcut reference, sidebar collapse, context popup bounds, keyboard navigation, mobile layout/fullscreen, and logo loading. No page errors.
+- Existing editor/data/theme/history/trash/import-export smoke test passed again.
+- Actual MD, HTML, TXT, DOCX, and PDF files were generated and signature-checked; VLM generation was checked by the main smoke test.
+- Production offline reload passed again with the local font, refreshed icons, and stylesheet cached.
+
+The new note fullscreen is intentionally an app-viewport focus workspace, not browser/OS fullscreen. Clipboard menu actions remain subject to browser permissions, and native text-input context menus are preserved. Keyboard combinations reserved by the OS/browser may require using their equivalent UI controls.

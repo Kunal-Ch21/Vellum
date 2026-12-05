@@ -485,6 +485,88 @@ export default function Editor({
     setMatchIndex(i);
     editor.chain().setTextSelection(matches[i]).scrollIntoView().run();
   };
+  useEffect(() => {
+    const handle = async (event: Event) => {
+      if (!editor) return;
+      const id = (event as CustomEvent<string>).detail;
+      if (id.startsWith('insert:')) {
+        run(id.slice(7));
+        return;
+      }
+      const name = id.replace('format:', '');
+      const { from, to } = editor.state.selection;
+      if (name === 'copy' || name === 'cut') {
+        const text = editor.state.doc.textBetween(from, to, '\n');
+        if (!text) {
+          notify('Select some text first.');
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          if (name === 'cut' && editor.isEditable)
+            editor.chain().focus().deleteRange({ from, to }).run();
+          notify(name === 'cut' ? 'Selection cut.' : 'Selection copied.');
+        } catch {
+          notify('Clipboard permission was denied. Use Ctrl/Cmd+C instead.');
+        }
+        return;
+      }
+      if (name === 'select-all') {
+        editor.chain().focus().selectAll().run();
+        return;
+      }
+      if (!editor.isEditable) return;
+      if (name === 'paste') {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text) editor.chain().focus().insertContent(text).run();
+        } catch {
+          notify('Use Ctrl/Cmd+V to paste, or grant clipboard permission.');
+        }
+        return;
+      }
+      const c = editor.chain().focus();
+      switch (name) {
+        case 'bold':
+          c.toggleBold().run();
+          break;
+        case 'italic':
+          c.toggleItalic().run();
+          break;
+        case 'underline':
+          c.toggleUnderline().run();
+          break;
+        case 'strike':
+          c.toggleStrike().run();
+          break;
+        case 'undo':
+          c.undo().run();
+          break;
+        case 'redo':
+        case 'redo-alt':
+          c.redo().run();
+          break;
+        case 'paragraph':
+          c.setParagraph().run();
+          break;
+        case 'bullet':
+          c.toggleBulletList().run();
+          break;
+        case 'ordered':
+          c.toggleOrderedList().run();
+          break;
+        case 'link': {
+          const url = prompt('Link URL (https://…)');
+          if (url && /^https?:\/\//i.test(url))
+            c.extendMarkRange('link').setLink({ href: url }).run();
+          else if (url) notify('Please use an http:// or https:// link.');
+          break;
+        }
+      }
+    };
+    window.addEventListener('vellum:editor-action', handle);
+    return () => window.removeEventListener('vellum:editor-action', handle);
+  });
   if (!editor)
     return (
       <div className="editor-loading">

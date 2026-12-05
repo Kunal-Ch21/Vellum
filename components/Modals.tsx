@@ -218,7 +218,7 @@ export function ExportCheckboxes({
 }
 export const themes: { id: Theme; name: string; bg: string; ink: string; accent: string }[] = [
   { id: 'paper', name: 'Paper Light', bg: '#fafbf8', ink: '#26372f', accent: '#397f70' },
-  { id: 'midnight', name: 'Midnight OLED', bg: '#111614', ink: '#dce5de', accent: '#80b8a2' },
+  { id: 'midnight', name: 'Midnight OLED', bg: '#11141d', ink: '#e3e8f2', accent: '#64d7eb' },
   { id: 'sepia', name: 'Sepia', bg: '#f3ead8', ink: '#67523d', accent: '#9d784c' },
   { id: 'nord', name: 'Nord', bg: '#2e3440', ink: '#eceff4', accent: '#88c0d0' },
 ];

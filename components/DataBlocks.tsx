@@ -127,7 +127,7 @@ export function TableBlock({ node }: NodeViewProps) {
     </NodeViewWrapper>
   );
 }
-const COLORS = ['#3f8877', '#80b7a4', '#c9aa74', '#8c9aad', '#ada3bd', '#86a9b5'];
+const COLORS = ['#60bfdb', '#8d9ce5', '#a990d7', '#67bbb0', '#d7b17d', '#86a9d5'];
 export function ChartBlock({ node, updateAttributes }: NodeViewProps) {
   const { note, mode } = useStudio();
   const table = note.tables.find((t) => t.id === node.attrs.id) || note.tables[0];

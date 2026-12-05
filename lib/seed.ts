@@ -6,8 +6,8 @@ export const seedFolders: Folder[] = [
 ];
 const graph = {
   equations: [
-    { id: 'e1', expression: 'sin(x) * x', color: '#397f7b', visible: true },
-    { id: 'e2', expression: 'a * cos(x)', color: '#c5955f', visible: false },
+    { id: 'e1', expression: 'sin(x) * x', color: '#5cceea', visible: true },
+    { id: 'e2', expression: 'a * cos(x)', color: '#ad91f5', visible: false },
   ],
   a: 1,
 };

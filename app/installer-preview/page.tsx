@@ -49,7 +49,7 @@ export default function InstallerPreview() {
       <section className="installer-window">
         <div className="installer-titlebar">
           <span>
-            <img src="/icon.svg" alt="" /> Vellum Setup
+            <img src="/vellum-logo.webp" alt="" /> Vellum Setup
           </span>
           <div>
             <Minus size={13} />
@@ -59,7 +59,7 @@ export default function InstallerPreview() {
         <div className="installer-interior">
           <aside className="installer-sidebar">
             <div className="installer-logo">
-              <img src="/icon.svg" alt="Vellum" />
+              <img src="/vellum-logo.webp" alt="Vellum" />
               <span>vellum.</span>
             </div>
             <div className="installer-story">
@@ -223,7 +223,7 @@ export default function InstallerPreview() {
             )}
             {step === 2 && (
               <div className="installer-step-body installer-progress">
-                <img src="/icon.svg" alt="Vellum" />
+                <img src="/vellum-logo.webp" alt="Vellum" />
                 <h2>
                   A little space.
                   <br />

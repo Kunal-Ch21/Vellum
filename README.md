@@ -132,3 +132,15 @@ electron/                  Isolated Windows desktop wrapper
 ## Vercel deployment
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the included static `out/` deployment configuration, exact Vercel settings, and corrected commit identity.
+
+## Glass workspace update (1.1)
+
+The default workspace now uses a midnight glass palette, cyan/lavender accents, locally bundled Inter typography (OFL license in `public/fonts`), custom-themed scrollbars, and reduced-motion-aware transitions. All four original themes remain available. Existing pre-update Paper defaults are migrated once to the new visual default; subsequent theme and typeface choices remain persistent.
+
+- **Right-click menus:** note rename/pin/duplicate/export/history/trash; folder creation/rename; editor copy/cut/paste/select-all/formatting and an insertion submenu. Native text-field menus are intentionally retained for cell values, titles, and raw Markdown. Clipboard permissions may require Ctrl/Cmd+C/V instead of a menu action.
+- **Note-only fullscreen:** click the expand icon in the top bar or press **Ctrl/Cmd+Shift+F**. The note fills the app viewport without browser fullscreen permission, with an independent **Edit / Read** switch. Escape exits fullscreen without changing the chosen view mode. The old read-only message is removed entirely.
+- **Keyboard reference:** **Ctrl/Cmd+/** opens a searchable catalog of 50 shortcuts. **Shift+F10** opens the custom context menu. Modes use **Ctrl/Cmd+Shift+1–4**; heading levels use **Ctrl/Cmd+Alt+1–3**. Data blocks use **Ctrl/Cmd+Alt+T/C/G** for table/chart/graph. The sidebar toggles with **Ctrl/Cmd+\\**. OS/browser-reserved combinations may not be delivered to web apps; UI actions remain available.
+- **Enhanced logo:** based on the user-supplied V mark, with a polished cyan/blue material finish. Web, PWA, preview, favicon and Windows ICO assets use the refreshed identity. The full-resolution generated source is retained in `branding/` and a small transparent WebP is used in the interface.
+- **Export compatibility:** modern CSS Color 4 values are normalized only inside the screenshot export clone so PDF/DOCX canvas rendering keeps working; the live app retains its glossy styles.
+
+`npm run test:ui` exercises the redesign, context actions, fullscreen edit/read locking, shortcuts, popup bounds, responsive mobile toolbar, and logo loading against a production server on port 3001.

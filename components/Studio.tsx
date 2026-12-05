@@ -50,6 +50,23 @@ import {
   Globe,
   Minus,
   Square,
+  Maximize2,
+  Minimize2,
+  Keyboard,
+  Copy,
+  Clipboard,
+  Scissors,
+  Bold,
+  Italic,
+  Underline,
+  Pencil,
+  Table2,
+  ChartNoAxesColumnIncreasing,
+  Image as ImageIcon,
+  Paperclip,
+  ListTodo,
+  Quote,
+  Heading2,
 } from 'lucide-react';
 import type { Editor as EditorType } from '@tiptap/core';
 import type { Note, Folder as FolderType, Settings, Mode } from '@/lib/types';
@@ -61,6 +78,9 @@ import { sanitizeCSS } from '@/lib/cssSanitizer';
 import { registerUpdater, applyUpdate } from '@/lib/otaUpdater';
 import { StudioContext } from './StudioContext';
 import Graph from './Graph';
+import ContextMenu, { type MenuItem } from './ContextMenu';
+import ShortcutsModal from './ShortcutsModal';
+import { shortcuts, matchesShortcut, dispatchEditorAction } from '@/lib/shortcuts';
 import { ExportModal, SettingsModal, SearchModal, HistoryModal, TrashModal } from './Modals';
 const Editor = dynamic(() => import('./Editor'), {
   ssr: false,
@@ -98,9 +118,9 @@ export default function Studio() {
     [saved, setSaved] = useState(true),
     [sidebar, setSidebar] = useState(false),
     [graphMobile, setGraphMobile] = useState(false),
-    [modal, setModal] = useState<'export' | 'settings' | 'search' | 'history' | 'trash' | null>(
-      null,
-    ),
+    [modal, setModal] = useState<
+      'export' | 'settings' | 'search' | 'history' | 'trash' | 'shortcuts' | null
+    >(null),
     [outlineOpen, setOutlineOpen] = useState(false),
     [findOpen, setFindOpen] = useState(false),
     [toast, setToast] = useState(''),
@@ -114,6 +134,14 @@ export default function Studio() {
     [stats, setStats] = useState({ words: 0, chars: 0 }),
     [installPrompt, setInstallPrompt] = useState<Event | null>(null),
     [isDesktop, setIsDesktop] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [context, setContext] = useState<{
+    x: number;
+    y: number;
+    kind: 'note' | 'editor' | 'folder' | 'workspace';
+    id?: string;
+  } | null>(null);
   const importRef = useRef<HTMLInputElement>(null),
     lastSnapshots = useRef<Record<string, number>>({}),
     notesRef = useRef(notes),
@@ -240,6 +268,13 @@ export default function Studio() {
           setSettings({
             ...defaultSettings,
             ...s,
+            theme:
+              !localStorage.getItem('vellum-glass-v2') && s.theme === 'paper'
+                ? 'midnight'
+                : s.theme,
+            editorFont: !localStorage.getItem('vellum-glass-v2')
+              ? 'sans'
+              : (s.editorFont ?? defaultSettings.editorFont),
             exportOptions: { ...defaultSettings.exportOptions, ...s.exportOptions },
           });
         } else if (window.vellumDesktop) {
@@ -247,6 +282,7 @@ export default function Studio() {
           if (['paper', 'midnight', 'sepia', 'nord'].includes(theme ?? ''))
             setSettings({ ...defaultSettings, theme: theme as Settings['theme'] });
         }
+        localStorage.setItem('vellum-glass-v2', 'true');
       } catch {
         notify('Browser storage is unavailable. Keep an export of your work.');
       } finally {
@@ -319,25 +355,14 @@ export default function Studio() {
       ?.setAttribute('spellcheck', String(settings.spellcheck));
   }, [settings, activeId, ready, editor]);
   useEffect(() => {
-    const fn = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key === 'k') {
-          e.preventDefault();
-          setModal('search');
-        }
-        if (e.key === 'n') {
-          e.preventDefault();
-          createNote(note.folder);
-        }
-        if (e.key === 'f') {
-          e.preventDefault();
-          setFindOpen((v) => !v);
-        }
-      }
+    const update = () => {
+      const aside = document.querySelector<HTMLElement>('aside.sidebar');
+      if (aside) aside.inert = focusMode || (innerWidth <= 760 ? !sidebar : sidebarHidden);
     };
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [createNote, note.folder]);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [sidebar, sidebarHidden, focusMode]);
   useEffect(() => {
     const save = () => {
       if (readyRef.current) void db.notes.bulkPut(notesRef.current);
@@ -361,20 +386,298 @@ export default function Studio() {
       notify('A little more room to grow.');
     }
   };
-  const deleteNote = async () => {
+  const deleteNote = async (target: Note = note) => {
     await db.snapshots.add({
-      noteId: note.id,
-      title: note.title,
-      content: note.content,
-      note: structuredClone(note),
+      noteId: target.id,
+      title: target.title,
+      content: target.content,
+      note: structuredClone(target),
       createdAt: Date.now(),
     });
-    const remaining = notes.filter((n) => n.id !== note.id && !n.deletedAt);
-    setNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, deletedAt: Date.now() } : n)));
-    if (remaining.length) setActiveId(remaining[0].id);
-    else createNote();
+    const remaining = notes.filter((n) => n.id !== target.id && !n.deletedAt);
+    setNotes((prev) => prev.map((n) => (n.id === target.id ? { ...n, deletedAt: Date.now() } : n)));
+    if (target.id === note.id) {
+      if (remaining.length) setActiveId(remaining[0].id);
+      else createNote();
+    }
     setMore(false);
-    notify('Moved to Trash. You have 30 days to change your mind.');
+    notify('Moved to Trash. Restore it anytime within 30 days.');
+  };
+  const perform = (id: string, targetId?: string) => {
+    const target = notes.find((n) => n.id === targetId) ?? note;
+    if (id.startsWith('insert:') || id.startsWith('format:')) {
+      if (mode === 'readonly' && !['format:copy', 'format:select-all'].includes(id)) {
+        notify('Switch to an editing mode to make changes.');
+        return;
+      }
+      dispatchEditorAction(id);
+      return;
+    }
+    if (['formatted', 'raw', 'split', 'readonly'].includes(id)) {
+      setMode(id as Mode);
+      return;
+    }
+    switch (id) {
+      case 'context-menu': {
+        const el = document.activeElement as HTMLElement;
+        const r = el?.getBoundingClientRect();
+        setContext({
+          x: r ? Math.max(15, r.left + 20) : innerWidth / 2,
+          y: r ? Math.max(75, Math.min(r.top + 35, innerHeight - 380)) : 150,
+          kind: el?.closest('.vellum-prose') ? 'editor' : 'note',
+          id: note.id,
+        });
+        break;
+      }
+      case 'new':
+        createNote(target.folder);
+        break;
+      case 'duplicate': {
+        const copy = {
+          ...structuredClone(target),
+          id: crypto.randomUUID(),
+          title: target.title + ' (copy)',
+          updatedAt: Date.now(),
+        };
+        setNotes((v) => [copy, ...v]);
+        setActiveId(copy.id);
+        notify('Note duplicated.');
+        break;
+      }
+      case 'rename':
+        setActiveId(target.id);
+        if (mode === 'readonly') setMode('formatted');
+        requestAnimationFrame(() => {
+          const input = document.querySelector<HTMLInputElement>('.note-title');
+          input?.focus();
+          input?.select();
+        });
+        break;
+      case 'pin':
+        setNotes((v) =>
+          v.map((n) =>
+            n.id === target.id ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n,
+          ),
+        );
+        break;
+      case 'copy-note':
+        void navigator.clipboard
+          .writeText(target.content)
+          .then(() => notify('Markdown copied.'))
+          .catch(() => notify('Clipboard permission was denied.'));
+        break;
+      case 'import':
+        importRef.current?.click();
+        break;
+      case 'export':
+        setActiveId(target.id);
+        setModal('export');
+        break;
+      case 'history':
+        setActiveId(target.id);
+        setModal('history');
+        break;
+      case 'settings':
+        setModal('settings');
+        break;
+      case 'trash':
+        setModal('trash');
+        break;
+      case 'shortcuts':
+        setModal('shortcuts');
+        break;
+      case 'search':
+        setModal('search');
+        break;
+      case 'find':
+      case 'replace':
+        setFindOpen(true);
+        break;
+      case 'focus':
+        setFocusMode((v) => !v);
+        setGraphMobile(false);
+        setOutlineOpen(false);
+        break;
+      case 'sidebar':
+        if (innerWidth <= 760) setSidebar((v) => !v);
+        else setSidebarHidden((v) => !v);
+        break;
+      case 'outline':
+        setOutlineOpen((v) => !v);
+        break;
+      case 'graph-panel':
+        if (innerWidth < 1250) setGraphMobile((v) => !v);
+        else updateNote({ graphOpen: !note.graphOpen });
+        break;
+      case 'save':
+        void db.notes
+          .bulkPut(notes)
+          .then(() => {
+            setSaved(true);
+            notify('Everything saved on this device.');
+          })
+          .catch(() => notify('Could not save. Please export a backup.'));
+        break;
+      case 'delete':
+        if (confirm(`Move “${target.title}” to Trash?`)) void deleteNote(target);
+        break;
+      case 'previous':
+      case 'next': {
+        const live = notes.filter((n) => !n.deletedAt);
+        const i = live.findIndex((n) => n.id === note.id);
+        setActiveId(live[(i + (id === 'next' ? 1 : -1) + live.length) % live.length].id);
+        break;
+      }
+    }
+  };
+  useEffect(() => {
+    const handle = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (context) return;
+        if (modal) return;
+        if (focusMode) {
+          e.preventDefault();
+          setFocusMode(false);
+        } else {
+          setMore(false);
+          setGraphMobile(false);
+          setOutlineOpen(false);
+        }
+        return;
+      }
+      if (modal || context) return;
+      const binding = shortcuts.find((s) => matchesShortcut(e, s.keys));
+      if (!binding) return;
+      if (
+        (binding.id.startsWith('format:') || binding.id.startsWith('insert:')) &&
+        (e.target as HTMLElement)?.closest('input,textarea,select')
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      perform(binding.id);
+    };
+    window.addEventListener('keydown', handle, true);
+    return () => window.removeEventListener('keydown', handle, true);
+  });
+  const contextTarget = notes.find((n) => n.id === context?.id) ?? note;
+  const makeItem = (
+    id: string,
+    label: string,
+    icon: MenuItem['icon'],
+    extra: Partial<MenuItem> = {},
+  ): MenuItem => ({
+    id,
+    label,
+    icon,
+    shortcut: shortcuts
+      .find((s) => s.id === id)
+      ?.keys.replace('Mod', 'Ctrl')
+      ?.replaceAll('+', ' '),
+    action: () => perform(id, contextTarget.id),
+    ...extra,
+  });
+  const contextGroups: MenuItem[][] =
+    context?.kind === 'folder'
+      ? [
+          [
+            makeItem('new-folder-note', 'New note here', Plus, {
+              action: () => createNote(context.id),
+            }),
+          ],
+          [
+            makeItem('nested-folder', 'New nested folder', FolderPlus, {
+              action: () => void newFolder(context.id),
+            }),
+            makeItem('rename-folder', 'Rename folder', Pencil, {
+              action: () => {
+                const f = folders.find((f) => f.id === context.id);
+                const name = prompt('Folder name', f?.name);
+                if (name?.trim() && f) {
+                  const updated = { ...f, name: name.trim() };
+                  setFolders((v) => v.map((x) => (x.id === f.id ? updated : x)));
+                  void db.folders.put(updated);
+                }
+              },
+            }),
+          ],
+        ]
+      : context?.kind === 'editor'
+        ? [
+            [
+              makeItem('format:copy', 'Copy selection', Copy, { shortcut: 'Ctrl C' }),
+              makeItem('format:cut', 'Cut selection', Scissors, {
+                shortcut: 'Ctrl X',
+                disabled: mode === 'readonly',
+              }),
+              makeItem('format:paste', 'Paste', Clipboard, {
+                shortcut: 'Ctrl V',
+                disabled: mode === 'readonly',
+              }),
+              makeItem('format:select-all', 'Select all', FileText, { shortcut: 'Ctrl A' }),
+            ],
+            [
+              makeItem('format:bold', 'Bold', Bold, { disabled: mode === 'readonly' }),
+              makeItem('format:italic', 'Italic', Italic, { disabled: mode === 'readonly' }),
+              makeItem('format:underline', 'Underline', Underline, {
+                disabled: mode === 'readonly',
+              }),
+              {
+                id: 'insert-menu',
+                label: 'Insert block',
+                icon: Plus,
+                disabled: mode === 'readonly',
+                children: [
+                  makeItem('insert:h2', 'Heading', Heading2),
+                  makeItem('insert:code', 'Code block', Code2),
+                  makeItem('insert:table', 'Smart table', Table2),
+                  makeItem('insert:chart', 'Live chart', ChartNoAxesColumnIncreasing),
+                  makeItem('insert:graph', 'Math graph', Waves),
+                  makeItem('insert:callout', 'Callout', Quote),
+                  makeItem('insert:checklist', 'Checklist', ListTodo),
+                  makeItem('insert:image', 'Image', ImageIcon),
+                  makeItem('insert:file', 'Attachment', Paperclip),
+                  makeItem('insert:divider', 'Divider', Minus),
+                ],
+              },
+            ],
+            [
+              makeItem('find', 'Find & replace', Search),
+              makeItem('focus', focusMode ? 'Exit note fullscreen' : 'Fullscreen note', Maximize2),
+              makeItem('export', 'Export note', Download),
+            ],
+          ]
+        : [
+            [
+              makeItem('new', 'New note', Plus),
+              makeItem('rename', 'Rename', Pencil),
+              makeItem('duplicate', 'Duplicate', Copy),
+              makeItem('pin', contextTarget.pinned ? 'Unpin note' : 'Pin note', Pin),
+            ],
+            [
+              makeItem('copy-note', 'Copy as Markdown', Code2),
+              makeItem('export', 'Export note', Download),
+              makeItem('history', 'Version history', History),
+            ],
+            [
+              makeItem('focus', focusMode ? 'Exit note fullscreen' : 'Fullscreen note', Maximize2),
+              makeItem('shortcuts', 'Keyboard shortcuts', Keyboard),
+              makeItem('delete', 'Move to trash', Trash2, { danger: true }),
+            ],
+          ];
+  const openContext = (e: React.MouseEvent) => {
+    const el = e.target as HTMLElement;
+    if (el.closest('input,textarea,select,[role="dialog"],.context-menu')) return;
+    e.preventDefault();
+    const n = el.closest<HTMLElement>('[data-note-id]'),
+      f = el.closest<HTMLElement>('[data-folder-id]');
+    setContext({
+      x: e.clientX,
+      y: e.clientY,
+      kind: n ? 'note' : f ? 'folder' : el.closest('.vellum-prose') ? 'editor' : 'workspace',
+      id: n?.dataset.noteId ?? f?.dataset.folderId,
+    });
+    setMore(false);
   };
   const selectNote = (id: string) => {
     setActiveId(id);
@@ -385,6 +688,7 @@ export default function Studio() {
     const Icon = noteIcons[n.icon] || FileText;
     return (
       <button
+        data-note-id={n.id}
         className={`note-nav ${note.id === n.id ? 'active' : ''} ${small ? 'nested-note' : ''}`}
         onClick={() => selectNote(n.id)}
       >
@@ -408,7 +712,7 @@ export default function Studio() {
     );
     return (
       <div style={{ marginLeft: depth * 10 }}>
-        <div className="folder-nav">
+        <div className="folder-nav" data-folder-id={f.id}>
           <button
             onClick={() =>
               setCollapsed((v) => (v.includes(f.id) ? v.filter((id) => id !== f.id) : [...v, f.id]))
@@ -454,7 +758,8 @@ export default function Studio() {
   return (
     <StudioContext.Provider value={{ note, updateNote, mode, notify, openNote }}>
       <div
-        className={`studio-shell font-${settings.editorFont} ${isDesktop ? 'desktop-shell' : ''}`}
+        className={`studio-shell font-${settings.editorFont} ${isDesktop ? 'desktop-shell' : ''} ${focusMode ? 'is-focus' : ''} ${sidebarHidden ? 'sidebar-collapsed' : ''}`}
+        onContextMenu={openContext}
         data-theme={settings.theme}
       >
         <style>{customCSS}</style>
@@ -462,13 +767,10 @@ export default function Studio() {
         <aside className={`sidebar ${sidebar ? 'open' : ''}`}>
           <a className="brand" href="/" aria-label="Vellum home">
             <span className="brand-mark">
-              <svg viewBox="0 0 36 36">
-                <path d="M6 8h8l7 18 7-18h5L23 31h-7z" fill="currentColor" />
-                <path d="M21 26l7-18h5L23 31z" fill="#a7cdb7" />
-              </svg>
+              <img src="/vellum-logo.webp" alt="" draggable={false} />
             </span>
             <span>
-              vellum<span className="brand-period">.</span>
+              Vellum<span className="brand-period">.</span>
             </span>
             <span className="brand-beta">STUDIO</span>
           </a>
@@ -476,10 +778,12 @@ export default function Studio() {
             className="workspace-picker"
             onClick={() => notify('Your personal workspace. Private, local, and entirely yours.')}
           >
-            <span className="workspace-avatar">J</span>
+            <span className="workspace-avatar">
+              <Sparkles size={17} />
+            </span>
             <span>
               <strong>My workspace</strong>
-              <small>Personal space</small>
+              <small>Local workspace</small>
             </span>
             <ChevronsUpDown size={13} />
           </button>
@@ -558,6 +862,11 @@ export default function Studio() {
             </div>
           </div>
           <div className="sidebar-bottom">
+            <button className="shortcuts-trigger" onClick={() => setModal('shortcuts')}>
+              <Keyboard size={16} />
+              <span>Keyboard shortcuts</span>
+              <kbd>Ctrl /</kbd>
+            </button>
             <div className="local-card">
               <span className="local-icon">
                 <ShieldCheck size={18} />
@@ -581,9 +890,11 @@ export default function Studio() {
               )}
             </button>
             <div className="profile-row">
-              <span className="profile-avatar">JD</span>
+              <span className="profile-avatar">
+                <img src="/vellum-logo.webp" alt="" />
+              </span>
               <div>
-                <strong>Just a curious mind</strong>
+                <strong>Your workspace</strong>
                 <small>Personal workspace</small>
               </div>
               <button title="Workspace settings" onClick={() => setModal('settings')}>
@@ -593,12 +904,56 @@ export default function Studio() {
           </div>
         </aside>
         <main className="main-studio">
+          {focusMode && (
+            <header className="focus-header">
+              <div>
+                <img src="/vellum-logo.webp" alt="" />
+                <span>{note.title}</span>
+                <span className="focus-saved">
+                  <i /> {saved ? 'Saved locally' : 'Saving…'}
+                </span>
+              </div>
+              <div>
+                <div className="focus-mode-switch">
+                  <button
+                    className={mode !== 'readonly' ? 'active' : ''}
+                    onClick={() => setMode('formatted')}
+                  >
+                    <Pencil size={14} /> Edit
+                  </button>
+                  <button
+                    className={mode === 'readonly' ? 'active' : ''}
+                    onClick={() => setMode('readonly')}
+                  >
+                    <Eye size={14} /> Read
+                  </button>
+                </div>
+                <button
+                  className="icon-button"
+                  title="Export note"
+                  onClick={() => setModal('export')}
+                >
+                  <Download size={16} />
+                </button>
+                <button
+                  className="focus-exit"
+                  title="Exit note fullscreen"
+                  onClick={() => setFocusMode(false)}
+                >
+                  <Minimize2 size={15} />
+                  <span>Exit fullscreen</span>
+                  <kbd>esc</kbd>
+                </button>
+              </div>
+            </header>
+          )}
+
           <header className={`topbar ${isDesktop ? 'draggable' : ''}`}>
             <div className="breadcrumbs">
               <button
                 title="Toggle sidebar"
                 className="icon-button sidebar-toggle"
-                onClick={() => setSidebar(!sidebar)}
+                onClick={() => perform('sidebar')}
               >
                 <PanelLeft size={17} />
               </button>
@@ -613,6 +968,13 @@ export default function Studio() {
               </span>
             </div>
             <div className="topbar-actions">
+              <button
+                className="icon-button"
+                title="Fullscreen note"
+                onClick={() => perform('focus')}
+              >
+                <Maximize2 size={17} />
+              </button>
               <span className="save-state">
                 <CloudUpload size={15} />
                 {saved ? 'All changes saved' : 'Saving…'}
@@ -644,6 +1006,24 @@ export default function Studio() {
                   <>
                     <div className="menu-dismiss" onClick={() => setMore(false)} />
                     <div className="more-menu">
+                      <button
+                        onClick={() => {
+                          perform('focus');
+                          setMore(false);
+                        }}
+                      >
+                        <Maximize2 size={14} />
+                        Fullscreen note
+                      </button>
+                      <button
+                        onClick={() => {
+                          setModal('shortcuts');
+                          setMore(false);
+                        }}
+                      >
+                        <Keyboard size={14} />
+                        Keyboard shortcuts
+                      </button>
                       <button
                         onClick={() => {
                           updateNote({ pinned: !note.pinned });
@@ -785,7 +1165,7 @@ export default function Studio() {
                   <span className="note-icon">
                     <Icon size={23} strokeWidth={1.5} />
                   </span>
-                  <span>THE CURIOUS COLLECTION</span>
+                  <span>RESEARCH NOTEBOOK</span>
                   <span className="note-heading-actions">
                     <button
                       title={note.pinned ? 'Unpin note' : 'Pin note'}
@@ -856,14 +1236,6 @@ export default function Studio() {
                   </div>
                 </div>
               </div>
-              {mode === 'readonly' && (
-                <div className="readonly-banner">
-                  <Eye size={14} /> A quiet place to read. Editing is locked.
-                  <button onClick={() => setMode('formatted')}>
-                    Back to editing <ArrowRight size={12} />
-                  </button>
-                </div>
-              )}
               <div className="note-editor vellum-theme-scope">
                 <Editor
                   key={note.id}
@@ -1008,7 +1380,7 @@ export default function Studio() {
           <footer className="statusbar">
             <div>
               <span className="green-dot" />
-              <span>All systems curious</span>
+              <span>Local workspace</span>
               <span className="status-separator">/</span>
               <span>{stats.words} words</span>
               <span className="status-characters">{stats.chars.toLocaleString()} characters</span>
@@ -1027,7 +1399,15 @@ export default function Studio() {
               <span className="offline-status">
                 <ShieldCheck size={11} /> Local-first. Always yours.
               </span>
-              <span className="version-number">v1.0.0</span>
+              <button
+                className="status-shortcuts"
+                title="Keyboard shortcuts"
+                onClick={() => setModal('shortcuts')}
+              >
+                <Keyboard size={12} />
+                <span>Shortcuts</span>
+              </button>
+              <span className="version-number">v1.1</span>
             </div>
           </footer>
         </main>
@@ -1053,6 +1433,22 @@ export default function Studio() {
             </div>
           </div>
         )}
+        {context && (
+          <ContextMenu
+            x={context.x}
+            y={context.y}
+            title={
+              context.kind === 'editor'
+                ? 'Edit your note'
+                : context.kind === 'folder'
+                  ? 'Collection actions'
+                  : contextTarget.title
+            }
+            groups={contextGroups}
+            onClose={() => setContext(null)}
+          />
+        )}
+        {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
         {modal === 'export' && (
           <ExportModal
             note={note}

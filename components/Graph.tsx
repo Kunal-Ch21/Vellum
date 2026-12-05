@@ -17,7 +17,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const { note, updateNote, mode } = useStudio();
   const readonly = mode === 'readonly';
   const graph = note.graph;
-  const [scale, setScale] = useState(31),
+  const [scale, setScale] = useState(23),
     [pan, setPan] = useState({ x: 0, y: 0 }),
     [trace, setTrace] = useState<{ x: number; y: number } | null>(null),
     [tracing, setTracing] = useState(false);
@@ -248,7 +248,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
             title="Reset graph"
             onClick={() => {
               setPan({ x: 0, y: 0 });
-              setScale(31);
+              setScale(23);
             }}
           >
             <RotateCcw size={13} />

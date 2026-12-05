@@ -10,6 +10,53 @@ export function downloadFile(bytes: BlobPart | Uint8Array, name: string, mime: s
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+/** html2canvas predates CSS Color 4. Resolve modern computed colors only in its isolated clone. */
+function normalizeCanvasColors(doc: Document) {
+  const view = doc.defaultView;
+  if (!view) return;
+  const canvas = doc.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  const rgb = (value: string) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r},${g},${b},${a / 255})`;
+  };
+  const modern = /(?:color|oklch|oklab|lab|lch)\([^)]*\)/g;
+  for (const element of Array.from(
+    doc.querySelectorAll<HTMLElement | SVGElement>('html,body,body *'),
+  )) {
+    if (!element.style || ['SCRIPT', 'STYLE', 'META', 'LINK'].includes(element.tagName)) continue;
+    const computed = view.getComputedStyle(element);
+    for (const property of [
+      'color',
+      'background-color',
+      'border-top-color',
+      'border-right-color',
+      'border-bottom-color',
+      'border-left-color',
+      'outline-color',
+      'text-decoration-color',
+      'fill',
+      'stroke',
+    ]) {
+      const value = computed.getPropertyValue(property);
+      if (value && modern.test(value))
+        element.style.setProperty(property, value.replace(modern, rgb), 'important');
+      modern.lastIndex = 0;
+    }
+    for (const property of ['background-image', 'box-shadow', 'text-shadow']) {
+      const value = computed.getPropertyValue(property);
+      if (value && modern.test(value))
+        element.style.setProperty(property, value.replace(modern, rgb), 'important');
+      modern.lastIndex = 0;
+    }
+  }
+}
 function exportClone(element: HTMLElement, options: ExportOptions) {
   const clone = element.cloneNode(true) as HTMLElement;
   clone
@@ -21,15 +68,13 @@ function exportClone(element: HTMLElement, options: ExportOptions) {
     )
     .forEach((el) => el.remove());
   if (!options.images)
-    clone
-      .querySelectorAll('img')
-      .forEach((el) =>
-        el.replaceWith(
-          Object.assign(document.createElement('p'), {
-            textContent: `[Image: ${el.alt || 'image'}]`,
-          }),
-        ),
-      );
+    clone.querySelectorAll('img').forEach((el) =>
+      el.replaceWith(
+        Object.assign(document.createElement('p'), {
+          textContent: `[Image: ${el.alt || 'image'}]`,
+        }),
+      ),
+    );
   clone
     .querySelectorAll('input')
     .forEach((el) => el.replaceWith(document.createTextNode(el.value)));
@@ -131,6 +176,7 @@ export async function exportNote(
         try {
           const canvas = await render(originals[i] as HTMLElement, {
             backgroundColor: bg,
+            onclone: normalizeCanvasColors,
             scale: 1.5,
             logging: false,
           });
@@ -234,6 +280,7 @@ export async function exportNote(
     try {
       const canvas = await html2canvas(host, {
         backgroundColor: bg,
+        onclone: normalizeCanvasColors,
         scale: 1.5,
         useCORS: false,
         logging: false,
