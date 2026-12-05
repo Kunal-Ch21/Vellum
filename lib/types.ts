@@ -26,6 +26,7 @@ export interface Asset {
   size?: number;
 }
 export interface Note {
+  order?: number;
   id: string;
   title: string;
   icon: string;
@@ -42,6 +43,7 @@ export interface Note {
   container?: Blob;
 }
 export interface Folder {
+  order?: number;
   id: string;
   name: string;
   parent?: string;

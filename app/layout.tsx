@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import DialogProvider from '@/components/DialogProvider';
 import './globals.css';
 import './studio-glass.css';
 import './workspace-refined.css';
 import './interaction-polish.css';
+import './organization.css';
 export const metadata: Metadata = {
   title: 'Vellum — A little space for big ideas',
   description: 'A local-first notes studio for code, data, and curious thinking.',
@@ -14,7 +16,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="paper" suppressHydrationWarning>
-      <body>{children}</body>
+      <body><DialogProvider>{children}</DialogProvider></body>
     </html>
   );
 }

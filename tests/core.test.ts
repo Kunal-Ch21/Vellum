@@ -184,3 +184,39 @@ test('custom shortcuts: capture, resolve, unassign, and report every duplicate',
   assert.equal(conflicts[0].length,3);
   assert.deepEqual(shortcutConflicts(resolveShortcuts({})),[]);
 });
+
+test('library organization: note moves and relative ordering do not change content', async () => {
+  const {moveNote,ordered}=await import('../lib/organization');
+  const notes=seedNotes.slice(0,3).map((note,index)=>({...structuredClone(note),id:`n${index}`,folder:index<2?'a':'b'}));
+  let moved=moveNote(notes,'n0','b','top');
+  assert.deepEqual(ordered(moved.filter(note=>note.folder==='b')).map(note=>note.id),['n0','n2']);
+  assert.equal(moved.find(note=>note.id==='n0')?.content,notes[0].content);
+  moved=moveNote(moved,'n2','b','before','n0');
+  assert.deepEqual(ordered(moved.filter(note=>note.folder==='b')).map(note=>note.id),['n2','n0']);
+  moved=moveNote(moved,'n2','','bottom');
+  assert.equal(moved.find(note=>note.id==='n2')?.folder,'');
+  assert.equal(notes[0].folder,'a');
+});
+
+test('library organization: folder nesting, boundaries, cycles, and safe removal',async()=>{
+  const {moveFolder,removeFolder,ordered,descendants,folderPath}=await import('../lib/organization');
+  let folders=[{id:'a',name:'Alpha',parent:undefined},{id:'b',name:'Beta',parent:undefined},{id:'c',name:'Child',parent:'a'},{id:'d',name:'Deep',parent:'c'}];
+  assert.deepEqual([...descendants(folders,'a')].sort(),['a','c','d']);
+  assert.equal(folderPath(folders,'d'),'Alpha / Child / Deep');
+  assert.throws(()=>moveFolder(folders,'a','d'),/itself|subfolder/);
+  assert.throws(()=>moveFolder(folders,'a','a'),/itself|subfolder/);
+  assert.throws(()=>moveFolder(folders,'a','missing'),/no longer exists/);
+  folders=moveFolder(folders,'b',undefined,'top') as typeof folders;
+  assert.deepEqual(ordered(folders.filter(folder=>!folder.parent)).map(folder=>folder.id),['b','a']);
+  folders=moveFolder(folders,'c','b') as typeof folders;
+  assert.equal(folderPath(folders,'d'),'Beta / Child / Deep');
+  const notes=seedNotes.slice(0,2).map((note,index)=>({...structuredClone(note),id:`n${index}`,folder:'b',deletedAt:index?Date.now():undefined}));
+  const result=removeFolder(folders,notes,'b');
+  assert.ok(!result.folders.some(folder=>folder.id==='b'));
+  assert.equal(result.folders.find(folder=>folder.id==='c')?.parent,undefined);
+  assert.equal(result.folders.find(folder=>folder.id==='d')?.parent,'c');
+  assert.equal(result.notes.length,2);
+  assert.ok(result.notes.every(note=>note.folder===''));
+  assert.equal(result.notes[1].deletedAt,notes[1].deletedAt);
+  assert.equal(result.notes[0].content,notes[0].content);
+});

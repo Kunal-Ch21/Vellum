@@ -1,5 +1,9 @@
 'use client';
 import Select from './Select';
+import LibraryTree, {type LibraryItem} from './LibraryTree';
+import MoveDialog from './MoveDialog';
+import {useDialog} from './DialogProvider';
+import {ordered, moveNote, moveFolder, removeFolder, folderPath, type Placement} from '@/lib/organization';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
@@ -40,6 +44,11 @@ import {
   Upload,
   Menu,
   FolderPlus,
+  FolderInput,
+  ArrowUp,
+  ArrowDown,
+  ChevronsUp,
+  ChevronsDown,
   Download,
   Sun,
   ArrowRight,
@@ -73,7 +82,7 @@ import type { Editor as EditorType } from '@tiptap/core';
 import type { Note, Folder as FolderType, Settings, Mode } from '@/lib/types';
 import { defaultSettings } from '@/lib/types';
 import { seedNotes, seedFolders } from '@/lib/seed';
-import { db, pruneTrash } from '@/lib/db';
+import { db, pruneTrash, persistLibrary } from '@/lib/db';
 import { importVlm } from '@/lib/vlmBinary';
 import { sanitizeCSS } from '@/lib/cssSanitizer';
 import { registerUpdater, applyUpdate } from '@/lib/otaUpdater';
@@ -110,6 +119,8 @@ declare global {
   }
 }
 export default function Studio() {
+  const askDialog=useDialog();
+  const [moving,setMoving]=useState<LibraryItem|null>(null);
   const [notes, setNotes] = useState<Note[]>(seedNotes),
     [folders, setFolders] = useState<FolderType[]>(seedFolders),
     [activeId, setActiveId] = useState('physics'),
@@ -167,8 +178,10 @@ export default function Studio() {
   const importRef = useRef<HTMLInputElement>(null),
     lastSnapshots = useRef<Record<string, number>>({}),
     notesRef = useRef(notes),
+    foldersRef = useRef(folders),
     readyRef = useRef(false);
   notesRef.current = notes;
+  foldersRef.current = folders;
   const note =
     notes.find((n) => n.id === activeId && !n.deletedAt) ??
     notes.find((n) => !n.deletedAt) ??
@@ -190,7 +203,7 @@ export default function Studio() {
     },
     [note.id],
   );
-  const createNote = useCallback((folder = 'research', title = 'Untitled thought') => {
+  const createNote = useCallback((folder = '', title = 'Untitled thought') => {
     const fresh: Note = {
       id: crypto.randomUUID(),
       title,
@@ -210,23 +223,23 @@ export default function Studio() {
       assets: [],
       updatedAt: Date.now(),
     };
-    setNotes((prev) => [fresh, ...prev]);
+    setNotes((prev) => moveNote([fresh, ...prev],fresh.id,folder,'top'));
     setActiveId(fresh.id);
     setMode('formatted');
     setSidebar(false);
     setSaved(false);
   }, []);
   const openNote = useCallback(
-    (title: string) => {
+    async (title: string) => {
       const found = notesRef.current.find(
         (n) => !n.deletedAt && n.title.toLowerCase() === title.toLowerCase(),
       );
       if (found) {
         setActiveId(found.id);
         setSidebar(false);
-      } else if (confirm(`Create a new note named “${title}”?`)) createNote('research', title);
+      } else if (await askDialog({title:"Create linked note?",message:`“${title}” does not exist yet. Create it in Unfiled notes?`,confirmLabel:"Create note"})) createNote('', title);
     },
-    [createNote],
+    [createNote,askDialog],
   );
   const importFile = useCallback(
     async (file: File | Blob, name?: string) => {
@@ -247,7 +260,8 @@ export default function Studio() {
         imported.id = crypto.randomUUID();
         imported.deletedAt = undefined;
         imported.updatedAt = Date.now();
-        setNotes((prev) => [imported, ...prev]);
+        if(!foldersRef.current.some(folder=>folder.id===imported.folder))imported.folder='';
+        setNotes((prev) => moveNote([imported,...prev],imported.id,imported.folder,'top'));
         setActiveId(imported.id);
         setSaved(false);
         notify('Welcome back. Your note was safely imported.');
@@ -279,8 +293,9 @@ export default function Studio() {
         }
         const fs = await db.folders.toArray();
         if (disposed) return;
+        stored=stored.map(note=>fs.some(folder=>folder.id===note.folder)?note:{...note,folder:''});
         setNotes(stored);
-        setFolders(fs.length ? fs : seedFolders);
+        setFolders(fs);
         const savedId = localStorage.getItem('vellum-active');
         if (savedId && stored.some((n) => n.id === savedId && !n.deletedAt)) setActiveId(savedId);
         else setActiveId(stored.find((n) => !n.deletedAt)?.id ?? 'physics');
@@ -332,7 +347,7 @@ export default function Studio() {
     if (!ready) return;
     const t = setTimeout(async () => {
       try {
-        await db.notes.bulkPut(notes);
+        await persistLibrary(notes, folders);
         setSaved(true);
         const now = Date.now();
         for (const n of notes) {
@@ -359,7 +374,7 @@ export default function Studio() {
       }
     }, 650);
     return () => clearTimeout(t);
-  }, [notes, ready, notify]);
+  }, [notes, folders, ready, notify]);
   useEffect(() => {
     if (ready) {
       localStorage.setItem('vellum-settings', JSON.stringify(settings));
@@ -381,7 +396,7 @@ export default function Studio() {
   }, [sidebar, sidebarHidden, focusMode]);
   useEffect(() => {
     const save = () => {
-      if (readyRef.current) void db.notes.bulkPut(notesRef.current);
+      if (readyRef.current) void persistLibrary(notesRef.current,foldersRef.current).catch(()=>{});
     };
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
@@ -393,15 +408,59 @@ export default function Studio() {
     /* invalid stored styles are never applied */
   }
   const newFolder = async (parent?: string) => {
-    const name = prompt(parent ? 'Name your nested folder' : 'A home for your ideas. Folder name?');
-    if (name?.trim()) {
-      const f = { id: crypto.randomUUID(), name: name.trim(), parent };
-      setFolders((v) => [...v, f]);
-      await db.folders.put(f);
-      if (parent) setCollapsed((v) => v.filter((id) => id !== parent));
-      notify('A little more room to grow.');
-    }
+    const name=await askDialog({title:parent?'New subfolder':'New folder',message:parent?`Create a folder inside “${folderPath(folders,parent)}”.`:'Give your collection a name.',inputLabel:'Folder name',placeholder:'e.g. Research notes',confirmLabel:'Create folder',maxLength:100});
+    if(!name)return;
+    const folder={id:crypto.randomUUID(),name,parent};
+    setFolders(current=>moveFolder([...current,folder],folder.id,parent,'bottom'));
+    setSaved(false);
+    if(parent)setCollapsed(current=>current.filter(id=>id!==parent));
+    notify('Folder created.');
   };
+  const renameFolder=async(id:string)=>{
+    const folder=folders.find(folder=>folder.id===id);if(!folder)return;
+    const name=await askDialog({title:'Rename folder',inputLabel:'Folder name',defaultValue:folder.name,confirmLabel:'Save name',maxLength:100});
+    if(name){setFolders(current=>current.map(item=>item.id===id?{...item,name}:item));setSaved(false);}
+  };
+  const deleteFolder=async(id:string)=>{
+    const folder=folders.find(folder=>folder.id===id);if(!folder)return;
+    const message=folder.parent?`Its notes and subfolders will move to “${folderPath(folders,folder.parent)}”. Nothing inside this folder will be deleted.`:'Its notes will move to Unfiled notes. Its subfolders will move to the top level. Nothing inside this folder will be deleted.';
+    const confirmed=await askDialog({title:`Delete “${folder.name}”?`,message,confirmLabel:'Delete folder',danger:true});
+    if(!confirmed)return;
+    const result=removeFolder(foldersRef.current,notesRef.current,id);
+    setFolders(result.folders);setNotes(result.notes);setCollapsed(current=>current.filter(item=>item!==id));setSaved(false);notify('Folder deleted. Its contents were kept.');
+  };
+  const moveLibraryItem=(item:LibraryItem,destination:string,placement:Placement='bottom',anchor?:string)=>{
+    try{
+      if(item.kind==='folder')setFolders(moveFolder(foldersRef.current,item.id,destination||undefined,placement,anchor));
+      else{
+        if(destination&&!foldersRef.current.some(folder=>folder.id===destination))throw new Error('That folder no longer exists.');
+        setNotes(current=>moveNote(current,item.id,destination,placement,anchor));
+      }
+      if(destination){const visible=new Set<string>();let folder=foldersRef.current.find(folder=>folder.id===destination);while(folder&&!visible.has(folder.id)){visible.add(folder.id);folder=foldersRef.current.find(parent=>parent.id===folder?.parent);}setCollapsed(current=>current.filter(id=>!visible.has(id)));}
+      setSaved(false);notify(item.kind==='note'?'Note moved.':'Folder moved.');
+    }catch(error){notify((error as Error).message);}
+  };
+  const shiftItem=(item:LibraryItem,direction:'up'|'down'|'top'|'bottom')=>{
+    const entry=item.kind==='folder'?folders.find(folder=>folder.id===item.id):notes.find(note=>note.id===item.id);
+    if(!entry)return;
+    const destination='parent' in entry?(entry.parent??''):('folder' in entry?entry.folder:'');
+    const siblings=item.kind==='folder'?ordered(folders.filter(folder=>(folder.parent??'')===destination)):ordered(notes.filter(note=>!note.deletedAt&&note.folder===destination));
+    const index=siblings.findIndex(sibling=>sibling.id===item.id);
+    const anchor=siblings[index+(direction==='up'?-1:1)];
+    if(direction==='top'||direction==='bottom')moveLibraryItem(item,destination,direction);
+    else if(anchor)moveLibraryItem(item,destination,direction==='up'?'before':'after',anchor.id);
+  };
+  const positionMenu=(item:LibraryItem):MenuItem[]=>{
+    const parent=item.kind==='folder'?folders.find(folder=>folder.id===item.id)?.parent:notes.find(note=>note.id===item.id)?.folder;
+    const siblings=item.kind==='folder'?ordered(folders.filter(folder=>(folder.parent??'')===(parent??''))):ordered(notes.filter(note=>!note.deletedAt&&note.folder===(parent??'')));
+    const index=siblings.findIndex(sibling=>sibling.id===item.id);
+    return [
+    {id:'move-item',label:item.kind==='folder'?'Move folder…':'Move note…',icon:FolderInput,action:()=>setMoving(item)},
+    {id:'move-up',label:'Move up',icon:ArrowUp,disabled:index<=0,action:()=>shiftItem(item,'up')},
+    {id:'move-down',label:'Move down',icon:ArrowDown,disabled:index<0||index>=siblings.length-1,action:()=>shiftItem(item,'down')},
+    {id:'move-top',label:'Move to top',icon:ChevronsUp,disabled:index<=0,action:()=>shiftItem(item,'top')},
+    {id:'move-bottom',label:'Move to bottom',icon:ChevronsDown,disabled:index<0||index>=siblings.length-1,action:()=>shiftItem(item,'bottom')},
+  ];};
   const deleteNote = async (target: Note = note) => {
     await db.snapshots.add({
       noteId: target.id,
@@ -455,7 +514,7 @@ export default function Studio() {
           title: target.title + ' (copy)',
           updatedAt: Date.now(),
         };
-        setNotes((v) => [copy, ...v]);
+        setNotes((v) => moveNote([copy,...v],copy.id,copy.folder,'top'));
         setActiveId(copy.id);
         notify('Note duplicated.');
         break;
@@ -528,8 +587,7 @@ export default function Studio() {
         else setCompanionOpen(v=>!v);
         break;
       case 'save':
-        void db.notes
-          .bulkPut(notes)
+        void persistLibrary(notes,folders)
           .then(() => {
             setSaved(true);
             notify('Everything saved on this device.');
@@ -537,7 +595,7 @@ export default function Studio() {
           .catch(() => notify('Could not save. Please export a backup.'));
         break;
       case 'delete':
-        if (confirm(`Move “${target.title}” to Trash?`)) void deleteNote(target);
+        void askDialog({title:'Move note to Trash?',message:`“${target.title}” can be restored from Trash for 30 days.`,confirmLabel:'Move to trash',danger:true}).then(confirmed=>{if(confirmed)void deleteNote(target);});
         break;
       case 'previous':
       case 'next': {
@@ -550,10 +608,10 @@ export default function Studio() {
   };
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (document.querySelector('.select-popover')) return;
+      if (document.querySelector('.select-popover,.action-dialog-overlay')) return;
       if (e.key === 'Escape') {
         if (context) return;
-        if (modal) return;
+        if (modal || moving) return;
         if(document.querySelector('.insert-menu'))return;
         if(formatOpen){e.preventDefault();setFormatOpen(false);return;}
         if(more){setMore(false);return;}
@@ -570,7 +628,7 @@ export default function Studio() {
         }
         return;
       }
-      if (modal || context) return;
+      if (modal || context || moving) return;
       const binding = bindings.find((s) => matchesShortcut(e, s.keys));
       if (!binding) {
         // Prevent Tiptap's old built-in binding from bypassing a user remap or an unassignment.
@@ -620,17 +678,11 @@ export default function Studio() {
               action: () => void newFolder(context.id),
             }),
             makeItem('rename-folder', 'Rename folder', Pencil, {
-              action: () => {
-                const f = folders.find((f) => f.id === context.id);
-                const name = prompt('Folder name', f?.name);
-                if (name?.trim() && f) {
-                  const updated = { ...f, name: name.trim() };
-                  setFolders((v) => v.map((x) => (x.id === f.id ? updated : x)));
-                  void db.folders.put(updated);
-                }
-              },
+              action: () => {if(context?.id)void renameFolder(context.id);},
             }),
           ],
+          positionMenu({kind:'folder',id:context.id!}),
+          [{id:'delete-folder',label:'Delete folder',icon:Trash2,danger:true,action:()=>{if(context.id)void deleteFolder(context.id);}}],
         ]
       : context?.kind === 'editor'
         ? [
@@ -689,6 +741,7 @@ export default function Studio() {
               makeItem('export', 'Export note', Download),
               makeItem('history', 'Version history', History),
             ],
+            positionMenu({kind:'note',id:contextTarget.id}),
             [
               makeItem('focus', focusMode ? 'Exit note fullscreen' : 'Fullscreen note', Maximize2),
               makeItem('shortcuts', 'Keyboard shortcuts', Keyboard),
@@ -713,77 +766,6 @@ export default function Studio() {
     setActiveId(id);
     setSidebar(false);
     setMore(false);
-  };
-  const NoteItem = ({ n, small = false }: { n: Note; small?: boolean }) => {
-    const Icon = noteIcons[n.icon] || FileText;
-    return (
-      <div data-note-id={n.id} className={`note-row ${note.id === n.id ? 'is-active' : ''}`}>
-        <button
-          className={`note-nav ${note.id === n.id ? 'active' : ''} ${small ? 'nested-note' : ''}`}
-          aria-current={note.id===n.id ? 'page' : undefined}
-          onClick={() => selectNote(n.id)}
-        >
-          <Icon size={15} /><span>{n.title}</span>
-          {n.id === note.id ? <span className="active-note-dot" /> : n.pinned && <Pin size={11} className="note-pin" />}
-        </button>
-        <div className="note-row-actions">
-          <button title={`More actions for ${n.title}`} aria-label={`More actions for ${n.title}`} onClick={event=>{
-            const box=event.currentTarget.getBoundingClientRect();
-            setContext({x:box.right+6,y:box.top,kind:'note',id:n.id});setMore(false);
-          }}><MoreHorizontal size={15}/></button>
-          <button className="note-trash" title={`Move ${n.title} to trash`} aria-label={`Move ${n.title} to trash`} onClick={()=>void deleteNote(n)}><Trash2 size={14}/></button>
-        </div>
-      </div>
-    );
-  };
-  const FolderItem = ({ f, depth = 0 }: { f: FolderType; depth?: number }) => {
-    const closed = collapsed.includes(f.id);
-    const items = notes.filter(
-      (n) =>
-        !n.deletedAt &&
-        n.folder === f.id &&
-        (filter === 'all' || (filter === 'pinned' && n.pinned) || n.tags.includes(filter)),
-    );
-    return (
-      <div style={{ marginLeft: depth * 10 }}>
-        <div className="folder-nav" data-folder-id={f.id}>
-          <button
-            onClick={() =>
-              setCollapsed((v) => (v.includes(f.id) ? v.filter((id) => id !== f.id) : [...v, f.id]))
-            }
-          >
-            {closed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-            <Folder size={15} />
-            <span>{f.name}</span>
-            <small>{items.length}</small>
-          </button>
-          <button
-            className="folder-add"
-            title="Add nested folder"
-            onClick={() => void newFolder(f.id)}
-          >
-            <Plus size={12} />
-          </button>
-        </div>
-        {!closed && (
-          <div className="folder-children">
-            {items.map((n) => (
-              <NoteItem key={n.id} n={n} small />
-            ))}
-            {folders
-              .filter((child) => child.parent === f.id)
-              .map((child) => (
-                <FolderItem key={child.id} f={child} depth={depth + 1} />
-              ))}
-            {!items.length && !folders.some((c) => c.parent === f.id) && (
-              <button className="empty-folder" onClick={() => createNote(f.id)}>
-                <Plus size={12} /> Plant a thought
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    );
   };
   const backlinks = notes.filter(
     (n) => !n.deletedAt && n.id !== note.id && n.content.includes(`[[${note.title}]]`),
@@ -851,26 +833,16 @@ export default function Studio() {
               <span>PINNED</span>
               <Pin size={11} />
             </div>
-            <div className="pinned-list">
-              {notes
-                .filter((n) => n.pinned && !n.deletedAt)
-                .map((n) => (
-                  <NoteItem key={n.id} n={n} />
-                ))}
-            </div>
+            <div className="pinned-list"/>
             <div className="sidebar-label folders-label">
               <span>COLLECTIONS</span>
               <button title="New folder" onClick={() => void newFolder()}>
                 <Plus size={14} />
               </button>
             </div>
-            <div className="folders">
-              {folders
-                .filter((f) => !f.parent)
-                .map((f) => (
-                  <FolderItem key={f.id} f={f} />
-                ))}
-            </div>
+            <LibraryTree folders={folders} notes={notes} activeId={note.id} filter={filter} collapsed={collapsed}
+              onCollapsed={setCollapsed} onSelect={selectNote} onNewNote={createNote} onNewFolder={parent=>void newFolder(parent)}
+              onMenu={(item,x,y)=>{setContext({...item,x,y});setMore(false);}} onTrash={target=>void deleteNote(target)} onMove={moveLibraryItem}/>
             <div className="sidebar-label tags-label">
               <span>TAGS</span>
               <Hash size={11} />
@@ -916,7 +888,7 @@ export default function Studio() {
               <span>Settings & appearance</span>
               <span className="shortcut">{bindings.find(s=>s.id==='settings')?.keys.replace('Mod','Ctrl').replaceAll('+',' ')||'—'}</span>
             </button>
-            <button onClick={() => setModal('trash')}>
+            <button aria-label="Trash" onClick={() => setModal('trash')}>
               <Trash2 size={15} />
               <span>Trash</span>
               {notes.some((n) => n.deletedAt) && (
@@ -1031,6 +1003,7 @@ export default function Studio() {
                     <div className="menu-dismiss" onClick={() => setMore(false)} />
                     <div className="more-menu">
                       <div className="menu-section-label">Note tools</div>
+                      <button onClick={()=>{setMoving({kind:'note',id:note.id});setMore(false);}}><FolderInput size={16}/>Move note…</button>
                       <button onClick={()=>{perform('graph-panel');setMore(false);}}><Waves size={16}/>Graph explorer</button>
                       <button onClick={()=>{perform('outline');setMore(false);}}><ListTree size={16}/>Note outline</button>
 
@@ -1096,7 +1069,7 @@ export default function Studio() {
                             title: note.title + ' (copy)',
                             updatedAt: Date.now(),
                           };
-                          setNotes((v) => [copy, ...v]);
+                          setNotes((v) => moveNote([copy,...v],copy.id,copy.folder,'top'));
                           setActiveId(copy.id);
                           setMore(false);
                         }}
@@ -1179,8 +1152,7 @@ export default function Studio() {
                         key={t}
                         title={mode === 'readonly' ? 'Tag' : 'Click to remove tag'}
                         onClick={() => {
-                          if (mode !== 'readonly' && confirm(`Remove #${t} from this note?`))
-                            updateNote({ tags: note.tags.filter((v) => v !== t) });
+                          if(mode!=='readonly')void askDialog({title:'Remove tag?',message:`Remove #${t} from this note?`,confirmLabel:'Remove tag'}).then(confirmed=>{if(confirmed)updateNote({tags:note.tags.filter(value=>value!==t)});});
                         }}
                       >
                         #{t}
@@ -1430,6 +1402,7 @@ export default function Studio() {
             onClose={() => setContext(null)}
           />
         )}
+        {moving&&<MoveDialog item={moving} name={moving.kind==='folder'?folders.find(folder=>folder.id===moving.id)?.name??'Folder':notes.find(note=>note.id===moving.id)?.title??'Note'} current={moving.kind==='folder'?folders.find(folder=>folder.id===moving.id)?.parent??'':notes.find(note=>note.id===moving.id)?.folder??''} folders={folders} onMove={(destination,placement)=>moveLibraryItem(moving,destination,placement)} onClose={()=>setMoving(null)}/>}
         {modal === 'shortcuts' && <ShortcutsModal overrides={shortcutOverrides} onSave={overrides=>{
           try{localStorage.setItem(shortcutStorageKey,JSON.stringify(overrides));setShortcutOverrides(overrides);notify('Keyboard shortcuts updated.');return true;}
           catch{notify('Shortcuts could not be saved. Browser storage may be full.');return false;}
@@ -1471,9 +1444,10 @@ export default function Studio() {
               notify('Your note is back where it belongs.');
             }}
             onDelete={async (id) => {
-              await db.notes.delete(id);
-              await db.snapshots.where('noteId').equals(id).delete();
-              setNotes((v) => v.filter((n) => n.id !== id));
+              const removed=notes.find(note=>note.id===id);
+              setNotes(current=>current.filter(note=>note.id!==id));
+              try{await db.transaction('rw',db.notes,db.snapshots,async()=>{await db.notes.delete(id);await db.snapshots.where('noteId').equals(id).delete();});}
+              catch{if(removed)setNotes(current=>[...current,removed]);notify('Could not delete this note. Please try again.');}
             }}
             onClose={() => setModal(null)}
           />

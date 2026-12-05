@@ -1,5 +1,6 @@
 'use client';
 import Select from './Select';
+import {useDialog} from './DialogProvider';
 import { useEffect, useState } from 'react';
 import {
   X,
@@ -50,7 +51,7 @@ export function Modal({
 }) {
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape'&&!document.querySelector('.action-dialog-overlay,.select-popover')) onClose();
     };
     window.addEventListener('keydown', fn);
     const el = document.activeElement as HTMLElement;
@@ -578,6 +579,7 @@ export function TrashModal({
   onDelete: (id: string) => void;
   onClose: () => void;
 }) {
+  const askDialog=useDialog();
   return (
     <Modal
       title="Room for second thoughts."
@@ -603,9 +605,8 @@ export function TrashModal({
               <button
                 className="icon-button danger"
                 title="Delete permanently"
-                onClick={() => {
-                  if (confirm('Permanently delete this note? This cannot be undone.'))
-                    onDelete(n.id);
+                onClick={async () => {
+                  if(await askDialog({title:'Delete note permanently?',message:`“${n.title}” and its history will be deleted from this device. This cannot be undone.`,confirmLabel:'Delete permanently',danger:true}))onDelete(n.id);
                 }}
               >
                 <Trash2 size={16} />

@@ -67,11 +67,14 @@ export default function ContextMenu({
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', key, true);
-    document.addEventListener('scroll', scroll, true);
+    // Dismiss for user scrolling, not a delayed programmatic scroll from opening a menu.
+    document.addEventListener('wheel', scroll, {capture:true,passive:true});
+    document.addEventListener('touchmove', scroll, {capture:true,passive:true});
     return () => {
       document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', key, true);
-      document.removeEventListener('scroll', scroll, true);
+      document.removeEventListener('wheel', scroll, true);
+      document.removeEventListener('touchmove', scroll, true);
     };
   }, [onClose]);
   const row = (item: MenuItem) => (

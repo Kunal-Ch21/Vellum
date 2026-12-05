@@ -1,5 +1,6 @@
 'use client';
 import Select from './Select';
+import {useDialog} from './DialogProvider';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   useEditor,
@@ -189,6 +190,7 @@ export default function Editor({
   toolbarOpen:boolean;
   onToolbarToggle:()=>void;
 }) {
+  const askDialog=useDialog();
   const studio = useStudio(),
     { note, mode, updateNote, notify, openNote } = studio;
   const ref = useRef(studio);
@@ -567,7 +569,7 @@ export default function Editor({
           c.toggleOrderedList().run();
           break;
         case 'link': {
-          const url = prompt('Link URL (https://…)');
+          const url=await askDialog({title:'Insert link',message:'Add a web address to the selected text.',inputLabel:'Web address',defaultValue:editor.getAttributes('link').href??'',placeholder:'https://example.com',confirmLabel:'Insert link',maxLength:2000,validate:value=>/^https?:\/\//i.test(value)?undefined:'Use a full http:// or https:// web address.'});
           if (url && /^https?:\/\//i.test(url))
             c.extendMarkRange('link').setLink({ href: url }).run();
           else if (url) notify('Please use an http:// or https:// link.');
@@ -732,8 +734,8 @@ export default function Editor({
             {toolbarButton('Checklist', ListTodo, () => run('checklist'))}
             {toolbarButton('Quote', TextQuote, () => run('callout'))}
             <i className="toolbar-separator" />
-            {toolbarButton('Insert link', Link2, () => {
-              const url = prompt('Link URL (https://…)');
+            {toolbarButton('Insert link', Link2, async () => {
+              const url=await askDialog({title:'Insert link',message:'Add a web address to the selected text.',inputLabel:'Web address',defaultValue:editor.getAttributes('link').href??'',placeholder:'https://example.com',confirmLabel:'Insert link',maxLength:2000,validate:value=>/^https?:\/\//i.test(value)?undefined:'Use a full http:// or https:// web address.'});
               if (url) {
                 if (!/^https?:\/\//i.test(url)) {
                   notify('Please use an https:// or http:// link.');

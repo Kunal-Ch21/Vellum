@@ -23,3 +23,12 @@ export async function pruneTrash() {
     await db.snapshots.where('noteId').equals(n.id).delete();
   }
 }
+
+// Keep folder deletion/reparenting and its affected notes in the same transaction.
+export async function persistLibrary(notes: Note[], folders: Folder[]) {
+  await db.transaction('rw', db.notes, db.folders, async () => {
+    await db.notes.bulkPut(notes);
+    await db.folders.clear();
+    if(folders.length) await db.folders.bulkPut(folders);
+  });
+}

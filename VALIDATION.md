@@ -57,3 +57,19 @@ Validated on the final production export:
 - The production `/app/version` endpoint and all listed asset hashes were independently checked again.
 
 No remote push or deployment was performed. The preview remains on port 3000. Windows installer/signing/native-runtime boundaries above are unchanged.
+
+## Vellum 1.4 organization and dialogs
+
+Validated on the final production build:
+
+- TypeScript, Next.js production static export, and Electron main/preload compilation passed.
+- All 12 core tests passed. New tests cover note movement/order without content mutation, folder ancestry/path calculation, folder ordering, rejection of cyclic or nonexistent parents, and content-preserving deletion including destinations for trashed notes.
+- `test:organization` passed using actual browser drag/drop: move notes between folders, reorder notes, nest folders, reorder root folders, move via the searchable dialog, and use top/bottom commands.
+- Custom prompt validation, folder creation/rename/subfolder creation, deletion cancellation, non-empty folder deletion preserving notes and subfolders, persisted organization after reload, and deleting the entire folder tree without starter-folder resurrection passed.
+- Custom link entry and invalid-URL feedback passed. Styled note-trash confirmation, nested permanent-deletion confirmation cancellation without dismissing Trash, and actual permanent deletion passed. No browser prompt/confirm dialogs or page errors were observed.
+- Mobile folder moves/rename cancellation and rounded search focus without the rectangular inner outline passed. Visually inspected desktop search focus, custom folder prompts/deletion, and mobile destination/rename dialogs.
+- Existing UI, smoke, interaction-polish, and refinement browser suites all passed.
+- Actual MD, HTML, TXT, DOCX, PDF, and VLM downloads passed signature checks; integrity-checked offline PWA reload passed.
+- `/app/version` returned HTTP 200 JSON, and every production integrity entry was independently rehashed.
+
+Desktop drag/drop uses native HTML drag events. Touch and keyboard use the equivalent menu and Move-dialog operations. Browser/OS-controlled installation dialogs are not replaced. Windows executable/signing/native-runtime limitations remain unchanged. Preview stays on port 3000; no remote push or deployment was performed.
