@@ -1,4 +1,5 @@
 'use client';
+import Select from './Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   useEditor,
@@ -661,7 +662,7 @@ export default function Editor({
       {toolbarOpen&&mode !== 'readonly' && mode !== 'raw' && (
         <div className="format-toolbar"><div className="format-panel-title"><span>Text formatting</span><button title="Close formatting" onClick={onToolbarToggle}><X size={17}/></button></div>
           <div className="format-main">
-            <select
+            <Select
               aria-label="Paragraph style"
               value={
                 editor.isActive('heading', { level: 1 })
@@ -682,7 +683,7 @@ export default function Editor({
               <option value="h1">Heading 1</option>
               <option value="h2">Heading 2</option>
               <option value="h3">Heading 3</option>
-            </select>
+            </Select>
             <i className="toolbar-separator" />
             {toolbarButton(
               'Bold',

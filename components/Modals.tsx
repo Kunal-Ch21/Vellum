@@ -1,4 +1,5 @@
 'use client';
+import Select from './Select';
 import { useEffect, useState } from 'react';
 import {
   X,
@@ -345,7 +346,8 @@ export function SettingsModal({
                 <strong>Note typeface</strong>
                 <p>Choose the texture of your words.</p>
               </div>
-              <select
+              <Select
+                aria-label="Note typeface"
                 value={settings.editorFont}
                 onChange={(e) =>
                   setSettings({ ...settings, editorFont: e.target.value as 'serif' | 'sans' })
@@ -353,7 +355,7 @@ export function SettingsModal({
               >
                 <option value="serif">Editorial serif</option>
                 <option value="sans">Modern sans</option>
-              </select>
+              </Select>
             </div>
             <label className="setting-row">
               <div>

@@ -60,13 +60,23 @@ export const shortcuts: Shortcut[] = [
   { id: 'shortcuts', label: 'Keyboard shortcuts', keys: 'Mod+/', group: 'Help' },
 ];
 export function matchesShortcut(event: KeyboardEvent, keys: string): boolean {
+  if (!keys) return false;
   const parts = keys.split('+');
   const key = parts[parts.length - 1].toLowerCase();
   const codeDigit = key.length === 1 && /\d/.test(key) && event.code === `Digit${key}`;
   const codePunctuation =
     (key === '/' && event.code === 'Slash') ||
     (key === '\\' && event.code === 'Backslash') ||
-    (key === '-' && event.code === 'Minus');
+    (key === '-' && event.code === 'Minus') ||
+    (key === '=' && event.code === 'Equal') ||
+    (key === 'space' && event.code === 'Space') ||
+    (key === '[' && event.code === 'BracketLeft') ||
+    (key === ']' && event.code === 'BracketRight') ||
+    (key === ';' && event.code === 'Semicolon') ||
+    (key === "'" && event.code === 'Quote') ||
+    (key === ',' && event.code === 'Comma') ||
+    (key === '.' && event.code === 'Period') ||
+    (key === '`' && event.code === 'Backquote');
   return (
     !!(event.ctrlKey || event.metaKey) === parts.includes('Mod') &&
     event.altKey === parts.includes('Alt') &&
@@ -76,4 +86,30 @@ export function matchesShortcut(event: KeyboardEvent, keys: string): boolean {
 }
 export function dispatchEditorAction(id: string) {
   window.dispatchEvent(new CustomEvent('vellum:editor-action', { detail: id }));
+}
+
+export type ShortcutOverrides = Record<string, string>;
+export const shortcutStorageKey = 'vellum-shortcuts-v1';
+export function resolveShortcuts(overrides: ShortcutOverrides): Shortcut[] {
+  return shortcuts.map(shortcut => ({ ...shortcut, keys: overrides[shortcut.id] ?? shortcut.keys }));
+}
+export function shortcutConflicts(bindings: Shortcut[]): Shortcut[][] {
+  const grouped = new Map<string, Shortcut[]>();
+  for (const binding of bindings) {
+    if (!binding.keys) continue;
+    const normalized = binding.keys.toLowerCase().split('+').map(part => part.trim()).sort().join('+');
+    grouped.set(normalized, [...(grouped.get(normalized) ?? []), binding]);
+  }
+  return [...grouped.values()].filter(group => group.length > 1);
+}
+export function eventToShortcut(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): string | null {
+  if (['Control', 'Meta', 'Alt', 'Shift', 'Escape', 'Dead', 'Unidentified'].includes(event.key)) return null;
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d{1,2}$/.test(event.key)) return null;
+  let key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  if (/^Digit\d$/.test(event.code)) key = event.code.slice(5);
+  if (/^Key[A-Z]$/.test(event.code)) key = event.code.slice(3);
+  const punctuation: Record<string, string> = { Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backquote: '`', Space: 'Space' };
+  key = punctuation[event.code] ?? key;
+  if (key === '+') return null;
+  return [event.ctrlKey || event.metaKey ? 'Mod' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', key].filter(Boolean).join('+');
 }

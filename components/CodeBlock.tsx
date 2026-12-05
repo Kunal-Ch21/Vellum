@@ -1,4 +1,5 @@
 'use client';
+import Select from './Select';
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import { Copy, Check, Code2 } from 'lucide-react';
 import { useState } from 'react';
@@ -11,7 +12,7 @@ export default function CodeBlock({ node, updateAttributes }: NodeViewProps) {
       <div className="code-header" contentEditable={false}>
         <span>
           <Code2 size={14} />
-          <select
+          <Select
             aria-label="Code language"
             value={node.attrs.language || 'auto'}
             disabled={mode === 'readonly'}
@@ -35,7 +36,7 @@ export default function CodeBlock({ node, updateAttributes }: NodeViewProps) {
             ].map((l) => (
               <option key={l}>{l}</option>
             ))}
-          </select>
+          </Select>
         </span>
         <button
           title="Copy code"

@@ -142,7 +142,7 @@ The workspace puts the document first: a clean Paper default, neutral surfaces, 
 - **Responsive spacing:** larger document titles, more relaxed line spacing, rounded controls, quieter metadata, and comfortable touch targets. Layouts are checked from 320px to 1512px.
 
 - **Right-click menus:** note rename/pin/duplicate/export/history/trash; folder creation/rename; editor copy/cut/paste/select-all/formatting and an insertion submenu. Native text-field menus are intentionally retained for cell values, titles, and raw Markdown. Clipboard permissions may require Ctrl/Cmd+C/V instead of a menu action.
-- **Note-only fullscreen:** choose **More → Fullscreen note** or press **Ctrl/Cmd+Shift+F**. The note fills the app viewport without browser fullscreen permission, with an independent **Edit / Read** switch. Escape exits fullscreen without changing the chosen view mode. The old read-only message is removed entirely.
+- **Note-only fullscreen:** use the fullscreen button beside the view picker, choose **More → Fullscreen note**, or press **Ctrl/Cmd+Shift+F**. The note fills the app viewport without browser fullscreen permission, with an independent **Edit / Read** switch. Escape exits fullscreen without changing the chosen view mode. The old read-only message is removed entirely.
 - **Keyboard reference:** **Ctrl/Cmd+/** opens a searchable catalog of 52 shortcuts. **Shift+F10** opens the custom context menu. Modes use **Ctrl/Cmd+Shift+1–4**; heading levels use **Ctrl/Cmd+Alt+1–3**. Data blocks use **Ctrl/Cmd+Alt+T/C/G** for table/chart/graph. The sidebar toggles with **Ctrl/Cmd+\\**. OS/browser-reserved combinations may not be delivered to web apps; UI actions remain available.
 - **Enhanced logo:** based on the user-supplied V mark, with a polished cyan/blue material finish. Web, PWA, preview, favicon and Windows ICO assets use the refreshed identity. The full-resolution generated source is retained in `branding/` and a small transparent WebP is used in the interface.
 - **Export compatibility:** modern CSS Color 4 values are normalized only inside the screenshot export clone so PDF/DOCX canvas rendering keeps working; the live app retains its own styles.
@@ -150,3 +150,17 @@ The workspace puts the document first: a clean Paper default, neutral surfaces, 
 `npm run test:ui` exercises the redesign, context actions, fullscreen edit/read locking, shortcuts, popup bounds, responsive mobile toolbar, and logo loading against a production server on port 3001.
 
 `node scripts/refined-test.mjs` checks on-demand panels, mobile insertion/formatting, theme persistence, and seven viewport widths. All browser test scripts accept `VELLUM_TEST_URL` (default `http://localhost:3001`).
+
+## Interaction polish (1.3)
+
+- **Designed dropdowns everywhere:** a shared themed picker replaces native select menus for view mode, paragraph style, code language, chart type, chart source, and note typeface. Menus use a selected checkmark, hover/keyboard highlighting, Arrow/Home/End navigation, type-ahead, Escape dismissal, and viewport-aware placement. Popovers are portaled so editor and modal overflow cannot clip them.
+- **Fullscreen within reach:** a dedicated fullscreen button sits directly beside the view picker on desktop and mobile. The fullscreen workspace still offers Edit / Read and an exit control.
+- **Editable shortcuts:** open **Keyboard shortcuts** in the library, or use **Ctrl/Cmd+/** by default. Select a binding and press a combination; clear individual bindings, restore individual defaults, or reset all. Changes are staged until **Save shortcuts**. Duplicate combinations list the conflicting action names and disable Save until resolved. Bindings persist on the device, update context-menu hints, and suppress replaced built-in editor bindings. Plain character keys are not accepted as standalone bindings, so normal writing stays available. Browser/OS-reserved combinations can still take precedence.
+- **Note actions:** hover a note or focus its controls to reveal **More** and **Trash**, targeting that note without navigating away from the open document. Touch devices display both actions without requiring hover. Trashed notes remain recoverable through Trash.
+- **Motion system:** shared 120/190/260ms timing tiers, settle easing, anchored popover entrances, layered dialog/panel reveals, tactile press feedback, brief document-switch fades, search-result choreography, and smooth surface-color changes. No decorative infinite motion or scroll-jacking was added. Reduced-motion preferences disable non-essential animations, including JavaScript document transitions; reduced-transparency/high-contrast preferences use solid panel surfaces.
+
+### Motion references
+
+The implementation uses Vellum-specific styling and follows the functional, consistent motion principles in [Fluent 2 Motion](https://fluent2.microsoft.design/motion) and the interaction-animation guidance in [WCAG 2.3.3](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html).
+
+`npm run test:polish` checks the custom pickers, adjacent fullscreen control, hover/touch actions, actual shortcut remapping and old-binding suppression, duplicate handling, persistence/reset, dark theme, responsive bounds, and reduced motion.

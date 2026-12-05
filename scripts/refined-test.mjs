@@ -1,3 +1,4 @@
+import { chooseOption } from './test-helpers.mjs';
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -15,7 +16,7 @@ try {
   await expect(page.locator('.format-toolbar')).toHaveCount(0);
   await expect(page.locator('.right-rail')).toHaveCount(0);
   await expect(page.locator('.pinned-list')).toBeHidden();
-  await expect(page.getByLabel('View mode', { exact: true })).toHaveValue('formatted');
+  await expect(page.getByRole('combobox', {name:'View mode',exact:true})).toHaveAttribute('data-value','formatted');
   await page.waitForTimeout(350);
   await page.screenshot({ path: 'test-results/refined-desktop.png' });
   await page.getByRole('button', { name: 'Text formatting', exact: true }).first().click();
@@ -26,9 +27,9 @@ try {
   await expect(page.locator('.format-toolbar')).toHaveCount(0);
   await page.keyboard.press('Control+Shift+KeyM');
   await expect(page.locator('.format-toolbar')).toBeVisible();
-  await page.getByLabel('View mode', { exact: true }).selectOption('readonly');
+  await chooseOption(page, 'View mode', 'readonly');
   await expect(page.locator('.format-toolbar')).toHaveCount(0);
-  await page.getByLabel('View mode', { exact: true }).selectOption('formatted');
+  await chooseOption(page, 'View mode', 'formatted');
   await page.getByTitle('More note actions').click();
   await page.getByRole('button', { name: 'Graph explorer', exact: true }).click();
   await expect(page.locator('.right-rail')).toBeVisible();

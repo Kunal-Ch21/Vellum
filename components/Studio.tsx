@@ -1,4 +1,5 @@
 'use client';
+import Select from './Select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
@@ -80,7 +81,7 @@ import { StudioContext } from './StudioContext';
 import Graph from './Graph';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import ShortcutsModal from './ShortcutsModal';
-import { shortcuts, matchesShortcut, dispatchEditorAction } from '@/lib/shortcuts';
+import { shortcuts, matchesShortcut, dispatchEditorAction, resolveShortcuts, shortcutConflicts, shortcutStorageKey, type ShortcutOverrides } from '@/lib/shortcuts';
 import { ExportModal, SettingsModal, SearchModal, HistoryModal, TrashModal } from './Modals';
 const Editor = dynamic(() => import('./Editor'), {
   ssr: false,
@@ -135,6 +136,22 @@ export default function Studio() {
     [installPrompt, setInstallPrompt] = useState<Event | null>(null),
     [isDesktop, setIsDesktop] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [shortcutOverrides,setShortcutOverrides]=useState<ShortcutOverrides>({});
+  const bindings=resolveShortcuts(shortcutOverrides);
+  useEffect(()=>{
+    try{
+      const stored=JSON.parse(localStorage.getItem(shortcutStorageKey)??'{}');
+      if(stored&&typeof stored==='object'&&!Array.isArray(stored)){
+        const valid=Object.fromEntries(Object.entries(stored).filter(([id,keys])=>shortcuts.some(s=>s.id===id)&&typeof keys==='string')) as ShortcutOverrides;
+        if(!shortcutConflicts(resolveShortcuts(valid)).length)setShortcutOverrides(valid);
+      }
+    }catch{/* Defaults remain available when local storage cannot be read. */}
+  },[]);
+  useEffect(()=>{
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    document.querySelector('.note-cover')?.animate([{opacity:.35,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});
+    document.querySelector('.editor-panes')?.animate([{opacity:.4},{opacity:1}],{duration:180,easing:'ease-out'});
+  },[activeId,mode,focusMode]);
   const [formatOpen,setFormatOpen]=useState(false);
   const [companionOpen,setCompanionOpen]=useState(false);
   useEffect(()=>{if(mode==='readonly'||mode==='raw')setFormatOpen(false);},[mode]);
@@ -533,6 +550,7 @@ export default function Studio() {
   };
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
+      if (document.querySelector('.select-popover')) return;
       if (e.key === 'Escape') {
         if (context) return;
         if (modal) return;
@@ -553,15 +571,20 @@ export default function Studio() {
         return;
       }
       if (modal || context) return;
-      const binding = shortcuts.find((s) => matchesShortcut(e, s.keys));
-      if (!binding) return;
+      const binding = bindings.find((s) => matchesShortcut(e, s.keys));
+      if (!binding) {
+        // Prevent Tiptap's old built-in binding from bypassing a user remap or an unassignment.
+        const original=shortcuts.find(s=>(s.id.startsWith('format:')||s.id.startsWith('insert:'))&&matchesShortcut(e,s.keys));
+        if(original&&shortcutOverrides[original.id]!==undefined&&(e.target as HTMLElement)?.closest('.vellum-prose')){e.preventDefault();e.stopImmediatePropagation();}
+        return;
+      }
       if (
         (binding.id.startsWith('format:') || binding.id.startsWith('insert:')) &&
         (e.target as HTMLElement)?.closest('input,textarea,select')
       )
         return;
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       perform(binding.id);
     };
     window.addEventListener('keydown', handle, true);
@@ -577,7 +600,7 @@ export default function Studio() {
     id,
     label,
     icon,
-    shortcut: shortcuts
+    shortcut: bindings
       .find((s) => s.id === id)
       ?.keys.replace('Mod', 'Ctrl')
       ?.replaceAll('+', ' '),
@@ -694,19 +717,23 @@ export default function Studio() {
   const NoteItem = ({ n, small = false }: { n: Note; small?: boolean }) => {
     const Icon = noteIcons[n.icon] || FileText;
     return (
-      <button
-        data-note-id={n.id}
-        className={`note-nav ${note.id === n.id ? 'active' : ''} ${small ? 'nested-note' : ''}`}
-        onClick={() => selectNote(n.id)}
-      >
-        <Icon size={15} />
-        <span>{n.title}</span>
-        {n.id === note.id ? (
-          <span className="active-note-dot" />
-        ) : (
-          n.pinned && <Pin size={11} className="note-pin" />
-        )}
-      </button>
+      <div data-note-id={n.id} className={`note-row ${note.id === n.id ? 'is-active' : ''}`}>
+        <button
+          className={`note-nav ${note.id === n.id ? 'active' : ''} ${small ? 'nested-note' : ''}`}
+          aria-current={note.id===n.id ? 'page' : undefined}
+          onClick={() => selectNote(n.id)}
+        >
+          <Icon size={15} /><span>{n.title}</span>
+          {n.id === note.id ? <span className="active-note-dot" /> : n.pinned && <Pin size={11} className="note-pin" />}
+        </button>
+        <div className="note-row-actions">
+          <button title={`More actions for ${n.title}`} aria-label={`More actions for ${n.title}`} onClick={event=>{
+            const box=event.currentTarget.getBoundingClientRect();
+            setContext({x:box.right+6,y:box.top,kind:'note',id:n.id});setMore(false);
+          }}><MoreHorizontal size={15}/></button>
+          <button className="note-trash" title={`Move ${n.title} to trash`} aria-label={`Move ${n.title} to trash`} onClick={()=>void deleteNote(n)}><Trash2 size={14}/></button>
+        </div>
+      </div>
     );
   };
   const FolderItem = ({ f, depth = 0 }: { f: FolderType; depth?: number }) => {
@@ -797,12 +824,12 @@ export default function Studio() {
           <button className="sidebar-search" onClick={() => setModal('search')}>
             <Search size={15} />
             <span>Find anything</span>
-            <kbd>⌘ K</kbd>
+            <kbd>{bindings.find(s=>s.id==='search')?.keys.replace('Mod','Ctrl').replaceAll('+',' ')||'—'}</kbd>
           </button>
           <button className="new-note-button" onClick={() => createNote(note.folder)}>
             <Plus size={17} />
             <span>New note</span>
-            <span>⌘ N</span>
+            <span>{bindings.find(s=>s.id==='new')?.keys.replace('Mod','Ctrl').replaceAll('+',' ')||'—'}</span>
           </button>
           <nav className="primary-nav">
             <button className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}>
@@ -872,7 +899,7 @@ export default function Studio() {
             <button className="shortcuts-trigger" onClick={() => setModal('shortcuts')}>
               <Keyboard size={16} />
               <span>Keyboard shortcuts</span>
-              <kbd>Ctrl /</kbd>
+              <kbd>{bindings.find(s=>s.id==='shortcuts')?.keys.replace('Mod','Ctrl').replaceAll('+',' ')||'—'}</kbd>
             </button>
             <div className="local-card">
               <span className="local-icon">
@@ -887,7 +914,7 @@ export default function Studio() {
             <button onClick={() => setModal('settings')}>
               <Settings2 size={16} />
               <span>Settings & appearance</span>
-              <span className="shortcut">⌘ ,</span>
+              <span className="shortcut">{bindings.find(s=>s.id==='settings')?.keys.replace('Mod','Ctrl').replaceAll('+',' ')||'—'}</span>
             </button>
             <button onClick={() => setModal('trash')}>
               <Trash2 size={15} />
@@ -976,23 +1003,17 @@ export default function Studio() {
               </span>
             </div>
             <div className="header-tools">
-              <label className="mode-picker" title="View mode">
+              <div className="mode-picker" title="View mode">
                 {mode==='readonly'?<Eye size={16}/>:mode==='raw'?<Code2 size={16}/>:mode==='split'?<Columns2 size={16}/>:<Pencil size={16}/>}
-                <select aria-label="View mode" value={mode} onChange={e=>setMode(e.target.value as Mode)}>
+                <Select aria-label="View mode" value={mode} onChange={e=>setMode(e.target.value as Mode)}>
                   <option value="formatted">Formatted</option><option value="raw">Markdown</option><option value="split">Split view</option><option value="readonly">Read only</option>
-                </select><ChevronDown size={12}/>
-              </label>
+                </Select>
+              </div>
+              <button className="icon-button view-fullscreen" title="Fullscreen note" aria-label="Fullscreen note" onClick={()=>perform('focus')}><Maximize2 size={18}/></button>
               {mode!=='readonly'&&mode!=='raw'&&<button className={`header-format ${formatOpen?'active':''}`} title="Text formatting" aria-label="Text formatting" aria-expanded={formatOpen} onClick={()=>setFormatOpen(v=>!v)}><span>Aa</span><span>Format</span></button>}
               <button className="export-button" title="Export note" aria-label="Export note" onClick={()=>setModal('export')}><Upload size={18}/><span>Export</span></button>
             </div>
             <div className="topbar-actions">
-              <button
-                className="icon-button"
-                title="Fullscreen note"
-                onClick={() => perform('focus')}
-              >
-                <Maximize2 size={17} />
-              </button>
               <span className="save-state" title={saved?'All changes saved':'Saving…'}>
                 <CloudUpload size={15} />
                 {saved ? 'All changes saved' : 'Saving…'}
@@ -1409,7 +1430,10 @@ export default function Studio() {
             onClose={() => setContext(null)}
           />
         )}
-        {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
+        {modal === 'shortcuts' && <ShortcutsModal overrides={shortcutOverrides} onSave={overrides=>{
+          try{localStorage.setItem(shortcutStorageKey,JSON.stringify(overrides));setShortcutOverrides(overrides);notify('Keyboard shortcuts updated.');return true;}
+          catch{notify('Shortcuts could not be saved. Browser storage may be full.');return false;}
+        }} onClose={() => setModal(null)} />}
         {modal === 'export' && (
           <ExportModal
             note={note}

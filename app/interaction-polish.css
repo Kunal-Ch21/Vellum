@@ -1,0 +1,216 @@
+/* Shared controls and a restrained motion language: respond, reveal, settle. */
+:root {
+  --motion-fast: 120ms;
+  --motion-ui: 190ms;
+  --motion-panel: 260ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  --motion-settle: cubic-bezier(.22,1,.36,1);
+}
+
+/* Every picker uses the same surface, selection treatment, and keyboard focus. */
+.vellum-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--secondary);
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.vellum-select > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vellum-select > svg { flex-shrink: 0; color: var(--muted); transition: transform var(--motion-ui) var(--motion-ease); }
+.vellum-select[data-open='true'] > svg { transform: rotate(180deg); }
+.vellum-select:hover:not(:disabled), .vellum-select[data-open='true'] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--text); }
+.vellum-select:focus-visible, .note-row button:focus-visible, .shortcut-binding:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.vellum-select:disabled { cursor: default; opacity: .65; }
+.select-popover {
+  position: fixed;
+  z-index: 11000;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 18px 60px #111c3520, 0 2px 8px #111c3508;
+  color: var(--text);
+  font-family: var(--sans);
+  transform-origin: top left;
+  animation: picker-reveal var(--motion-ui) var(--motion-settle) both;
+  overflow: hidden;
+}
+.select-popover[data-placement='above'] { transform-origin: bottom left; }
+.select-caption { color: var(--muted); padding: 9px 10px 10px; font-size: 10px; letter-spacing: .04em; font-weight: 550; flex-shrink: 0; }
+.select-options { overflow: auto; overscroll-behavior: contain; outline: none; padding: 0; min-height: 0; scrollbar-width: thin; }
+.select-option { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 40px; padding: 10px; border-radius: 10px; font-size: 12px; cursor: pointer; line-height: 1.5; }
+.select-option > span { min-width: 0; overflow-wrap: anywhere; }
+.select-option > svg { flex-shrink: 0; color: var(--accent); }
+.select-option.highlighted { background: var(--soft); }
+.select-option[aria-selected='true'] { color: var(--accent); font-weight: 550; }
+.select-option[aria-selected='true'].highlighted { background: var(--accent-soft); }
+.select-option[aria-disabled='true'] { opacity: .4; cursor: not-allowed; }
+.mode-picker { padding: 0 0 0 10px; gap: 2px; }
+.mode-picker .vellum-select { background: transparent; border-color: transparent; padding: 9px 8px; min-width: 112px; min-height: 42px; font-size: 12px; }
+.mode-picker .vellum-select > svg { width: 11px; }
+.mode-picker .vellum-select:hover { border-color: transparent; }
+.header-tools > .view-fullscreen { display: inline-flex; color: var(--secondary); border: 1px solid var(--border); background: var(--paper); width: 38px; min-width: 38px; height: 38px; padding: 9px; margin: 0 4px; }
+.header-tools > .view-fullscreen:hover { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.code-header .vellum-select { min-height: 30px; padding: 3px 6px; background: none; border-color: transparent; font-family: var(--mono); font-size: 11px; gap: 15px; }
+.code-header .vellum-select > span { font-size: inherit; }
+.block-header > .vellum-select { padding: 4px 8px; min-height: 29px; font-size: 10px; }
+.chart-source .vellum-select { padding: 3px 5px; min-height: 26px; max-width: 140px; background: none; border: 0; font-size: 9px; gap: 6px; }
+.format-main > .vellum-select { width: 128px; flex-shrink: 0; font-size: 11px; min-height: 36px; }
+.setting-row > .vellum-select { min-width: 150px; }
+
+/* Note actions are siblings, not nested controls, and never change the selected note. */
+.note-row { position: relative; border-radius: 10px; margin-bottom: 3px; }
+.note-row .note-nav { margin-bottom: 0; transition: background-color 70ms ease, padding-right var(--motion-fast) var(--motion-ease); }
+.note-row:hover .note-nav, .note-row:focus-within .note-nav { padding-right: 66px; background: var(--soft); }
+.note-row.is-active .note-nav, .note-row.is-active:hover .note-nav { background: var(--accent-soft); }
+.note-row-actions { position: absolute; top: 50%; right: 4px; display: flex; align-items: center; gap: 0; opacity: 0; pointer-events: none; transform: translate(3px,-50%); transition: opacity var(--motion-fast) ease, transform var(--motion-ui) var(--motion-settle); }
+.note-row:hover .note-row-actions, .note-row:focus-within .note-row-actions { opacity: 1; pointer-events: auto; transform: translate(0,-50%); }
+.note-row-actions > button { height: 29px; min-width: 28px; width: 28px; border-radius: 7px; padding: 6px; color: var(--muted); background: transparent; }
+.note-row-actions > button:hover { background: var(--surface); color: var(--accent); box-shadow: 0 1px 5px #15213d0d; }
+.note-row-actions > .note-trash:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, var(--surface)); }
+.note-row:hover .active-note-dot, .note-row:focus-within .active-note-dot { opacity: 0; }
+
+/* Editable key bindings. Conflicts stay visible even when the list is filtered. */
+.shortcut-customize-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 15px; font-size: 10px; color: var(--muted); }
+.shortcut-customize-bar > span { display: flex; align-items: center; gap: 6px; }
+.shortcut-status-dot { height: 5px; width: 5px; border-radius: 50%; background: var(--accent); }
+.shortcut-customize-bar .text-link { font-size: 11px; gap: 6px; white-space: nowrap; }
+.shortcuts-grid { grid-template-columns: 1fr; max-height: 43dvh; gap: 0; margin-top: 10px; }
+.shortcuts-grid section { min-width: 0; }
+.shortcut-row { gap: 10px; min-height: 54px; padding: 9px 5px; border-radius: 7px; }
+.shortcut-row .shortcut-label { flex: 1; min-width: 0; font-size: 12px; line-height: 1.5; }
+.shortcut-label > small { display: block; color: #d9534f; font-size: 10px; margin-top: 3px; }
+.shortcut-binding-tools { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.shortcut-binding { min-height: 34px; border: 1px solid var(--border); background: var(--soft); padding: 5px 8px; gap: 4px; border-radius: 9px; }
+.shortcut-binding:hover { border-color: var(--accent); background: var(--accent-soft); }
+.shortcut-binding kbd { box-shadow: none; border: 0; background: transparent; font-size: 10px; padding: 0 2px; }
+.shortcut-binding .unassigned { color: var(--muted); font-size: 10px; padding: 0 6px; }
+.shortcut-binding-tools > .shortcut-clear, .shortcut-binding-tools > .shortcut-reset { padding: 7px; height: 30px; width: 30px; min-width: 30px; border-radius: 7px; color: var(--muted); }
+.shortcut-binding-tools > button:disabled { opacity: .3; }
+.shortcut-binding-tools > .shortcut-clear:hover:not(:disabled), .shortcut-binding-tools > .shortcut-reset:hover:not(:disabled) { background: var(--soft); color: var(--text); }
+.shortcut-recorder { width: 170px; max-width: 100%; min-height: 36px; border: 1px solid var(--accent); border-radius: 9px; background: var(--accent-soft); color: var(--accent); text-align: center; font-size: 12px; outline: 2px solid color-mix(in srgb,var(--accent) 12%,transparent); }
+.shortcut-row.has-conflict { background: color-mix(in srgb, #e5484d 5%, transparent); }
+.shortcut-row.has-conflict .shortcut-binding { border-color: #e5484d; }
+.shortcut-conflicts { display: flex; align-items: flex-start; gap: 11px; padding: 14px; border: 1px solid color-mix(in srgb, #e5484d 22%, var(--border)); background: color-mix(in srgb, #e5484d 5%, var(--surface)); border-radius: 13px; margin-top: 17px; color: var(--secondary); animation: feedback-in var(--motion-ui) var(--motion-ease); }
+.shortcut-conflicts > svg { flex-shrink: 0; margin-top: 2px; color: #e5484d; }
+.shortcut-conflicts strong { font-size: 12px; }
+.shortcut-conflicts p { font-size: 11px; line-height: 1.9; margin: 7px 0; }
+.shortcut-conflicts kbd { font-size: 10px; }
+.shortcut-conflicts small { font-size: 10px; line-height: 1.8; }
+.shortcut-feedback { min-height: 22px; font-size: 11px; color: var(--muted); padding-top: 16px; line-height: 1.7; }
+.shortcut-notes { margin-top: 17px; padding: 14px; }
+.shortcut-save-footer { position: sticky; bottom: -32px; background: var(--surface); padding-bottom: 0; margin-top: 20px; z-index: 1; }
+.shortcut-save-footer > span { margin-right: auto; }
+.shortcut-save-footer .primary-button { gap: 7px; }
+
+/* Motion is only attached to state changes, never a loop over writing or reading. */
+button, a, .theme-option, .export-format {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-ui) var(--motion-ease), transform var(--motion-ui) var(--motion-settle), opacity var(--motion-fast) ease;
+}
+button:active:not(:disabled) { transform: scale(.96); transition-duration: 70ms; }
+.primary-button:hover:not(:disabled), .new-note-button:hover { transform: translateY(-1px); box-shadow: 0 5px 15px color-mix(in srgb, var(--accent) 18%, transparent); }
+.primary-button:active:not(:disabled), .new-note-button:active { transform: translateY(0) scale(.98); }
+.icon-button:hover > svg, .sidebar-toggle:hover > svg { stroke-width: 2.2; }
+.more-menu, .context-menu, .insert-menu { transform-origin: top right; animation: picker-reveal var(--motion-ui) var(--motion-settle) both; }
+.modal-overlay { animation: veil-in 160ms ease both; }
+.modal { animation: dialog-reveal var(--motion-panel) var(--motion-settle) both; }
+.format-toolbar { animation: tools-reveal 220ms var(--motion-settle) both; }
+.right-rail, .outline-drawer { animation: companion-reveal var(--motion-panel) var(--motion-settle) both; }
+.graph-mobile-panel { animation: companion-reveal 300ms var(--motion-settle) both; }
+.focus-header { animation: chrome-reveal 210ms var(--motion-settle) both; }
+.quick-toolbar { animation: dock-reveal 300ms var(--motion-settle) both; }
+.toast { animation: feedback-in 220ms var(--motion-settle) both; }
+.search-results > button { animation: result-reveal 170ms var(--motion-ease) both; }
+.search-results > button:nth-child(2) { animation-delay: 18ms; }
+.search-results > button:nth-child(3) { animation-delay: 36ms; }
+.search-results > button:nth-child(n+4) { animation-delay: 54ms; }
+.bubble-menu { animation: picker-reveal 150ms var(--motion-settle) both; }
+.sidebar { transition: transform 280ms var(--motion-settle), width 240ms var(--motion-settle), min-width 240ms var(--motion-settle), opacity 160ms ease, padding 240ms var(--motion-settle); }
+.studio-shell, .main-studio, .workspace-body, .topbar, .statusbar, .data-block, .code-block { transition: background-color var(--motion-ui) ease, border-color var(--motion-ui) ease, color var(--motion-ui) ease; }
+.sidebar { transition: transform 280ms var(--motion-settle), width 240ms var(--motion-settle), min-width 240ms var(--motion-settle), opacity 160ms ease, padding 240ms var(--motion-settle), background-color var(--motion-ui) ease, border-color var(--motion-ui) ease; }
+.sidebar-scrim { animation: veil-in 160ms ease both; }
+.folder-nav > button:first-child > svg:first-child { transition: color var(--motion-fast) ease; }
+.vellum-prose input[type='checkbox'] { transition: background-color 120ms ease, border-color 120ms ease, box-shadow 150ms ease; }
+.vellum-prose input[type='checkbox']:checked { box-shadow: 0 0 0 3px var(--accent-soft); }
+@keyframes picker-reveal { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes dialog-reveal { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes companion-reveal { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes tools-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes chrome-reveal { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+@keyframes dock-reveal { from { opacity: 0; margin-bottom: -9px; } to { opacity: 1; margin-bottom: 0; } }
+@keyframes feedback-in { from { opacity: 0; margin-bottom: -5px; } to { opacity: 1; margin-bottom: 0; } }
+@keyframes result-reveal { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (hover: none) {
+  .note-row .note-nav { padding-right: 72px; min-height: 46px; }
+  .note-row-actions { opacity: 1; pointer-events: auto; transform: translate(0,-50%); }
+  .note-row-actions > button { width: 32px; min-width: 32px; height: 38px; }
+  .note-row .active-note-dot { display: none; }
+}
+@media (max-width: 1100px) {
+  .header-tools { gap: 4px; }
+  .mode-picker { padding-left: 5px; }
+  .header-tools > .view-fullscreen { margin: 0 2px; }
+}
+@media (max-width: 760px) {
+  .mode-picker .vellum-select { min-width: 109px; padding: 9px 5px; }
+  .select-popover { border-radius: 18px; }
+  .select-option { min-height: 44px; font-size: 13px; padding: 12px; }
+  .select-caption { padding-left: 12px; font-size: 11px; }
+  .format-main > .vellum-select { width: 100%; font-size: 13px; min-height: 42px; }
+  .shortcut-customize-bar { font-size: 9px; align-items: flex-start; line-height: 1.8; }
+  .shortcut-customize-bar > span { display: block; }
+  .shortcut-customize-bar .shortcut-status-dot { display: inline-block; margin-right: 5px; }
+  .shortcut-row { flex-wrap: wrap; min-height: 75px; gap: 7px; padding: 13px 5px; }
+  .shortcut-row .shortcut-label { width: 100%; flex: auto; font-size: 12px; }
+  .shortcut-binding-tools { width: 100%; }
+  .shortcut-binding { margin-right: auto; }
+  .shortcut-binding-tools > .shortcut-clear, .shortcut-binding-tools > .shortcut-reset { min-width: 34px; height: 34px; }
+  .shortcut-binding kbd { font-size: 10px; }
+  .shortcut-recorder { width: auto; flex: 1; font-size: 16px; }
+  .shortcuts-grid { max-height: 37dvh; }
+  .shortcut-notes { display: none; }
+  .shortcut-save-footer { bottom: -26px; gap: 8px; padding-top: 17px; }
+  .shortcut-save-footer > span { font-size: 9px; max-width: 80px; }
+  .shortcut-save-footer > button { white-space: nowrap; font-size: 10px; }
+  .shortcut-feedback { font-size: 10px; }
+}
+@media (max-width: 520px) {
+  .topbar { gap: 3px; padding-left: 17px; padding-right: 13px; }
+  .breadcrumbs { min-width: 34px; }
+  .header-tools { gap: 3px; }
+  .mode-picker { padding: 0 0 0 4px; min-height: 42px; gap: 0; }
+  .mode-picker > svg:first-child { display: none; }
+  .mode-picker .vellum-select { min-width: 106px; font-size: 12px; gap: 7px; padding: 9px 6px; }
+  .header-tools > .view-fullscreen { width: 36px; min-width: 36px; height: 36px; margin: 0 5px; border: 0; background: var(--soft); }
+  .code-header .vellum-select { font-size: 10px; }
+  .block-header > .vellum-select { font-size: 10px; }
+  .chart-source .vellum-select { font-size: 9px; max-width: 132px; }
+  .setting-row > .vellum-select { min-width: 125px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-left: 12px; padding-right: 9px; }
+  .mode-picker .vellum-select { min-width: 102px; }
+  .header-tools > .view-fullscreen { margin-left: 2px; margin-right: 2px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .select-popover, .more-menu, .context-menu, .insert-menu, .format-toolbar, .quick-toolbar, .modal, .right-rail, .outline-drawer { background: var(--surface); backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  button:active:not(:disabled), .primary-button:hover:not(:disabled), .new-note-button:hover { transform: none; }
+}

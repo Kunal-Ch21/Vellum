@@ -29,7 +29,8 @@ export default function ContextMenu({
   const [sub, setSub] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (!ref.current) return;
-    const box = ref.current.getBoundingClientRect();
+    // Layout dimensions stay stable while the entrance animation scales the surface.
+    const box = {width: ref.current.offsetWidth, height: ref.current.offsetHeight};
     setPosition({
       left: Math.max(8, Math.min(x, innerWidth - box.width - 8)),
       top: Math.max(8, Math.min(y, innerHeight - Math.min(box.height, innerHeight - 24) - 8)),

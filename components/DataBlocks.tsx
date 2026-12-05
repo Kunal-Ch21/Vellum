@@ -1,4 +1,5 @@
 'use client';
+import Select from './Select';
 import { useState } from 'react';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import {
@@ -173,7 +174,7 @@ export function ChartBlock({ node, updateAttributes }: NodeViewProps) {
           <ChartNoAxesColumnIncreasing size={15} />
           <span>Amplitude over time</span>
         </div>
-        <select
+        <Select
           aria-label="Chart type"
           value={type}
           disabled={mode === 'readonly'}
@@ -183,7 +184,7 @@ export function ChartBlock({ node, updateAttributes }: NodeViewProps) {
           <option value="line">Line</option>
           <option value="area">Area</option>
           <option value="pie">Pie</option>
-        </select>
+        </Select>
       </div>
       <div className="chart-body">
         <ResponsiveContainer width="100%" height={215}>
@@ -243,7 +244,7 @@ export function ChartBlock({ node, updateAttributes }: NodeViewProps) {
         </span>
         <span className="chart-source">
           <i />{' '}
-          <select
+          <Select
             title="Bound table"
             aria-label="Chart source table"
             value={table?.id ?? ''}
@@ -255,7 +256,7 @@ export function ChartBlock({ node, updateAttributes }: NodeViewProps) {
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </span>
       </div>
       {!table && <div className="chart-empty">Insert a smart table to connect your data.</div>}

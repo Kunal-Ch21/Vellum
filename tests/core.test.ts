@@ -165,3 +165,22 @@ test('keyboard shortcuts match exact modifiers, shifted digits, and context menu
   assert.equal(new Set(shortcuts.map((s) => s.keys)).size, shortcuts.length);
   assert.ok(shortcuts.length >= 45);
 });
+
+test('custom shortcuts: capture, resolve, unassign, and report every duplicate', async () => {
+  const { eventToShortcut, resolveShortcuts, shortcutConflicts, matchesShortcut } = await import('../lib/shortcuts');
+  const event = (patch: Record<string, unknown>) => ({ctrlKey:false,metaKey:false,altKey:false,shiftKey:false,key:'',code:'',...patch}) as KeyboardEvent;
+  assert.equal(eventToShortcut(event({ctrlKey:true,altKey:true,key:'b',code:'KeyB'})),'Mod+Alt+B');
+  assert.equal(eventToShortcut(event({metaKey:true,shiftKey:true,key:'+',code:'Equal'})),'Mod+Shift+=');
+  assert.equal(eventToShortcut(event({key:'a',code:'KeyA'})),null);
+  assert.equal(eventToShortcut(event({key:'F8',code:'F8'})),'F8');
+  assert.equal(eventToShortcut(event({key:'Escape',code:'Escape'})),null);
+  assert.equal(eventToShortcut(event({ctrlKey:true,key:' ',code:'Space'})),'Mod+Space');
+  assert.equal(matchesShortcut(event({ctrlKey:true,shiftKey:true,key:'+',code:'Equal'}),'Mod+Shift+='),true);
+  assert.equal(matchesShortcut(event({key:'a'}),''),false);
+  const bindings=resolveShortcuts({'format:bold':'Mod+K',search:'Mod+K',new:'Mod+K',focus:''});
+  assert.equal(bindings.find(binding=>binding.id==='focus')?.keys,'');
+  const conflicts=shortcutConflicts(bindings);
+  assert.equal(conflicts.length,1);
+  assert.equal(conflicts[0].length,3);
+  assert.deepEqual(shortcutConflicts(resolveShortcuts({})),[]);
+});

@@ -43,3 +43,17 @@ Revalidated on the production static export after simplifying the interface:
 - `/app/version` returned HTTP 200 JSON; all production integrity entries were independently rehashed.
 
 Preview uses the production static server on port 3000. Existing user theme choices are retained; Paper is the default for new installations. Windows packaging/testing boundaries above still apply.
+
+## Vellum 1.3 interaction polish
+
+Validated on the final production export:
+
+- `npm run typecheck`, production `npm run build`, and Electron main/preload compilation passed.
+- All 10 core tests passed, including shortcut event capture, resolution, unassignment, and multi-action collision detection.
+- `test:polish` passed for themed picker families, listbox keyboard navigation/selected state, editor focus after formatting, read-only disabling, fullscreen next to the picker, target-specific note More/Trash controls, duplicate warnings and blocked save, Escape cancellation while recording, actual remapped Bold execution, suppressed previous Bold/Italic bindings, saved note/shortcut persistence, reset to defaults, mobile popup bounds, dark-theme surfaces, touch-visible note controls, seven viewport widths, and reduced-motion styles. No browser page errors.
+- Existing UI, full smoke, and refinement tests passed after migration from native select interaction to the custom listboxes.
+- Actual MD, HTML, TXT, DOCX, PDF, and VLM exports passed download/signature tests. Integrity-checked PWA offline reload passed.
+- Visually inspected desktop/mobile picker surfaces, mobile shortcut editing, duplicate feedback, note-hover controls, and dark-theme picker styling.
+- The production `/app/version` endpoint and all listed asset hashes were independently checked again.
+
+No remote push or deployment was performed. The preview remains on port 3000. Windows installer/signing/native-runtime boundaries above are unchanged.

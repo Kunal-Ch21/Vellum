@@ -1,3 +1,4 @@
+import { chooseOption } from './test-helpers.mjs';
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const base = process.env.VELLUM_TEST_URL || 'http://localhost:3001';
@@ -23,17 +24,17 @@ try {
   await b1.blur();
   await expect(b1).toHaveValue('2.5');
   await expect(page.getByRole('textbox', { name: 'B7', exact: true })).toHaveValue('8.58');
-  await page.getByLabel('Chart type').selectOption('line');
+  await chooseOption(page,'Chart type','line');
   await expect(page.locator('.recharts-line')).toHaveCount(1);
   // Raw / formatted sync.
-  await page.getByLabel('View mode', {exact:true}).selectOption('raw');
+  await chooseOption(page, 'View mode', 'raw');
   const raw = page.getByLabel('Raw Markdown editor');
   const original = await raw.inputValue();
   await raw.fill(original + '\n\n## A synced thought\n\nTwo-way Markdown works.');
-  await page.getByLabel('View mode', {exact:true}).selectOption('formatted');
+  await chooseOption(page, 'View mode', 'formatted');
   await expect(page.locator('.vellum-prose h2').last()).toHaveText('A synced thought');
   // Read-only locks the editor, title, table, and equations.
-  await page.getByLabel('View mode', {exact:true}).selectOption('readonly');
+  await chooseOption(page, 'View mode', 'readonly');
   await expect(page.locator('.vellum-prose')).toHaveAttribute('contenteditable', 'false');
   await expect(page.getByLabel('Note title')).toHaveAttribute('readonly', '');
   await expect(b1).toHaveAttribute('readonly', '');
@@ -41,7 +42,7 @@ try {
   await page.getByRole('button', {name:'Graph explorer',exact:true}).click();
   await expect(page.getByLabel('Equation 1')).toHaveAttribute('readonly', '');
   await page.getByTitle('Close companion').click();
-  await page.getByLabel('View mode', {exact:true}).selectOption('formatted');
+  await chooseOption(page, 'View mode', 'formatted');
   // Search.
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Search notes, code, #tags, anything…').fill('calculus');

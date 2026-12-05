@@ -1,6 +1,6 @@
 {
   "name": "vellum-studio",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "main": "electron-dist/main.js",
   "scripts": {
@@ -15,7 +15,8 @@
     "dist:win": "npm run build && npm run electron:compile && electron-builder --win nsis",
     "predist:win": "node scripts/prepare-installer.mjs",
     "test:e2e": "node scripts/smoke-test.mjs",
-    "test:ui": "node scripts/ui-test.mjs"
+    "test:ui": "node scripts/ui-test.mjs",
+    "test:polish": "node scripts/polish-test.mjs"
   },
   "dependencies": {
     "next": "^15.5.9",
