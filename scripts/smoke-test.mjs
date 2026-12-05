@@ -26,19 +26,22 @@ try {
   await page.getByLabel('Chart type').selectOption('line');
   await expect(page.locator('.recharts-line')).toHaveCount(1);
   // Raw / formatted sync.
-  await page.getByRole('tab', { name: 'Markdown', exact: true }).click();
+  await page.getByLabel('View mode', {exact:true}).selectOption('raw');
   const raw = page.getByLabel('Raw Markdown editor');
   const original = await raw.inputValue();
   await raw.fill(original + '\n\n## A synced thought\n\nTwo-way Markdown works.');
-  await page.getByRole('tab', { name: 'Formatted', exact: true }).click();
+  await page.getByLabel('View mode', {exact:true}).selectOption('formatted');
   await expect(page.locator('.vellum-prose h2').last()).toHaveText('A synced thought');
   // Read-only locks the editor, title, table, and equations.
-  await page.getByRole('tab', { name: 'Read only' }).click();
+  await page.getByLabel('View mode', {exact:true}).selectOption('readonly');
   await expect(page.locator('.vellum-prose')).toHaveAttribute('contenteditable', 'false');
   await expect(page.getByLabel('Note title')).toHaveAttribute('readonly', '');
   await expect(b1).toHaveAttribute('readonly', '');
+  await page.getByTitle('More note actions').click();
+  await page.getByRole('button', {name:'Graph explorer',exact:true}).click();
   await expect(page.getByLabel('Equation 1')).toHaveAttribute('readonly', '');
-  await page.getByRole('tab', { name: 'Formatted', exact: true }).click();
+  await page.getByTitle('Close companion').click();
+  await page.getByLabel('View mode', {exact:true}).selectOption('formatted');
   // Search.
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Search notes, code, #tags, anything…').fill('calculus');
@@ -77,7 +80,8 @@ try {
   await expect(page.getByLabel('Note title')).toHaveValue('Smoke test note');
   await expect(page.locator('.table-block')).toHaveCount(1);
   // Local history and recoverable trash.
-  await page.getByTitle('Version history', { exact: true }).click();
+  await page.getByTitle('More note actions').click();
+  await page.getByRole('button', { name: 'Version history',exact:true }).click();
   await expect(page.locator('.history-layout')).toBeVisible();
   await page.getByTitle('Close dialog', { exact: true }).click();
   await page.getByTitle('More note actions').click();
@@ -93,12 +97,13 @@ try {
   // Mobile layout and lock do not show a full-screen formatting bar.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  const toolbar = await page.locator('.format-toolbar').boundingBox();
+  const toolbar = await page.locator('.quick-toolbar').boundingBox();
   assert.ok(toolbar.height < 70);
   assert.ok(toolbar.y > 700);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: 'test-results/mobile.png' });
-  await page.getByTitle('Toggle graph explorer').click();
+  await page.getByTitle('More note actions').click();
+  await page.getByRole('button', {name:'Graph explorer',exact:true}).click();
   await expect(page.locator('.graph-mobile-panel')).toBeVisible();
   await page.getByLabel('Variable a amplitude').fill('2');
   await page.getByTitle('Close graph', { exact: true }).click();

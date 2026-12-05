@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 const p = await b.newPage({ serviceWorkers: 'block', acceptDownloads: true });
-await p.goto('http://localhost:3001');
+await p.goto(process.env.VELLUM_TEST_URL || 'http://localhost:3001');
 await p.waitForSelector('.vellum-prose');
 for (const [format, name, magic] of [
   ['md', 'Markdown', '# Physics'],

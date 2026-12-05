@@ -11,10 +11,11 @@ page.on('pageerror', (e) => errors.push(e.message));
 try {
   await page.goto(process.env.VELLUM_TEST_URL || 'http://localhost:3001');
   await expect(page.locator('.vellum-prose')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
   await page.screenshot({ path: 'test-results/redesign-desktop.png' });
   // Right-click a non-active note: duplicate the intended target, not the current note.
-  await page.locator('.pinned-list [data-note-id="ideas"]').click({ button: 'right' });
+  await page.locator('[data-folder-id="projects"] > button').first().click();
+  await page.locator('.folders [data-note-id="ideas"]').click({ button: 'right' });
   await expect(page.getByRole('menu', { name: 'A garden of ideas', exact: true })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Duplicate', exact: false }).click();
   await expect(page.getByLabel('Note title')).toHaveValue('A garden of ideas (copy)');
@@ -28,7 +29,7 @@ try {
   await page.keyboard.press('Control+Alt+KeyT');
   await expect(page.locator('.table-block')).toHaveCount(2);
   // Note fullscreen hides all app chrome; editing and reading are independently selectable.
-  await page.getByTitle('Fullscreen note', { exact: true }).click();
+  await page.keyboard.press('Control+Shift+KeyF');
   await expect(page.locator('.studio-shell')).toHaveClass(/is-focus/);
   await expect(page.locator('.sidebar')).toBeHidden();
   await expect(page.locator('.topbar')).toBeHidden();
@@ -82,14 +83,14 @@ try {
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.context-item:focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  // Mobile: no horizontal overflow, reachable fullscreen, and compact glass toolbar.
+  // Mobile: no horizontal overflow, reachable fullscreen, and floating quick toolbar.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(350);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  const toolbar = await page.locator('.format-toolbar').boundingBox();
+  const toolbar = await page.locator('.quick-toolbar').boundingBox();
   assert.ok(toolbar.height < 70 && toolbar.y > 700);
   await page.screenshot({ path: 'test-results/redesign-mobile.png' });
-  await page.getByTitle('Fullscreen note', { exact: true }).click();
+  await page.keyboard.press('Control+Shift+KeyF');
   await expect(page.locator('.focus-header')).toBeVisible();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page
@@ -108,7 +109,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: glossy dark UI, targeted note menu, editor insert submenu, table shortcut, fullscreen edit/read, no read banner, mode shortcuts, searchable shortcut reference, sidebar toggle, menu bounds and keyboard navigation, mobile layout and logo.',
+    'PASS: spacious paper UI, targeted note menu, editor insert submenu, table shortcut, fullscreen edit/read, no read banner, mode shortcuts, searchable shortcut reference, sidebar toggle, menu bounds and keyboard navigation, mobile layout and logo.',
   );
 } catch (error) {
   await page.screenshot({ path: 'test-results/redesign-failure.png' });

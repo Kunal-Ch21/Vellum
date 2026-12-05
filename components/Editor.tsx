@@ -51,6 +51,7 @@ import {
   AlignLeft,
   Type,
   TextQuote,
+  Plus,
 } from 'lucide-react';
 import { TableBlock, ChartBlock, GraphBlock, AttachmentBlock } from './DataBlocks';
 import CodeBlock from './CodeBlock';
@@ -175,6 +176,8 @@ export default function Editor({
   findOpen,
   setFindOpen,
   onEditor,
+  toolbarOpen,
+  onToolbarToggle,
 }: {
   notes: Note[];
   onOutline: (v: { text: string; level: number; pos: number }[]) => void;
@@ -182,6 +185,8 @@ export default function Editor({
   findOpen: boolean;
   setFindOpen: (v: boolean) => void;
   onEditor: (e: EditorType | null) => void;
+  toolbarOpen:boolean;
+  onToolbarToggle:()=>void;
 }) {
   const studio = useStudio(),
     { note, mode, updateNote, notify, openNote } = studio;
@@ -395,6 +400,10 @@ export default function Editor({
     if (id === 'image') imageRef.current?.click();
     if (id === 'file') fileRef.current?.click();
   };
+  const openInsertMenu=()=>{
+    if(!editor||!editor.isEditable)return;editor.commands.focus();const from=editor.state.selection.from;const coords=editor.view.coordsAtPos(from);
+    setInsert({kind:'slash',from,to:from,query:'',x:Math.max(12,Math.min(coords.left,innerWidth-330)),y:Math.max(12,Math.min(coords.bottom+10,innerHeight-415))});setActive(0);
+  };
   const insertWiki = (n: Note) => {
     if (!editor || !insert) return;
     editor
@@ -489,6 +498,7 @@ export default function Editor({
     const handle = async (event: Event) => {
       if (!editor) return;
       const id = (event as CustomEvent<string>).detail;
+      if(id==='menu:insert'){openInsertMenu();return;}
       if (id.startsWith('insert:')) {
         run(id.slice(7));
         return;
@@ -648,8 +658,8 @@ export default function Editor({
           </button>
         </div>
       )}
-      {mode !== 'readonly' && mode !== 'raw' && (
-        <div className="format-toolbar">
+      {toolbarOpen&&mode !== 'readonly' && mode !== 'raw' && (
+        <div className="format-toolbar"><div className="format-panel-title"><span>Text formatting</span><button title="Close formatting" onClick={onToolbarToggle}><X size={17}/></button></div>
           <div className="format-main">
             <select
               aria-label="Paragraph style"
@@ -745,6 +755,13 @@ export default function Editor({
           </div>
         </div>
       )}
+      {mode!=='readonly'&&mode!=='raw'&&<div className="quick-toolbar" role="toolbar" aria-label="Note tools">
+        <button title="Insert block" aria-label="Insert block" onMouseDown={e=>e.preventDefault()} onClick={openInsertMenu}><Plus size={22}/></button>
+        <span/>
+        <button title="Text formatting" aria-label="Text formatting" aria-expanded={toolbarOpen} className={toolbarOpen?'active':''} onMouseDown={e=>e.preventDefault()} onClick={onToolbarToggle}><span className="type-symbol">Aa</span></button>
+        <button title="Checklist" aria-label="Checklist" onMouseDown={e=>e.preventDefault()} onClick={()=>run('checklist')}><ListTodo size={21}/></button>
+        <button title="Undo" aria-label="Undo" onMouseDown={e=>e.preventDefault()} onClick={()=>editor.chain().focus().undo().run()}><Undo2 size={21}/></button>
+      </div>}
       <div className={`editor-panes mode-${mode}`}>
         {(mode === 'raw' || mode === 'split') && (
           <div className="raw-pane">

@@ -67,7 +67,7 @@ export interface Settings {
   spellcheck: boolean;
 }
 export const defaultSettings: Settings = {
-  theme: 'midnight',
+  theme: 'paper',
   customCSS: '',
   exportOptions: { images: true, attachments: false, theme: false },
   editorFont: 'sans',

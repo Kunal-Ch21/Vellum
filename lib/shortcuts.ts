@@ -6,6 +6,8 @@ export interface Shortcut {
 }
 // Mod means Command on macOS and Control on Windows/Linux. Formatting is handled by Tiptap.
 export const shortcuts: Shortcut[] = [
+  {id:'format-panel',label:'Toggle text formatting',keys:'Mod+Shift+M',group:'Editing'},
+  {id:'insert-menu',label:'Insert block menu',keys:'Mod+Alt+/',group:'Insert blocks'},
   { id: 'context-menu', label: 'Open context menu', keys: 'Shift+F10', group: 'Help' },
   { id: 'search', label: 'Search all notes', keys: 'Mod+K', group: 'Workspace' },
   { id: 'new', label: 'New note', keys: 'Mod+N', group: 'Workspace' },

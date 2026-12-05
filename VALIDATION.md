@@ -28,3 +28,18 @@ Revalidated after the glass UI, logo refresh, context menus, fullscreen workspac
 - Production offline reload passed again with the local font, refreshed icons, and stylesheet cached.
 
 The new note fullscreen is intentionally an app-viewport focus workspace, not browser/OS fullscreen. Clipboard menu actions remain subject to browser permissions, and native text-input context menus are preserved. Keyboard combinations reserved by the OS/browser may require using their equivalent UI controls.
+
+## Vellum 1.2 spacious workspace
+
+Revalidated on the production static export after simplifying the interface:
+
+- TypeScript, Electron main/preload compilation, and the Next.js production build passed.
+- All 9 core tests passed, including uniqueness and exact modifier matching for the expanded 52-shortcut catalog.
+- Updated UI and smoke tests passed with the single view picker, optional formatting, menu-based history/fullscreen/graph access, and floating mobile tools.
+- Dedicated refinement tests passed: formatting toggle and shortcut, automatic panel hiding in read-only, graph/outline overlays, collapsed connections, mobile sidebar, insertion and formatting panel bounds, theme persistence, and no horizontal document overflow at 320, 360, 390, 768, 1024, 1280, and 1512px. No browser page errors.
+- Visually inspected desktop, mobile, mobile formatting, dark mobile, and desktop graph views.
+- Actual MD, HTML, TXT, DOCX, and PDF downloads passed signature checks; VLM passed the main smoke test.
+- Production PWA offline reload passed after integrity-checked cache warmup.
+- `/app/version` returned HTTP 200 JSON; all production integrity entries were independently rehashed.
+
+Preview uses the production static server on port 3000. Existing user theme choices are retained; Paper is the default for new installations. Windows packaging/testing boundaries above still apply.

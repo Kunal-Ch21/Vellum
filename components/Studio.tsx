@@ -135,6 +135,11 @@ export default function Studio() {
     [installPrompt, setInstallPrompt] = useState<Event | null>(null),
     [isDesktop, setIsDesktop] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [formatOpen,setFormatOpen]=useState(false);
+  const [companionOpen,setCompanionOpen]=useState(false);
+  useEffect(()=>{if(mode==='readonly'||mode==='raw')setFormatOpen(false);},[mode]);
+  const [connectionsOpen,setConnectionsOpen]=useState(false);
+  useEffect(()=>{setFormatOpen(false);setCompanionOpen(false);setConnectionsOpen(false);setOutlineOpen(false);},[activeId]);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [context, setContext] = useState<{
     x: number;
@@ -268,13 +273,8 @@ export default function Studio() {
           setSettings({
             ...defaultSettings,
             ...s,
-            theme:
-              !localStorage.getItem('vellum-glass-v2') && s.theme === 'paper'
-                ? 'midnight'
-                : s.theme,
-            editorFont: !localStorage.getItem('vellum-glass-v2')
-              ? 'sans'
-              : (s.editorFont ?? defaultSettings.editorFont),
+            theme: s.theme??defaultSettings.theme,
+            editorFont: s.editorFont??defaultSettings.editorFont,
             exportOptions: { ...defaultSettings.exportOptions, ...s.exportOptions },
           });
         } else if (window.vellumDesktop) {
@@ -282,7 +282,6 @@ export default function Studio() {
           if (['paper', 'midnight', 'sepia', 'nord'].includes(theme ?? ''))
             setSettings({ ...defaultSettings, theme: theme as Settings['theme'] });
         }
-        localStorage.setItem('vellum-glass-v2', 'true');
       } catch {
         notify('Browser storage is unavailable. Keep an export of your work.');
       } finally {
@@ -477,6 +476,8 @@ export default function Studio() {
         setActiveId(target.id);
         setModal('history');
         break;
+      case 'format-panel':if(mode!=='readonly')setFormatOpen(v=>!v);break;
+      case 'insert-menu':dispatchEditorAction('menu:insert');break;
       case 'settings':
         setModal('settings');
         break;
@@ -507,7 +508,7 @@ export default function Studio() {
         break;
       case 'graph-panel':
         if (innerWidth < 1250) setGraphMobile((v) => !v);
-        else updateNote({ graphOpen: !note.graphOpen });
+        else setCompanionOpen(v=>!v);
         break;
       case 'save':
         void db.notes
@@ -535,6 +536,12 @@ export default function Studio() {
       if (e.key === 'Escape') {
         if (context) return;
         if (modal) return;
+        if(document.querySelector('.insert-menu'))return;
+        if(formatOpen){e.preventDefault();setFormatOpen(false);return;}
+        if(more){setMore(false);return;}
+        if(graphMobile){setGraphMobile(false);return;}
+        if(companionOpen){setCompanionOpen(false);return;}
+        if(outlineOpen){setOutlineOpen(false);return;}
         if (focusMode) {
           e.preventDefault();
           setFocusMode(false);
@@ -825,7 +832,7 @@ export default function Studio() {
                 ))}
             </div>
             <div className="sidebar-label folders-label">
-              <span>YOUR COLLECTIONS</span>
+              <span>COLLECTIONS</span>
               <button title="New folder" onClick={() => void newFolder()}>
                 <Plus size={14} />
               </button>
@@ -928,6 +935,7 @@ export default function Studio() {
                     <Eye size={14} /> Read
                   </button>
                 </div>
+                {mode!=='readonly'&&mode!=='raw'&&<button className={`header-format focus-format ${formatOpen?'active':''}`} title="Text formatting" aria-label="Text formatting" aria-expanded={formatOpen} onClick={()=>setFormatOpen(v=>!v)}><span>Aa</span><span>Format</span></button>}
                 <button
                   className="icon-button"
                   title="Export note"
@@ -967,6 +975,16 @@ export default function Studio() {
                 <ShieldCheck size={10} /> Private
               </span>
             </div>
+            <div className="header-tools">
+              <label className="mode-picker" title="View mode">
+                {mode==='readonly'?<Eye size={16}/>:mode==='raw'?<Code2 size={16}/>:mode==='split'?<Columns2 size={16}/>:<Pencil size={16}/>}
+                <select aria-label="View mode" value={mode} onChange={e=>setMode(e.target.value as Mode)}>
+                  <option value="formatted">Formatted</option><option value="raw">Markdown</option><option value="split">Split view</option><option value="readonly">Read only</option>
+                </select><ChevronDown size={12}/>
+              </label>
+              {mode!=='readonly'&&mode!=='raw'&&<button className={`header-format ${formatOpen?'active':''}`} title="Text formatting" aria-label="Text formatting" aria-expanded={formatOpen} onClick={()=>setFormatOpen(v=>!v)}><span>Aa</span><span>Format</span></button>}
+              <button className="export-button" title="Export note" aria-label="Export note" onClick={()=>setModal('export')}><Upload size={18}/><span>Export</span></button>
+            </div>
             <div className="topbar-actions">
               <button
                 className="icon-button"
@@ -975,25 +993,10 @@ export default function Studio() {
               >
                 <Maximize2 size={17} />
               </button>
-              <span className="save-state">
+              <span className="save-state" title={saved?'All changes saved':'Saving…'}>
                 <CloudUpload size={15} />
                 {saved ? 'All changes saved' : 'Saving…'}
               </span>
-              <span className="topbar-divider" />
-              <button
-                className="icon-button"
-                title="Version history"
-                onClick={() => setModal('history')}
-              >
-                <History size={17} />
-              </button>
-              <button
-                className={`icon-button ${outlineOpen ? 'active' : ''}`}
-                title="Note outline"
-                onClick={() => setOutlineOpen(!outlineOpen)}
-              >
-                <ListTree size={17} />
-              </button>
               <div className="more-wrap">
                 <button
                   className="icon-button"
@@ -1006,6 +1009,10 @@ export default function Studio() {
                   <>
                     <div className="menu-dismiss" onClick={() => setMore(false)} />
                     <div className="more-menu">
+                      <div className="menu-section-label">Note tools</div>
+                      <button onClick={()=>{perform('graph-panel');setMore(false);}}><Waves size={16}/>Graph explorer</button>
+                      <button onClick={()=>{perform('outline');setMore(false);}}><ListTree size={16}/>Note outline</button>
+
                       <button
                         onClick={() => {
                           perform('focus');
@@ -1110,54 +1117,6 @@ export default function Studio() {
               refresh <ArrowRight size={14} />
             </button>
           )}
-          <div className="viewbar">
-            <div className="view-switcher" role="tablist" aria-label="Editor view mode">
-              {(
-                [
-                  { id: 'formatted', name: 'Formatted', icon: LayoutTemplate },
-                  { id: 'raw', name: 'Markdown', icon: Code2 },
-                  { id: 'split', name: 'Split view', icon: Columns2 },
-                  { id: 'readonly', name: 'Read only', icon: Eye },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  role="tab"
-                  aria-selected={mode === m.id}
-                  className={mode === m.id ? 'active' : ''}
-                  onClick={() => setMode(m.id)}
-                >
-                  <m.icon size={14} />
-                  <span>{m.name}</span>
-                </button>
-              ))}
-            </div>
-            <div className="viewbar-actions">
-              <button
-                title="Find in note"
-                className="icon-button"
-                onClick={() => setFindOpen(!findOpen)}
-              >
-                <Search size={16} />
-              </button>
-              <button
-                title="Toggle graph explorer"
-                className={`graph-toggle icon-button ${note.graphOpen ? 'active' : ''}`}
-                onClick={() => {
-                  if (window.innerWidth < 1250) {
-                    setGraphMobile(!graphMobile);
-                  } else updateNote({ graphOpen: !note.graphOpen });
-                }}
-              >
-                <Waves size={17} />
-              </button>
-              <button className="export-button" onClick={() => setModal('export')}>
-                <ArrowDownToLine size={15} />
-                <span>Export note</span>
-                <ChevronDown size={12} />
-              </button>
-            </div>
-          </div>
           <div className="workspace-body">
             <section className="note-column">
               <div className="note-cover">
@@ -1245,18 +1204,20 @@ export default function Studio() {
                   findOpen={findOpen}
                   setFindOpen={setFindOpen}
                   onEditor={setEditor}
+                  toolbarOpen={formatOpen}
+                  onToolbarToggle={()=>setFormatOpen(v=>!v)}
                 />
               </div>
               <div className="backlinks-panel">
-                <div className="backlinks-heading">
+                <button className="backlinks-heading" aria-expanded={connectionsOpen} onClick={()=>setConnectionsOpen(v=>!v)}>
                   <Link2 size={14} />
-                  <span>Connected thoughts</span>
+                  <span>Connections</span>
                   <small>
                     {backlinks.length} backlink{backlinks.length !== 1 ? 's' : ''}
                   </small>
                   <ChevronDown size={13} />
-                </div>
-                {backlinks.length ? (
+                </button>
+                {connectionsOpen&&(backlinks.length ? (
                   backlinks.map((n) => (
                     <button key={n.id} onClick={() => selectNote(n.id)}>
                       <FileText size={14} />
@@ -1268,7 +1229,7 @@ export default function Studio() {
                   <p>
                     Good ideas find each other. Type <kbd>[[</kbd> to link a note.
                   </p>
-                )}
+                ))}
               </div>
               <div className="end-of-note">
                 <span />
@@ -1276,11 +1237,11 @@ export default function Studio() {
                 <span />
               </div>
             </section>
-            {note.graphOpen && (
+            {companionOpen && (
               <aside className="right-rail">
                 <div className="rail-label">
-                  <span>YOUR LAB COMPANION</span>
-                  <button title="Close companion" onClick={() => updateNote({ graphOpen: false })}>
+                  <span>Graph explorer</span>
+                  <button title="Close companion" onClick={() => setCompanionOpen(false)}>
                     <PanelRight size={14} />
                   </button>
                 </div>
@@ -1397,7 +1358,7 @@ export default function Studio() {
                 </button>
               )}
               <span className="offline-status">
-                <ShieldCheck size={11} /> Local-first. Always yours.
+                <ShieldCheck size={11} /> Saved on this device
               </span>
               <button
                 className="status-shortcuts"

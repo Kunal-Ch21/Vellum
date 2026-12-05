@@ -3,7 +3,7 @@ const b = await chromium.launch({ args: ['--no-sandbox'] });
 const c = await b.newContext();
 const p = await c.newPage();
 p.on('pageerror', (e) => console.error(e));
-await p.goto('http://localhost:3001');
+await p.goto(process.env.VELLUM_TEST_URL || 'http://localhost:3001');
 await p.waitForSelector('.vellum-prose');
 await p.waitForFunction(
   async () => {
