@@ -1,6 +1,22 @@
+import { normalizeConfig } from "./board-helpers";
+import { validateImport } from "./import-validate";
+import {
+  META,
+  emptyTree,
+  readDirectory,
+  planDirectory,
+  type TreeSnapshot,
+  type TreePlan,
+} from "./directory-workspace";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 interface FolderHandle {
   name: string;
+  kind?: string;
+  values: () => AsyncIterableIterator<
+    FolderHandle & { kind: string; getFile: () => Promise<File> }
+  >;
+  getDirectoryHandle: (name: string, options?: { create: boolean }) => Promise<FolderHandle>;
+  removeEntry: (name: string, options?: { recursive: boolean }) => Promise<void>;
   queryPermission: (o: { mode: string }) => Promise<string>;
   requestPermission: (o: { mode: string }) => Promise<string>;
   getFileHandle: (
@@ -36,6 +52,7 @@ declare global {
 }
 const native = Capacitor.isNativePlatform() ? registerPlugin<NativeFiles>("VellumFiles") : null;
 let handle: FolderHandle | null = null;
+let diskTree: TreeSnapshot = emptyTree();
 let folderStatus: FolderStatus = { folder: null, available: false };
 function metadata(mode: "get" | "put", value?: unknown, key = "folder"): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -81,9 +98,21 @@ export async function chooseFolder(): Promise<{
 } | null> {
   const api = bridge();
   if (api) {
+    const previousStatus = { ...folderStatus },
+      previousTree = diskTree;
     const r = await api.invoke("choose");
-    if (r) folderStatus = { folder: r.folder, available: true };
-    return r;
+    if (!r) return null;
+    try {
+      folderStatus = { folder: r.folder, available: true };
+      r.existing = await readFolder();
+      await api.invoke("commitFolder");
+      return r;
+    } catch (e) {
+      await api.invoke("cancelFolder").catch(() => {});
+      folderStatus = previousStatus;
+      diskTree = previousTree;
+      throw e;
+    }
   }
   if (!window.showDirectoryPicker)
     throw Error(
@@ -92,8 +121,11 @@ export async function chooseFolder(): Promise<{
   const chosen = await window.showDirectoryPicker();
   if ((await chosen.requestPermission({ mode: "readwrite" })) !== "granted")
     throw Error("Folder access was not granted.");
-  const previous = handle;
+  const previous = handle,
+    previousTree = diskTree;
   handle = chosen;
+  const previousStatus = { ...folderStatus };
+  folderStatus = { folder: chosen.name, available: true };
   let existing: WorkspacePayload | null = null;
   try {
     existing = await readFolder();
@@ -104,6 +136,8 @@ export async function chooseFolder(): Promise<{
     return { folder: handle.name, existing };
   } catch (e) {
     handle = previous;
+    diskTree = previousTree;
+    folderStatus = previousStatus;
     throw e;
   }
 }
@@ -124,44 +158,144 @@ export async function preserveBeforeSwitch(payload: WorkspacePayload) {
   await writer.write(JSON.stringify(payload));
   await writer.close();
 }
-export async function readFolder(): Promise<WorkspacePayload | null> {
-  const api = bridge();
-  if (api) return api.invoke("read");
-  if (!handle) return null;
-  for (const name of ["Vellum.workspace.json", "Vellum.vlm"]) {
+async function directoryAt(path: string, create = false) {
+  if (!handle) throw Error("Reconnect your notes folder.");
+  let dir = handle;
+  for (const name of path.split("/").filter(Boolean))
+    dir = await dir.getDirectoryHandle(name, { create });
+  return dir;
+}
+async function browserTree(): Promise<TreeSnapshot> {
+  const tree: TreeSnapshot = emptyTree();
+  let total = 0;
+  const file = async (dir: FolderHandle, name: string, path: string) => {
+    const f = await (await dir.getFileHandle(name)).getFile();
+    if (
+      f.size > 32 * 1024 * 1024 ||
+      (total += f.size) > 128 * 1024 * 1024 ||
+      tree.files.length >= 10000
+    )
+      throw Error("Notes directory exceeds safe loading limits.");
+    tree.files.push({ path, text: await f.text() });
+  };
+  const scan = async (dir: FolderHandle, prefix: string) => {
+    for await (const e of dir.values()) {
+      if (e.kind === "file" && /\.nlm$/i.test(e.name)) await file(dir, e.name, prefix + e.name);
+    }
+  };
+  if (!handle) return tree;
+  await scan(handle, "");
+  for await (const e of handle.values()) {
+    if (e.kind === "directory" && !e.name.startsWith(".")) {
+      tree.directories.push(e.name);
+      await scan(e, e.name + "/");
+    }
+  }
+  try {
+    const meta = await directoryAt(".vellum");
+    await file(meta, "workspace.json", META);
     try {
-      return JSON.parse(await (await (await handle.getFileHandle(name)).getFile()).text());
+      await scan(await directoryAt(".vellum/trash"), ".vellum/trash/");
     } catch (e) {
       if ((e as DOMException).name !== "NotFoundError") throw e;
     }
+  } catch (e) {
+    if ((e as DOMException).name !== "NotFoundError") throw e;
   }
-  return null;
+  return tree;
 }
-async function performWriteFolder(payload: WorkspacePayload) {
-  if (!folderStatus.folder) return;
-  if (!folderStatus.available)
-    throw Error(
-      "Reconnect your notes folder before saving to it. Changes are retained in the recovery cache.",
-    );
+async function browserWrite(plan: TreePlan) {
+  const current = async (path: string) => {
+    try {
+      const i = path.lastIndexOf("/"),
+        dir = await directoryAt(path.slice(0, i < 0 ? 0 : i));
+      return await (await (await dir.getFileHandle(path.slice(i + 1))).getFile()).text();
+    } catch (e) {
+      if ((e as DOMException).name === "NotFoundError") return null;
+      throw e;
+    }
+  };
+  for (const f of [...plan.writes, ...plan.remove])
+    if ((await current(f.path)) !== ("expected" in f ? f.expected : null))
+      throw Error(
+        "A note was changed outside Vellum. Reconnect the folder before saving; your edits remain in recovery storage.",
+      );
+  for (const p of plan.directories) await directoryAt(p, true);
+  for (const f of [...plan.writes, ...plan.remove])
+    if (f.expected !== null) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(f.path));
+      const key = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(
+        "",
+      );
+      const recovery = await directoryAt(".vellum/recovery", true),
+        h = await recovery.getFileHandle(key + ".bak", { create: true }),
+        w = await h.createWritable();
+      await w.write(f.expected);
+      await w.close();
+    }
+  for (const f of plan.writes) {
+    const i = f.path.lastIndexOf("/"),
+      dir = await directoryAt(f.path.slice(0, i < 0 ? 0 : i), true),
+      h = await dir.getFileHandle(f.path.slice(i + 1), { create: true }),
+      w = await h.createWritable();
+    await w.write(f.text);
+    await w.close();
+  }
+  for (const f of plan.remove) {
+    if ((await current(f.path)) !== f.expected)
+      throw Error("A note changed during saving. Original retained.");
+    const i = f.path.lastIndexOf("/"),
+      dir = await directoryAt(f.path.slice(0, i < 0 ? 0 : i));
+    await dir.removeEntry(f.path.slice(i + 1));
+  }
+  for (const p of plan.removeDirectories)
+    try {
+      await handle?.removeEntry(p);
+    } catch {} // Never recursively remove user directories.
+}
+export async function readFolder(): Promise<WorkspacePayload | null> {
   const api = bridge();
-  try {
-    if (api) await api.invoke("write", payload);
-    else {
-      if (!handle) throw Error("Reconnect your notes folder.");
+  diskTree = api ? await api.invoke("readTree") : await browserTree();
+  if (diskTree.files.some((f) => f.path === META || /\.nlm$/i.test(f.path)))
+    return readDirectory(diskTree);
+  let legacy: WorkspacePayload | null = null;
+  if (api) legacy = await api.invoke("read");
+  else if (handle)
+    for (const name of ["Vellum.workspace.json", "Vellum.vlm"]) {
       try {
-        const old = await (await handle.getFileHandle("Vellum.workspace.json")).getFile();
-        const backup = await handle.getFileHandle("Vellum.workspace.json.bak", { create: true });
-        const backupWriter = await backup.createWritable();
-        await backupWriter.write(await old.text());
-        await backupWriter.close();
+        legacy = JSON.parse(await (await (await handle.getFileHandle(name)).getFile()).text());
+        break;
       } catch (e) {
         if ((e as DOMException).name !== "NotFoundError") throw e;
       }
-      const file = await handle.getFileHandle("Vellum.workspace.json", { create: true }),
-        writer = await file.createWritable();
-      await writer.write(JSON.stringify(payload));
-      await writer.close();
     }
+  if (legacy) {
+    const result = validateImport(JSON.stringify(legacy), true);
+    if (!result.ok || !result.board || !result.config)
+      throw Error("Legacy workspace is unreadable. The original has not been changed.");
+    const migrated = {
+      version: "v6",
+      board: result.board,
+      config: normalizeConfig({ ...result.config, ...(legacy.config as object) }),
+    };
+    await performWriteFolder(migrated);
+    return migrated;
+  } // Original legacy file is retained unchanged.
+  return null;
+}
+async function performWriteFolder(payload: WorkspacePayload) {
+  if (!folderStatus.folder && !handle) return;
+  if (!folderStatus.available)
+    throw Error("Reconnect your notes folder before saving. Changes remain in recovery storage.");
+  const api = bridge();
+  try {
+    const { plan, snapshot } = planDirectory(
+      payload as { board: import("@/types/board").Board; config: import("@/types/board").Config },
+      diskTree,
+    );
+    if (api) await api.invoke("writeTree", plan);
+    else await browserWrite(plan);
+    diskTree = snapshot;
     folderStatus.available = true;
   } catch (e) {
     folderStatus.available = false;
@@ -211,7 +345,7 @@ export async function originalFile(
       });
       return { name: file.name, kind: "image", text: data };
     }
-    if (file.type.startsWith("text/") || /\.(md|txt|json|vlm|csv)$/i.test(file.name))
+    if (file.type.startsWith("text/") || /\.(md|txt|json|vlm|nlm|csv)$/i.test(file.name))
       return { name: file.name, kind: "text", text: await file.text() };
     return {
       name: file.name,

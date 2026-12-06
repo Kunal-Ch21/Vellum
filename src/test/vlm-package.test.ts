@@ -32,9 +32,7 @@ describe("compressed .vlm sharing package", () => {
   it("retains original-file links as links without embedding external files", async () => {
     const board = structuredClone(DEMO_BOARD);
     const note = Object.values(board.tasks)[0]!;
-    note.blocks = [
-      { id: "original-link", type: "text", text: "[large.zip](#file=permission-id)" },
-    ];
+    note.blocks = [{ id: "original-link", type: "text", text: "[large.zip](#file=permission-id)" }];
     const bytes = new Uint8Array(await blobBytes(packWorkspace({ board, config: DEFAULT_CONFIG })));
     const files = unzipSync(bytes);
     expect(Object.keys(files)).toHaveLength(Object.keys(board.tasks).length + 1);
@@ -55,7 +53,7 @@ describe("compressed .vlm sharing package", () => {
     delete files["notes/unindexed.vnote.json"];
     const name = Object.keys(files).find((n) => n.startsWith("notes/"))!;
     const note = JSON.parse(strFromU8(files[name]!));
-    note.id = "wrong-id";
+    note.note.id = "wrong-id";
     files[name] = strToU8(JSON.stringify(note));
     expect(() => unpackWorkspace(zipSync(files))).toThrow(/identity/);
   });

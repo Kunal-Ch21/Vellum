@@ -27,16 +27,6 @@ import {
 } from "lucide-react";
 import { COLUMNS, type Tag, type Task } from "@/types/board";
 import { searchTasks, type SearchHit } from "@/lib/search";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 interface TopBarProps {
   folderPicker?: React.ReactNode;
@@ -57,7 +47,7 @@ interface TopBarProps {
   onTrash: () => void;
   onHelp: () => void;
   onExport: () => void;
-  onImport: (file: File, mode: "replace" | "merge") => void;
+  onImport: (file: File) => Promise<void>;
   trashCount: number;
   tasks: Task[];
   onOpenTask: (task: Task) => void;
@@ -234,7 +224,6 @@ export const TopBar = ({
       if (el instanceof HTMLInputElement) el.readOnly = true;
     });
   }, []);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const query = useDeferredValue(search);
@@ -517,59 +506,24 @@ export const TopBar = ({
             <button
               onClick={() => fileRef.current?.click()}
               className="icon-button"
-              title="Upload board data"
+              title="Import .nlm notes or .vlm packages (adds content)"
             >
               <Upload size={17} />
             </button>
             <input
               ref={fileRef}
               type="file"
-              accept=".vlm,.json,application/vnd.vellum.workspace,application/json"
+              multiple
+              accept=".nlm,.vlm,.json,application/vnd.vellum.note,application/vnd.vellum.workspace,application/json"
               className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) setPendingFile(file);
+              onChange={async (e) => {
+                const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
+                for (const file of files) await onImport(file);
               }}
             />
           </div>
         </div>
-
-        <AlertDialog open={!!pendingFile} onOpenChange={(o) => !o && setPendingFile(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Import notes</AlertDialogTitle>
-              <AlertDialogDescription>
-                Choose whether to add these notes to your board or replace its note list. Your
-                current settings stay unchanged; tags with matching names are reused.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <button className="btn-ghost" onClick={onExport}>
-                <Download size={14} /> Backup first
-              </button>
-              <button
-                className="btn-ghost"
-                onClick={() => {
-                  if (pendingFile) onImport(pendingFile, "merge");
-                  setPendingFile(null);
-                }}
-              >
-                Merge notes
-              </button>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => {
-                  if (pendingFile) onImport(pendingFile, "replace");
-                  setPendingFile(null);
-                }}
-              >
-                Replace notes
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
 
         {tagFilter.length ? (
           <div className="flex flex-wrap items-center gap-1.5">

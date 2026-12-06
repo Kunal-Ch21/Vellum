@@ -28,6 +28,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:mimeType="application/vnd.vellum.workspace" />
                 <data android:scheme="file" android:mimeType="application/vnd.vellum.workspace" />
+                <data android:scheme="content" android:mimeType="application/vnd.vellum.note" />
+                <data android:scheme="file" android:mimeType="application/vnd.vellum.note" />
             </intent-filter>
         </activity>
 

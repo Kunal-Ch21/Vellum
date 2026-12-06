@@ -100,7 +100,7 @@ try {
   await download("Word (.docx)", "Links and commands.docx");
   await download("Markdown", "Links and commands.md");
   await download("HTML", "Links and commands.html");
-  await download("Vellum (.vlm)", "Links and commands.vlm");
+  await download("Vellum note (.nlm)", "Links and commands.nlm");
   await download("Plain text", "Links and commands.txt");
   await p.getByRole("button", { name: "PDF · preview", exact: true }).click();
   await expect(p.locator(".export-print-sheet")).toContainText("An idea worth keeping");

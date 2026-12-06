@@ -316,7 +316,7 @@ export const SettingsModal = ({
               hidden={
                 !show(
                   "info",
-                  "notes folder primary storage workspace Vellum.workspace.json vlm files sharing backup reconnect choose change destination",
+                  "notes folder primary storage workspace nlm vlm normal files files sharing backup reconnect choose change destination",
                 )
               }
             >

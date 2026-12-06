@@ -44,7 +44,7 @@ const lineOfLiteral = (text: string, literal: string) => {
 
 const lineOfKey = (text: string, key: string) => lineOfLiteral(text, key);
 
-export const validateImport = (text: string): ImportResult => {
+export const validateImport = (text: string, allowEmpty = false): ImportResult => {
   const issues: ImportIssue[] = [];
   const add = (severity: IssueSeverity, line: number, message: string, column?: number) =>
     issues.push({ severity, line, column, message, snippet: lineText(text, line) });
@@ -198,7 +198,7 @@ export const validateImport = (text: string): ImportResult => {
     };
   });
 
-  if (!Object.keys(tasks).length) {
+  if (!Object.keys(tasks).length && !(allowEmpty && !Object.keys(rawTasks).length)) {
     add("error", lineOfKey(text, "tasks"), "ValueError: the file contains no usable tasks");
     return { ok: false, issues };
   }

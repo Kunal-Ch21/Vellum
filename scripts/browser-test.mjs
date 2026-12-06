@@ -129,11 +129,6 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await expect(page.getByRole("alertdialog")).toBeVisible();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Merge notes", exact: true })
-    .click();
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page.evaluate(() => window.vellumFlush?.());
   await navigate(root + "/app");

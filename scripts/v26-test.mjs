@@ -196,7 +196,7 @@ try {
   await p.getByRole("button", { name: "Help & formatting", exact: true }).click();
   const help = p.getByRole("dialog", { name: "Vellum help", exact: true });
   await help.getByPlaceholder("Search help, functions and shortcuts…").fill("primary");
-  await expect(help).toContainText("Vellum.workspace.json");
+  await expect(help).toContainText("uncompressed .nlm");
   await expect(help).not.toContainText("Restoring replaces everything");
   assert.deepEqual(errors, []);
   console.log(

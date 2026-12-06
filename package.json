@@ -127,7 +127,7 @@
   "build": {
     "appId": "com.kcstudio.vellum",
     "productName": "Vellum",
-    "copyright": "Copyright © Kunal Cherala",
+    "copyright": "Copyright \u00a9 Kunal Cherala",
     "directories": {
       "output": "release",
       "app": "desktop",
@@ -142,7 +142,8 @@
       "icon-512.png",
       "package.json",
       "!node_modules/**/*",
-      "!**/node_modules/**/*"
+      "!**/node_modules/**/*",
+      "directory.cjs"
     ],
     "win": {
       "target": [
@@ -160,7 +161,7 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "allowToChangeInstallationDirectory": false,
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "shortcutName": "Vellum",
@@ -170,8 +171,15 @@
     "fileAssociations": [
       {
         "ext": "vlm",
-        "name": "Vellum workspace",
+        "name": "Vellum package",
         "description": "Vellum notes and folders",
+        "role": "Editor",
+        "icon": "desktop/icon.ico"
+      },
+      {
+        "ext": "nlm",
+        "name": "Vellum note",
+        "description": "Uncompressed Vellum rich note",
         "role": "Editor",
         "icon": "desktop/icon.ico"
       }

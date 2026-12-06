@@ -315,7 +315,9 @@ const BoardInner = () => {
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
-        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+        document.querySelector(
+          '[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]',
+        )
       )
         return;
       if (
@@ -355,7 +357,9 @@ const BoardInner = () => {
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
-        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+        document.querySelector(
+          '[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]',
+        )
       )
         return;
       if (
@@ -586,7 +590,9 @@ const BoardInner = () => {
     const onKey = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
-        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+        document.querySelector(
+          '[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]',
+        )
       )
         return;
       const combo = comboFromEvent(e);
@@ -637,16 +643,16 @@ const BoardInner = () => {
     setModal({ kind: "task", task: null, status: "todo", ...(at ? { at } : {}) });
   }, [centerPos, notesLayout]);
 
-  const handleImport = useCallback(async (file: File, mode: "replace" | "merge") => {
+  const handleImport = useCallback(async (file: File) => {
     try {
-      const result = await storeRef.current.importData(file, mode);
+      const result = await storeRef.current.importData(file);
       if (result.ok)
         setTimeout(
           () => setCanvasBounds(extentFor(Object.values(storeRef.current.board.tasks))),
           0,
         );
       if (result.ok && !result.issues.length) {
-        toast.success(mode === "merge" ? "Notes added from file" : "Notes replaced from file");
+        toast.success("Notes added from " + file.name);
         return;
       }
       setModal({ kind: "import", fileName: file.name, ok: result.ok, issues: result.issues });
@@ -834,30 +840,27 @@ const BoardInner = () => {
         )}
         {!!associated && (
           <div className="associated-prompt" role="dialog" aria-label="Open Vellum workspace">
-            <h2>Open this .vlm workspace?</h2>
-            <p>Your current notes will not be replaced unless you choose Replace.</p>
+            <h2>Import this Vellum file?</h2>
+            <p>
+              Add notes without replacing anything. Packages get their own top-level folder; single
+              notes go into your current folder.
+            </p>
             <button className="btn-ghost" onClick={() => setAssociated(null)}>
               Cancel
             </button>
-            {(["merge", "replace"] as const).map((mode) => (
-              <button
-                key={mode}
-                className="btn-primary"
-                onClick={async () => {
-                  const incoming = associated as { packageBase64?: string; fileName?: string };
-                  const contents = incoming.packageBase64
-                    ? Uint8Array.from(atob(incoming.packageBase64), (c) => c.charCodeAt(0))
-                    : JSON.stringify(associated);
-                  await handleImport(
-                    new File([contents], incoming.fileName || "workspace.vlm"),
-                    mode,
-                  );
-                  setAssociated(null);
-                }}
-              >
-                {mode === "merge" ? "Merge notes" : "Replace workspace"}
-              </button>
-            ))}
+            <button
+              className="btn-primary"
+              onClick={async () => {
+                const incoming = associated as { packageBase64?: string; fileName?: string };
+                const contents = incoming.packageBase64
+                  ? Uint8Array.from(atob(incoming.packageBase64), (c) => c.charCodeAt(0))
+                  : JSON.stringify(associated);
+                await handleImport(new File([contents], incoming.fileName || "workspace.vlm"));
+                setAssociated(null);
+              }}
+            >
+              Import notes
+            </button>
           </div>
         )}
         {!demo && (

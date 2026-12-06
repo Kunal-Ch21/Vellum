@@ -105,7 +105,9 @@ try {
   await page
     .locator(".nb-note")
     .filter({ hasText: "First thought" })
-    .dragTo(page.locator(".nb-note").filter({ hasText: "Second thought" }), {targetPosition:{x:40,y:70}});
+    .dragTo(page.locator(".nb-note").filter({ hasText: "Second thought" }), {
+      targetPosition: { x: 40, y: 70 },
+    });
   const order = await readBoard();
   assert.equal(order.tasks[order.noteOrder[0]].title, "Second thought");
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
@@ -206,8 +208,8 @@ try {
       buffer: Buffer.from(JSON.stringify(payload)),
     });
   await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Merge notes", exact: true })
+    .locator(".nb-sidebar")
+    .getByRole("button", { name: /All notes/ })
     .click();
   await expect(
     page.locator(".nb-note-title strong").filter({ hasText: "Beyond five megabytes" }),

@@ -32,7 +32,7 @@ try {
   await assert.rejects(() => invoke({}, "status"), /Untrusted/);
   const good = {
     version: "2.6.0",
-    build: 2026120506,
+    build: 2026120507,
     windows: {
       url: url + "Vellum-2.6.0-Windows-x64-Setup.exe",
       bytes: 10000000,
@@ -51,7 +51,7 @@ try {
     manifest.windows[field] = value;
     assert.equal((await invoke({ safe: true }, "check")).phase, "error", field);
   }
-  manifest = { ...good, build: 2026120505 };
+  manifest = { ...good, build: 2026120506 };
   assert.equal((await invoke({ safe: true }, "check")).phase, "current");
   console.log(
     "PASS Windows updater validation: trusted sender, repo-only asset URLs, platform envelope, newer/current internal revisions, invalid size/hash rejection. No real installer or network publication was exercised.",

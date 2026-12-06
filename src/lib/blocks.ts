@@ -178,11 +178,12 @@ export const normalizeBlocks = (raw: unknown, legacyDesc = ""): Block[] => {
         out.push({ id, type: "heading", text: str(b["text"]) });
         break;
       case "code": {
-        const language = str(b["language"], "text").toLowerCase();
+        const language = str(b["language"], "text");
         out.push({
           id,
           type: "code",
-          language: CODE_LANGUAGES.some((item) => item.value === language) ? language : "text",
+          // Preserve aliases and custom language labels; the renderer safely falls back to plain text.
+          language,
           code: str(b["code"]),
         } satisfies CodeBlock);
         break;
@@ -300,7 +301,7 @@ export const normalizeBlocks = (raw: unknown, legacyDesc = ""): Block[] => {
           yMin: num(b["yMin"], -6),
           yMax: num(b["yMax"], 6),
           showGrid: b["showGrid"] !== false,
-          interactionLocked:b["interactionLocked"]===true,
+          interactionLocked: b["interactionLocked"] === true,
           viewHeight:
             typeof b["viewHeight"] === "number" && b["viewHeight"] > 0 ? b["viewHeight"] : null,
         });

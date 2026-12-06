@@ -54,7 +54,7 @@ await writeFile(
   "public/downloads/releases.json",
   JSON.stringify(process.argv.includes("--local") ? local : hosted, null, 2) + "\n",
 );
-const update = { version: "2.6.0", build: 2026120505 };
+const update = { version: "2.6.0", build: 2026120506 };
 for (const item of hosted.releases)
   update[item.platform] = { url: item.file, bytes: item.bytes, sha256: item.sha256 };
 await writeFile("public/downloads/update.json", JSON.stringify(update, null, 2) + "\n");

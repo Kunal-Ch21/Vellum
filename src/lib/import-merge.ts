@@ -52,6 +52,7 @@ export const mergeImportedTasks = (
   currentBoard: Board,
   importedBoard: Board,
   currentConfig: Config,
+  targetFolderId?: string | null,
 ): { board: Board; config: Config } => {
   const tasks: Record<string, Task> = { ...currentBoard.tasks };
   const columns: Record<ColumnKey, string[]> = {
@@ -89,7 +90,12 @@ export const mergeImportedTasks = (
 
     const task = normalizeTaskTags(source, tagRegistry);
     task.id = targetId;
-    task.folderId = source.folderId ? (folderMap.get(source.folderId) ?? null) : null;
+    task.folderId =
+      targetFolderId !== undefined
+        ? targetFolderId
+        : source.folderId
+          ? (folderMap.get(source.folderId) ?? null)
+          : null;
     task.previousFolderId = source.previousFolderId
       ? folderMap.get(source.previousFolderId)
       : undefined;

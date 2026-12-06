@@ -1,4 +1,5 @@
-import { packWorkspace, readWorkspacePackage } from "@/lib/vlm-package";
+import { importNotes } from "@/lib/import-notes";
+import { packWorkspace } from "@/lib/vlm-package";
 import { Capacitor } from "@capacitor/core";
 import { boardHistory, applyHistory, type BoardHistoryEntry } from "@/lib/board-history";
 import { applyPalette } from "@/lib/palettes";
@@ -20,8 +21,7 @@ import {
   generateTaskId,
   layoutCanvasPositions,
 } from "@/lib/board-helpers";
-import { validateImport, type ImportResult } from "@/lib/import-validate";
-import { mergeImportedTasks, replaceImportedTasks } from "@/lib/import-merge";
+import { type ImportResult } from "@/lib/import-validate";
 import { storage } from "@/lib/storage";
 
 const COL_KEYS: ColumnKey[] = ["todo", "inprogress", "done"];
@@ -506,21 +506,24 @@ export const useBoardStore = () => {
     return fileName;
   }, []);
 
+  const importQueue = useRef<Promise<unknown>>(Promise.resolve());
   const importData = useCallback(
-    async (file: File, mode: "replace" | "merge"): Promise<ImportResult> => {
-      const result = validateImport(await readWorkspacePackage(file));
-      if (result.ok && result.board && result.config) {
-        const imported =
-          mode === "merge"
-            ? mergeImportedTasks(boardRef.current, result.board, configRef.current)
-            : replaceImportedTasks(result.board, configRef.current);
-        history.current = { past: [], future: [] };
-        setHistoryVersion((v) => v + 1);
-        saveBoard(imported.board);
-        saveConfig(imported.config);
-        await storage.settled();
-      }
-      return result;
+    async (file: File): Promise<ImportResult> => {
+      const operation = importQueue.current
+        .catch(() => {})
+        .then(async () => {
+          const { result, imported } = await importNotes(file, boardRef.current, configRef.current);
+          if (result.ok && imported) {
+            history.current = { past: [], future: [] };
+            setHistoryVersion((v) => v + 1);
+            saveBoard(imported.board);
+            saveConfig(imported.config);
+            await storage.settled();
+          }
+          return result;
+        });
+      importQueue.current = operation;
+      return operation;
     },
     [saveBoard, saveConfig],
   );

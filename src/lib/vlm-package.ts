@@ -1,3 +1,4 @@
+import { noteText, parseNote } from "./nlm-note.ts";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import type { Board, Config, Task } from "@/types/board";
 const MAX = 128 * 1024 * 1024;
@@ -11,14 +12,14 @@ export function packWorkspace(payload: {
     entries: { id: string; path: string }[] = [];
   for (const task of Object.values(payload.board.tasks)) {
     const folder = payload.board.folders?.find((f) => f.id === task.folderId);
-    const name = `notes/${folder ? safe(folder.name) + "--" + safe(folder.id) : "Unfiled"}/${safe(task.title)}--${safe(task.id)}.vnote.json`;
-    files[name] = strToU8(JSON.stringify(task));
+    const name = `notes/${folder ? safe(folder.name) + "--" + safe(folder.id) : "Unfiled"}/${safe(task.title)}--${safe(task.id)}.nlm`;
+    files[name] = strToU8(noteText(task));
     entries.push({ id: task.id, path: name });
   }
   files["manifest.json"] = strToU8(
     JSON.stringify({
       format: "vellum-package",
-      packageVersion: 1,
+      packageVersion: 2,
       appVersion: "2.6.0",
       version: "v6",
       createdAt: new Date().toISOString(),
@@ -68,7 +69,7 @@ export function unpackWorkspace(bytes: Uint8Array): string {
         entry.name.split("/").some((p) => p === ".." || p === "." || !p)
       )
         throw Error("Unsafe package path.");
-      if (entry.name !== "manifest.json" && !/^notes\/.+\.vnote\.json$/.test(entry.name))
+      if (entry.name !== "manifest.json" && !/^notes\/.+\.(?:nlm|vnote\.json)$/.test(entry.name))
         throw Error("Unsupported package entry.");
       return true;
     },
@@ -78,7 +79,7 @@ export function unpackWorkspace(bytes: Uint8Array): string {
   const m = JSON.parse(strFromU8(manifest));
   if (
     m.format !== "vellum-package" ||
-    m.packageVersion !== 1 ||
+    ![1, 2].includes(m.packageVersion) ||
     !Array.isArray(m.entries) ||
     !m.board ||
     !m.config
@@ -97,7 +98,8 @@ export function unpackWorkspace(bytes: Uint8Array): string {
     )
       throw Error("Invalid package note index.");
     seen.add(e.path);
-    const task = JSON.parse(strFromU8(files[e.path]!));
+    const text = strFromU8(files[e.path]!);
+    const task = e.path.endsWith(".nlm") ? parseNote(text) : JSON.parse(text);
     if (task.id !== e.id) throw Error("Package note identity mismatch.");
     tasks[e.id] = task;
   }

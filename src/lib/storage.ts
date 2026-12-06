@@ -193,6 +193,20 @@ async function initialize() {
           throw Error(
             "Workspace file was not found. Choose your notes folder again before saving.",
           );
+        // Disk is authoritative, but never silently discard a different recovery cache
+        // (for example an edit blocked by an external-write conflict before a restart).
+        const cached = memory.get(BOARD_KEY);
+        if (
+          cached &&
+          Object.keys(normalizeBoard(cached).tasks).length &&
+          JSON.stringify(normalizeBoard(cached)) !== JSON.stringify(normalizeBoard(payload.board))
+        ) {
+          await preserveBeforeSwitch({
+            version: "v6",
+            board: cached,
+            config: memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG,
+          });
+        }
         memory.set(BOARD_KEY, normalizeBoard(payload.board));
         memory.set(CONFIG_KEY, normalizeConfig(payload.config));
         if (database) {

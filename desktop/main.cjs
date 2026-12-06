@@ -3,7 +3,9 @@ const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path");
 let server, mainWindow;
-let incomingWorkspace = process.argv.find((arg) => path.isAbsolute(arg) && /\.vlm$/i.test(arg));
+let incomingWorkspace = process.argv.find(
+  (arg) => path.isAbsolute(arg) && /\.(vlm|nlm)$/i.test(arg),
+);
 app.setAppUserModelId("com.kcstudio.vellum");
 function external(url) {
   try {
@@ -129,8 +131,10 @@ app.whenReady().then(() => {
           {
             name:
               path.extname(item.getFilename()) === ".vlm"
-                ? "Vellum workspace"
-                : "Exported document",
+                ? "Vellum package"
+                : path.extname(item.getFilename()) === ".nlm"
+                  ? "Vellum rich note"
+                  : "Exported document",
             extensions: [path.extname(item.getFilename()).slice(1) || "vlm"],
           },
           { name: "All files", extensions: ["*"] },
@@ -170,7 +174,7 @@ const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else
   app.on("second-instance", (_event, args) => {
-    incomingWorkspace = args.find((arg) => path.isAbsolute(arg) && /\.vlm$/i.test(arg));
+    incomingWorkspace = args.find((arg) => path.isAbsolute(arg) && /\.(vlm|nlm)$/i.test(arg));
     if (incomingWorkspace && mainWindow) mainWindow.webContents.send("vellum-open-workspace");
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();

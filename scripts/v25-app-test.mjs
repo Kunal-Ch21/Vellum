@@ -87,7 +87,6 @@ try {
     mimeType: "application/vnd.vellum.workspace",
     buffer: bytes,
   });
-  await p.getByRole("button", { name: "Merge notes", exact: true }).click();
   await expect(p.locator(".nb-note")).toHaveCount(10);
   await p.setViewportSize({ width: 390, height: 844 });
   await p.evaluate(() => window.vellumFlush());

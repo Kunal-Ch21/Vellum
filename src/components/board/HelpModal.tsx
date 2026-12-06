@@ -114,7 +114,7 @@ const BOARD_TIPS = [
   ],
   [
     "Export",
-    "Export notes as Markdown, text, HTML, Word, PDF or compressed .vlm data. Paper/theme appearance is available for supported rich exports.",
+    "Export notes as Markdown, text, HTML, Word, PDF or native .nlm notes / compressed .vlm packages. Paper/theme appearance is available for supported rich exports.",
   ],
 ];
 const CONTENT_TIPS = [
@@ -207,11 +207,11 @@ const SETTINGS_TIPS = [
   ["Reading comfort", "Choose reading width, text size and reduced interface motion."],
   [
     "Primary workspace",
-    "Info & Update → Notes folder chooses your primary Vellum.workspace.json. Local app storage remains a recovery cache; reconnect a missing folder before saving to it.",
+    "Info & Update → Notes folder chooses a directory containing normal named folders and uncompressed .nlm rich notes. Unfiled notes are at its root; .vellum contains settings and recovery copies. Legacy workspace JSON is migrated without deleting the original. Local app storage remains a recovery cache; reconnect a missing folder before saving.",
   ],
   [
     "Compressed .vlm packages",
-    "Use .vlm for sharing, download and import—not primary storage. Merge adds decoded notes/folders to the current workspace; Replace deliberately replaces note data. Legacy JSON backups still import.",
+    "Select multiple .nlm or .vlm files to add notes without replacing existing content. A .nlm goes into the current folder (or Unfiled in All notes). Each .vlm gets a separate top-level folder, never nested. Single-note exports use .nlm; selections and full exports use compressed .vlm. Legacy JSON backups still import.",
   ],
   [
     "Updates",
@@ -519,8 +519,8 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
                 "Download one regularly, especially before clearing browser data or using private browsing.",
               ],
               [
-                "Import offers a choice",
-                "Merge adds notes/folders to the current workspace. Replace replaces its note data after your explicit choice; current settings are kept.",
+                "Import only adds content",
+                "Select multiple files at once. Single .nlm notes go into the current folder; each .vlm package gets a separate top-level folder. Existing notes and settings are kept.",
               ],
               [
                 "Images use the most storage",
@@ -542,7 +542,8 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Notes save to your chosen folder when connected, with a local recovery cache. Download
               a compressed .vlm package from the top bar to share or import on another device. The
-              primary working file is Vellum.workspace.json, not .vlm. Packages are validated;
+              working files are individual uncompressed .nlm notes in normal folders. Imports only
+              add content; every .vlm creates its own top-level folder. Packages are validated;
               import feedback reports repaired/rejected items. Original linked files are not
               embedded and may need reconnecting.
             </p>

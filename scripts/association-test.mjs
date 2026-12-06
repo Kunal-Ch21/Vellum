@@ -1,6 +1,6 @@
 import { packWorkspace } from "../src/lib/vlm-package.ts";
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
@@ -43,19 +43,21 @@ try {
   const p = await app.firstWindow();
   await expect(p.getByRole("dialog", { name: "Open Vellum workspace", exact: true })).toBeVisible();
   await expect(p.locator(".nb-note")).toHaveCount(0);
-  await p.getByRole("button", { name: "Merge notes", exact: true }).click();
+  await p.getByRole("button", { name: "Import notes", exact: true }).click();
   await expect(p.locator(".nb-note")).toHaveCount(5);
   await p.evaluate(() => window.vellumFlush());
   await expect
-    .poll(
-      async () =>
-        Object.keys(JSON.parse(await readFile(dir + "/Vellum.workspace.json", "utf8")).board.tasks)
-          .length,
-    )
+    .poll(async () => {
+      try {
+        return (await readdir(dir + "/sample")).filter((f) => f.endsWith(".nlm")).length;
+      } catch {
+        return 0;
+      }
+    })
     .toBe(5);
   await expect(p.getByRole("button", { name: "Choose folder", exact: true })).toHaveCount(0);
   console.log(
-    "PASS Electron ZIP .vlm launch: explicit merge/replace prompt, no silent replacement; package imported into current chosen primary JSON workspace on disk.",
+    "PASS Electron ZIP .vlm launch: one additive Import action, no replacement; package imported as separate top-level folder with five .nlm files.",
   );
 } finally {
   await app?.close();

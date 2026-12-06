@@ -12,6 +12,7 @@ module.exports = function registerWorkspace({
   const stateFile = path.join(app.getPath("userData"), "workspace-location.json");
   let state = { folder: null, files: {} };
   let chain = Promise.resolve();
+  let previousFolder;
   const ready = fs
     .readFile(stateFile, "utf8")
     .then((s) => {
@@ -23,6 +24,7 @@ module.exports = function registerWorkspace({
     if (!state.folder) throw Error("Choose a notes folder first.");
     return path.join(state.folder, "Vellum.workspace.json");
   };
+  const directory = require("./directory.cjs")(() => state.folder);
   const read = async () => {
     const file = workspace();
     try {
@@ -45,7 +47,8 @@ module.exports = function registerWorkspace({
     if (action === "openAssociated") {
       const file = takeIncoming?.();
       if (!file) return null;
-      if (!path.isAbsolute(file) || !/\.vlm$/i.test(file)) throw Error("Unsupported association");
+      if (!path.isAbsolute(file) || !/\.(vlm|nlm)$/i.test(file))
+        throw Error("Unsupported association");
       const stat = await fs.stat(file);
       if (stat.size > 64 * 1024 * 1024) throw Error("Workspace too large to open safely.");
       return {
@@ -69,18 +72,21 @@ module.exports = function registerWorkspace({
       });
       if (result.canceled) return null;
       const folder = result.filePaths[0];
-      const old = state.folder;
+      previousFolder = state.folder;
       state.folder = folder;
-      try {
-        const existing = await read();
-        if (existing && (!existing.board || !existing.config))
-          throw Error("This folder contains an unrecognized workspace file. Choose another folder.");
-        await persist();
-        return { folder, existing };
-      } catch (e) {
-        state.folder = old;
-        throw e;
+      return { folder, existing: null };
+    }
+    if (action === "commitFolder") {
+      await persist();
+      previousFolder = undefined;
+      return true;
+    }
+    if (action === "cancelFolder") {
+      if (previousFolder !== undefined) {
+        state.folder = previousFolder;
+        previousFolder = undefined;
       }
+      return true;
     }
     if (action === "preserve") {
       if (!data?.board || !data?.config) throw Error("Invalid recovery workspace");
@@ -90,6 +96,11 @@ module.exports = function registerWorkspace({
         { flag: "wx" },
       );
       return true;
+    }
+    if (action === "readTree") return directory.scan();
+    if (action === "writeTree") {
+      chain = chain.catch(() => {}).then(() => directory.write(data));
+      return await chain;
     }
     if (action === "read") return read();
     if (action === "write") {
@@ -155,7 +166,7 @@ module.exports = function registerWorkspace({
           ".html",
           ".css",
           ".xml",
-          ".vlm",
+          ".nlm",
         ].includes(ext)
       )
         return {
