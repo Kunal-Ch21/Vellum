@@ -50,7 +50,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
     return () => removeEventListener("scroll", scroll);
   }, []);
   useEffect(() => {
-    if (window.self !== window.top) window.location.replace("/demo");
+    // Only our named playground frame is restricted. External preview/hosting frames
+    // must still be able to render the actual product website.
+    if (window.name === "vellum-guided-demo") window.location.replace("/demo");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const tilt = (e: PointerEvent) => {
       if (reduced.matches || e.pointerType !== "mouse") return;

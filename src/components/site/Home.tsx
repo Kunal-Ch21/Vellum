@@ -614,6 +614,7 @@ export function Home() {
               </div>
               {live ? (
                 <iframe
+                  name="vellum-guided-demo"
                   ref={iframe}
                   key={demoKey}
                   src={demoKey ? `/demo?reset=${demoKey}` : "/demo"}

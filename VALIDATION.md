@@ -42,3 +42,5 @@ Final Windows 2.0.1 NSIS size: **105,024,494 bytes (100.16 MiB)**, compared with
 The finished NSIS payload (`$PLUGINSDIR/app-64.7z`) was separately extracted and tested: all 20 payload files passed archive CRC/decompression checks. The final Android 2.0.1 build succeeded (versionCode 2), with the new matching launcher/splash icons and verified APK signature. Windows/Linux shell tests do not imply physical target-device certification.
 
 Interaction regression tests first exercise the hover field and screenshot/workflow interactions with normal motion, then enable the supported reduced-motion mode for deterministic cross-frame focus/scroll assertions. Repeated runs passed in that configuration. Earlier unbounded smooth-scroll automation was flaky; it was not counted as a passing run.
+
+Preview-host fix: tested a cross-origin outer iframe (ports 3000/3100) containing the homepage and its own nested playground. The homepage stays on the website; only a frame explicitly named `vellum-guided-demo` redirects accidental website navigation back to `/demo`. External host/preview frames are no longer mistaken for the playground.
