@@ -24,15 +24,17 @@ const printTask = async () => {
 };
 
 interface TaskViewModalProps {
+  demo?: boolean;
   task: Task;
   onEdit: (task: Task) => void;
   onClose: () => void;
 }
 
-export const TaskViewModal = ({ task, onEdit, onClose }: TaskViewModalProps) => {
+export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewModalProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onPrint = (event: KeyboardEvent) => {
+      if (demo) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
         event.preventDefault();
         void printTask();
@@ -42,7 +44,7 @@ export const TaskViewModal = ({ task, onEdit, onClose }: TaskViewModalProps) => 
     return () => {
       window.removeEventListener("keydown", onPrint);
     };
-  }, []);
+  }, [demo]);
 
   return (
     <Modal
@@ -54,25 +56,29 @@ export const TaskViewModal = ({ task, onEdit, onClose }: TaskViewModalProps) => 
       headerActions={<TaskFind rootRef={contentRef} />}
       footer={
         <>
-          <button
-            className="btn-ghost"
-            onClick={() => void printTask()}
-            title="Print the full task (Ctrl/Cmd+P or Alt+P)"
-          >
-            <Printer size={15} /> Print task
-          </button>
+          {!demo && (
+            <button
+              className="btn-ghost"
+              onClick={() => void printTask()}
+              title="Print the full task (Ctrl/Cmd+P or Alt+P)"
+            >
+              <Printer size={15} /> Print task
+            </button>
+          )}
           <button className="btn-ghost" onClick={onClose}>
             Close
           </button>
-          <button
-            className="btn-primary"
-            onClick={() => {
-              onClose();
-              onEdit(task);
-            }}
-          >
-            <Pencil size={15} /> Edit task
-          </button>
+          {(!demo || task.id === "welcome") && (
+            <button
+              className="btn-primary"
+              onClick={() => {
+                onClose();
+                onEdit(task);
+              }}
+            >
+              <Pencil size={15} /> {demo ? "Edit sample note" : "Edit task"}
+            </button>
+          )}
         </>
       }
     >

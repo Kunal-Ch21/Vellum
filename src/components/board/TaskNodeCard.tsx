@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo-board";
 import { memo, useEffect, useRef, useState } from "react";
 import { Handle, Position, useStore } from "@xyflow/react";
 import { CalendarDays, ChevronDown, Pencil, Tag as TagIcon, Trash2 } from "lucide-react";
@@ -47,6 +48,7 @@ const HANDLES: { id: string; position: Position }[] = [
 ];
 
 const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
+  const demo = isDemo();
   const { task, statusColors, callbacks } = data;
   const zoom = useStore((s) => s.transform[2]);
   const lastTap = useRef(0);
@@ -262,26 +264,30 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
         </div>
       ) : null}
 
-      <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            callbacks.onEdit(task);
-          }}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-        >
-          <Pencil size={12} /> Edit
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            callbacks.onDelete(task.id);
-          }}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-        >
-          <Trash2 size={12} /> Delete
-        </button>
-      </div>
+      {(!demo || task.id === "welcome") && (
+        <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              callbacks.onEdit(task);
+            }}
+            className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+          >
+            <Pencil size={12} /> {demo ? "Edit sample note" : "Edit"}
+          </button>
+          {!demo && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                callbacks.onDelete(task.id);
+              }}
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+            >
+              <Trash2 size={12} /> Delete
+            </button>
+          )}
+        </div>
+      )}
 
       <div
         className="canvas-resize-grip nodrag"

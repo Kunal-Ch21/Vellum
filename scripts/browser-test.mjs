@@ -1,3 +1,4 @@
+import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
@@ -56,7 +57,13 @@ try {
   await page.waitForTimeout(500);
   await page.reload();
   await expect(page.locator(".react-flow__node")).toHaveCount(1);
-  await page.goto(root + "/demo");
+  // Full feature regression belongs in /app, not the restricted playground.
+  const privateBoard = await page.evaluate(() => localStorage.getItem("kanban:v6"));
+  await page.evaluate(
+    (board) => localStorage.setItem("kanban:v6", JSON.stringify(board)),
+    DEMO_BOARD,
+  );
+  await page.goto(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(5);
   await page.waitForTimeout(700);
   await page.getByRole("button", { name: "A little room for big ideas", exact: true }).click();
@@ -74,22 +81,20 @@ try {
   await expect(page.getByText("Edit task", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(1300, 780);
-  const node = page
-    .locator(".react-flow__node")
-    .filter({
-      has: page.getByRole("button", { name: "Make something just because", exact: true }),
-    });
+  const node = page.locator(".react-flow__node").filter({
+    has: page.getByRole("button", { name: "Make something just because", exact: true }),
+  });
   await node.hover();
   const handle = node.getByRole("button", { name: "Resize Make something just because" });
   await handle.focus();
   await page.keyboard.press("Shift+ArrowRight");
   await page.waitForTimeout(450);
-  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("vellum-demo:kanban:v6")));
+  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kanban:v6")));
   assert.equal(saved.tasks.weekend.width, 310);
   await handle.focus();
   await page.keyboard.press("Shift+ArrowDown");
   await page.waitForTimeout(450);
-  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("vellum-demo:kanban:v6")));
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kanban:v6")));
   assert.equal(saved.tasks.weekend.height, 255);
   await page.getByRole("button", { name: "Find nearest task", exact: true }).click();
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
@@ -104,36 +109,35 @@ try {
   assert.equal(backup.version, "v6");
   assert.equal(Object.keys(backup.board.tasks).length, 5);
   assert.equal(backup.board.edges.length, 4);
+  await page.evaluate((data) => localStorage.setItem("kanban:v6", data), privateBoard);
   await page.goto(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(1);
   // The file picker is tested through its actual input, without an OS dialog.
   const inputs = page.locator("input[type=file]");
-  await inputs
-    .first()
-    .setInputFiles({
-      name: "sample-backup.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+  await inputs.first().setInputFiles({
+    name: "sample-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Merge tasks", exact: true })
     .click();
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
-  await page.goto(root + "/demo");
-  await expect(page.locator(".react-flow__node")).toHaveCount(5);
+  await page.goto(root + "/app");
+  await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page
     .locator(".react-flow__node")
     .filter({ has: page.getByRole("button", { name: "Make something just because", exact: true }) })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
-  await expect(page.locator(".react-flow__node")).toHaveCount(4);
+  await expect(page.locator(".react-flow__node")).toHaveCount(5);
   await page.getByTitle("Trash", { exact: true }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: "Select all", exact: true }).check();
   await page.getByRole("button", { name: "Restore (1)", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".react-flow__node")).toHaveCount(5);
+  await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page.goto(root + "/404");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("A little off the page.");
   await page.getByRole("button", { name: "Send a signal", exact: true }).click();
@@ -157,8 +161,8 @@ try {
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(root + "/demo");
-  await expect(page.locator(".react-flow__node")).toHaveCount(5);
+  await page.goto(root + "/app");
+  await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page.getByTitle("Add new task", { exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   const bounds = await page.getByRole("dialog").boundingBox();

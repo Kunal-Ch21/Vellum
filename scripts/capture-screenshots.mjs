@@ -1,3 +1,4 @@
+import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 const root = process.env.VELLUM_TEST_URL || "http://localhost:3000";
@@ -10,7 +11,12 @@ try {
     serviceWorkers: "block",
     reducedMotion: "reduce",
   });
-  await page.goto(root + "/demo");
+  await page.goto(root + "/app");
+  await page.evaluate(
+    (board) => localStorage.setItem("kanban:v6", JSON.stringify(board)),
+    DEMO_BOARD,
+  );
+  await page.reload();
   await expect(page.locator(".react-flow__node")).toHaveCount(5);
   await page.waitForTimeout(900);
   await page.screenshot({ path: "public/screenshots/canvas.png" });

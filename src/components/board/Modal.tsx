@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/demo-board";
 import {
   useCallback,
   useEffect,
@@ -28,7 +29,7 @@ interface ModalProps {
 }
 
 const sizeStore = {
-  key: (k: string) => `kanban:modalSize:${k}`,
+  key: (k: string) => `${isDemo() ? "vellum-demo:" : ""}kanban:modalSize:${k}`,
   load(k: string): { w: number; h: number } | null {
     if (typeof window === "undefined") return null;
     try {

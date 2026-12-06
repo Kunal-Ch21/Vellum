@@ -25,6 +25,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
+import { LogoMark } from "./LogoMark";
 import { SiteShell } from "./SiteShell";
 type Release = {
   platform: string;
@@ -91,7 +92,7 @@ function ReleaseDownloads() {
                 <a className="site-button primary" href={release.file} download>
                   <ArrowDownToLine size={16} />
                   Download {id === "windows" ? "for Windows" : "Android APK"}
-                  <span>{(release.bytes / 1048576).toFixed(1)} MB</span>
+                  <span>{(release.bytes / 1048576).toFixed(1)} MiB</span>
                 </a>
                 <p className="download-notice">{release.notice}</p>
                 <details className="release-checksum">
@@ -148,6 +149,8 @@ export function Home() {
     [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs">("canvas");
   const [orbit, setOrbit] = useState(0),
     [faq, setFaq] = useState<number | null>(0);
+  const lightbox = useRef<HTMLDialogElement>(null);
+  const [step, setStep] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     document.title = "Vellum — A little room for big ideas";
@@ -172,7 +175,7 @@ export function Home() {
   const questions = [
     [
       "Is this the full app, or just a demo?",
-      "The playground uses the same app components with a separate set of sample data. Open the web app for your own blank canvas. Your real workspace and playground are stored separately.",
+      "The guided playground lets you move and connect sample cards, read notes, and edit the welcome note. Import, export, settings, deletion and advanced editing are reserved for the full app. Your real workspace and playground are stored separately.",
     ],
     [
       "Where do my notes live?",
@@ -195,8 +198,6 @@ export function Home() {
     <SiteShell>
       <main id="main-content">
         <section className="site-hero">
-          <div className="pixel-mesh mesh-left" aria-hidden="true" />
-          <div className="pixel-mesh mesh-right" aria-hidden="true" />
           <div className="hero-copy">
             <span className="site-badge">
               <i />A LOCAL-FIRST VISUAL NOTEBOOK
@@ -268,7 +269,15 @@ export function Home() {
                     strokeWidth="2"
                     transform="rotate(-11 250 220)"
                   />
-                  <path d="m215 185 28 69h18l29-69h-24l-14 42-14-42Z" fill="#226c5c" />
+                  <g transform="translate(207 172) scale(1.35)">
+                    <path className="mark-leaf left" d="m14 17 12 2 12 27-10 4Z" fill="#226c5c" />
+                    <path
+                      className="mark-leaf right"
+                      d="m32 48-7-15 12-18 15-2-15 34Z"
+                      fill="#438e73"
+                    />
+                    <path d="m32 48 5-1 15-34-11 8Z" fill="#85bfa1" />
+                  </g>
                   <circle cx="288" cy="258" r="8" fill="#c98457" />
                 </g>
                 <g className="orbit-nodes">
@@ -411,6 +420,16 @@ export function Home() {
               </a>
             </div>
             <img
+              onClick={() => lightbox.current?.showModal()}
+              role="button"
+              tabIndex={0}
+              aria-label="Enlarge app screenshot"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  lightbox.current?.showModal();
+                }
+              }}
               src={shots[activeShot].src}
               width="1440"
               height="900"
@@ -457,6 +476,83 @@ export function Home() {
             ))}
           </div>
         </section>
+        <section className="site-section thought-process" aria-label="How Vellum works">
+          <div>
+            <p className="site-eyebrow">A THOUGHT CAN GO PLACES</p>
+            <h2>
+              A little spark.
+              <br />
+              <em>Then, a little more.</em>
+            </h2>
+            <p>Follow the thread. Choose a step to see how it unfolds.</p>
+          </div>
+          <div className="process-interactive">
+            <div className="process-tabs" role="tablist" aria-label="Your idea workflow">
+              {["Capture", "Connect", "Explore"].map((label, i) => (
+                <button
+                  key={label}
+                  role="tab"
+                  id={`step-tab-${i}`}
+                  aria-selected={step === i}
+                  aria-controls="step-panel"
+                  onClick={() => setStep(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      const next = (i + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+                      setStep(next);
+                      document.getElementById(`step-tab-${next}`)?.focus();
+                    }
+                  }}
+                >
+                  {`0${i + 1}`}
+                  <span>{label}</span>
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </div>
+            <div
+              className={`process-preview process-step-${step}`}
+              role="tabpanel"
+              id="step-panel"
+              aria-labelledby={`step-tab-${step}`}
+            >
+              <div className="process-illustration" aria-hidden="true">
+                <span className="paper-note">
+                  <LogoMark />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="process-thread" />
+                <span className="paper-note second">
+                  <Network size={25} />
+                  <i />
+                  <i />
+                </span>
+                <span className="process-spark">✦</span>
+              </div>
+              <strong>
+                {
+                  [
+                    "Make room for a passing thought.",
+                    "One idea is good. Two connected ideas?",
+                    "Look closer. Find something new.",
+                  ][step]
+                }
+              </strong>
+              <p>
+                {
+                  [
+                    "A note, a task, a small question. Put it down before it slips away.",
+                    "Move your cards. Draw a connection. Give your thinking a shape.",
+                    "Turn notes into tables, charts and function plots in the full app.",
+                  ][step]
+                }
+              </p>
+            </div>
+          </div>
+        </section>
         <section className="playground-section" id="playground">
           <div className="site-section">
             <div className="section-heading">
@@ -473,8 +569,7 @@ export function Home() {
               <div>
                 <p>
                   Drag a card. Open a note. Connect two ideas.
-                  <br />
-                  This is Vellum, not a video of Vellum.
+                  <br />A guided taste, not the whole toolbox.
                 </p>
                 <p className="demo-assurance">
                   <ShieldCheck size={14} />
@@ -488,7 +583,7 @@ export function Home() {
                   <span className="live-dot" />
                   <strong>THE PLAYGROUND</strong>
                   <span className="demo-status">
-                    {live ? "Live · changes stay in this demo" : "A safe place to get curious"}
+                    {live ? "Guided · sample notes only" : "A safe place to get curious"}
                   </span>
                 </div>
                 <div>
@@ -521,9 +616,10 @@ export function Home() {
                 <iframe
                   ref={iframe}
                   key={demoKey}
-                  src="/demo"
+                  src={demoKey ? `/demo?reset=${demoKey}` : "/demo"}
                   title="Interactive Vellum demo"
-                  allow="clipboard-write"
+                  sandbox="allow-scripts allow-same-origin"
+                  referrerPolicy="same-origin"
                 />
               ) : (
                 <div className="demo-cover">
@@ -560,7 +656,7 @@ export function Home() {
               </span>
               <span>
                 <Command size={14} />
-                Alt + N for a new thought
+                Edit the welcome note
               </span>
               <a href="/app">
                 Ready for a clean canvas? <ArrowRight size={14} />
@@ -688,6 +784,26 @@ export function Home() {
             Let’s make a little room <ArrowUpRight size={18} />
           </a>
         </section>
+        <dialog
+          className="screenshot-lightbox"
+          ref={lightbox}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) lightbox.current?.close();
+          }}
+        >
+          <button
+            autoFocus
+            onClick={() => lightbox.current?.close()}
+            aria-label="Close enlarged screenshot"
+          >
+            Close <Minus size={17} />
+          </button>
+          <img
+            src={shots[activeShot].src}
+            alt={`Enlarged actual Vellum app: ${shots[activeShot].label}`}
+          />
+          <p>Actual Vellum app · {shots[activeShot].label}</p>
+        </dialog>
       </main>
     </SiteShell>
   );

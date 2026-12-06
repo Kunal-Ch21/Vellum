@@ -1,3 +1,5 @@
+> **2.0.1 update:** see [CHANGELOG.md](CHANGELOG.md) for the guided playground, non-nesting iframe, animated identity, site-wide hover tiles, interactive website, and installer compression changes.
+
 # Vellum — connected notes, tasks, and data
 
 A showcase website and local-first visual notebook, based on **your uploaded `w5-1.zip`**, not the earlier Vellum editor implementation.
@@ -63,7 +65,7 @@ npm ci
 npm run dist:win
 ```
 
-Output: `release/Vellum-2.0.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. No auto-updater is claimed.
+Output: `release/Vellum-2.0.1-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. No auto-updater is claimed.
 
 For local desktop development:
 

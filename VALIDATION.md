@@ -32,3 +32,13 @@ All original board/content feature families remain. The app was not replaced wit
 - The static site is running locally in the shared preview. Nothing has been pushed to GitHub or deployed to Vercel by this session.
 
 The source package excludes duplicate installer binaries. Completed files and checksums are provided separately and served by the working preview's download buttons. Rebuild or supply the binaries when deploying the source elsewhere.
+
+## 2.0.1 follow-up
+
+The embedded `/demo` is now a deliberately limited playground. Full-feature browser regression seeds the full `/app` with disposable sample data; demo tests separately verify the constraints. `npm run test:interactions` covers persistent hover tiles at top and downloads, non-linking demo branding, accidental nested-home recovery, blocked sample Markdown navigation, absent advanced/destructive actions, welcome-note text editing, shortcut restrictions, reset/storage isolation, workflow click/arrow keys, screenshot lightbox/Escape, back-to-top, reduced-motion handling and mobile guided-editor bounds. Matching vector branding and genuine full-app screenshots are used across the website. See CHANGELOG.md for installer compression details.
+
+Final Windows 2.0.1 NSIS size: **105,024,494 bytes (100.16 MiB)**, compared with 112,712,902 bytes (107.49 MiB) for 2.0.0 — **6.82% smaller**, with the same bundled Electron/Chromium runtime. `7zz t` passed for the finished NSIS executable. The claimed reduction is installer/download size, not a claim of a smaller Chromium installation.
+
+The finished NSIS payload (`$PLUGINSDIR/app-64.7z`) was separately extracted and tested: all 20 payload files passed archive CRC/decompression checks. The final Android 2.0.1 build succeeded (versionCode 2), with the new matching launcher/splash icons and verified APK signature. Windows/Linux shell tests do not imply physical target-device certification.
+
+Interaction regression tests first exercise the hover field and screenshot/workflow interactions with normal motion, then enable the supported reduced-motion mode for deterministic cross-frame focus/scroll assertions. Repeated runs passed in that configuration. Earlier unbounded smooth-scroll automation was flaky; it was not counted as a passing run.

@@ -1,3 +1,5 @@
+import { isDemo } from "@/lib/demo-board";
+import { LogoMark } from "@/components/site/LogoMark";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -160,13 +162,25 @@ export const TopBar = ({
     onOpenTask(t);
   };
 
+  if (isDemo())
+    return (
+      <header className="demo-app-header">
+        <div className="demo-app-brand" aria-label="Vellum guided demo">
+          <LogoMark />
+          <strong>vellum.</strong>
+          <span>GUIDED PLAYGROUND</span>
+        </div>
+        <p>Move & connect cards · Open any sample · Edit the welcome note</p>
+      </header>
+    );
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
         {/* Row 1 — brand, new task, search, settings, help */}
         <div className="flex items-center gap-2">
           <a href="/" title="Vellum home" className="flex shrink-0 items-center gap-2 mr-1">
-            <img src="/mark.svg" width="30" height="30" alt="Vellum" />
+            <LogoMark />
             <span className="hidden lg:inline font-display text-lg font-semibold tracking-tight">
               vellum.
             </span>

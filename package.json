@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "native:prepare": "node scripts/prepare-native.mjs",
     "desktop": "npm run native:prepare && electron desktop",
-    "dist:win": "npm run build && npm run native:prepare && electron-builder --win nsis --x64",
+    "dist:win": "npm run build && npm run native:prepare && node scripts/package-windows.mjs",
     "android:sync": "npm run build && npm run native:prepare && cap sync android",
     "dist:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "postbuild": "node scripts/generate-sw.mjs",
@@ -23,7 +23,8 @@
     "test:browser": "node scripts/browser-test.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "publish:downloads": "node scripts/publish-downloads.mjs",
-    "test:desktop": "node scripts/desktop-test.mjs"
+    "test:desktop": "node scripts/desktop-test.mjs",
+    "test:interactions": "node scripts/interaction-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -111,7 +112,7 @@
     "vite": "8.1.5",
     "vitest": "^4.1.10"
   },
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A local-first visual notebook for connected ideas, tasks, and data.",
   "author": "KUNAL CHERALA",
   "main": "desktop/main.cjs",
@@ -150,7 +151,8 @@
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Vellum"
+      "shortcutName": "Vellum",
+      "differentialPackage": false
     },
     "npmRebuild": false,
     "compression": "maximum",

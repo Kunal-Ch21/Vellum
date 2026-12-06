@@ -5,8 +5,8 @@ const releases = [];
 for (const item of [
   {
     platform: "windows",
-    source: "release/Vellum-2.0.0-Windows-x64-Setup.exe",
-    file: "Vellum-2.0.0-Windows-x64-Setup.exe",
+    source: "release/Vellum-2.0.1-Windows-x64-Setup.exe",
+    file: "Vellum-2.0.1-Windows-x64-Setup.exe",
     label: "Windows x64 installer",
     notice:
       "Unsigned preview installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
@@ -14,7 +14,7 @@ for (const item of [
   {
     platform: "android",
     source: "android/app/build/outputs/apk/debug/app-debug.apk",
-    file: "Vellum-2.0.0-Android-preview.apk",
+    file: "Vellum-2.0.1-Android-preview.apk",
     label: "Android preview APK",
     notice:
       "Development-signed preview APK. Allow installation from this source. Not yet tested on a physical Android device.",
@@ -39,7 +39,7 @@ for (const item of [
 }
 await writeFile(
   "public/downloads/releases.json",
-  JSON.stringify({ version: "2.0.0", releases }, null, 2) + "\n",
+  JSON.stringify({ version: "2.0.1", releases }, null, 2) + "\n",
 );
 await writeFile(
   "public/downloads/SHA256SUMS.txt",

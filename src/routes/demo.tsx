@@ -1,10 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Board } from "@/components/board/Board";
 import { useEffect } from "react";
-export const Route = createFileRoute("/demo")({ component: Demo });
+export const Route = createFileRoute("/demo")({
+  beforeLoad: () => {
+    if (typeof window !== "undefined" && new URL(window.location.href).searchParams.has("reset")) {
+      try {
+        localStorage.removeItem("vellum-demo:kanban:v6");
+        localStorage.removeItem("vellum-demo:kanban:cfg:v2");
+      } catch {}
+    }
+  },
+  component: Demo,
+});
 function Demo() {
   useEffect(() => {
-    document.title = "Vellum — Interactive demo";
+    document.title = "Vellum — Guided playground";
+    // No same-frame links: even links inside sample Markdown cannot nest the site.
+    const preventNavigation = (event: MouseEvent) => {
+      if ((event.target as Element)?.closest?.("a[href]")) event.preventDefault();
+    };
+    document.addEventListener("click", preventNavigation, true);
+    document.addEventListener("auxclick", preventNavigation, true);
+    return () => {
+      document.removeEventListener("click", preventNavigation, true);
+      document.removeEventListener("auxclick", preventNavigation, true);
+    };
   }, []);
   return <Board />;
 }

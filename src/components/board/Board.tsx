@@ -1,3 +1,5 @@
+import { isDemo } from "@/lib/demo-board";
+import { DemoNoteEditor } from "./DemoNoteEditor";
 import { printDocument } from "@/lib/platform";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -94,6 +96,7 @@ const useThemeColor = (cssVar: string, fallback: string, theme: string) => {
 };
 
 const BoardInner = () => {
+  const demo = isDemo();
   const store = useBoardStore();
   useEffect(() => {
     const warn = () =>
@@ -151,6 +154,7 @@ const BoardInner = () => {
   }, []);
 
   const openTaskEdit = useCallback((task: Task) => {
+    if (demo && task.id !== "welcome") return;
     setMenu(null);
     setModal({ kind: "task", task, status: task.status });
   }, []);
@@ -161,13 +165,16 @@ const BoardInner = () => {
       onOpen: openTaskView,
       onEdit: openTaskEdit,
       onDelete: (taskId) => {
+        if (demo) return;
         storeRef.current.deleteTask(taskId);
         toast("Task moved to trash", {
           action: { label: "Undo", onClick: () => storeRef.current.restoreTasks([taskId]) },
         });
       },
       onMenu: (task, x, y) => setMenu({ kind: "task", task, x, y }),
-      onTagMenu: (task, tag, x, y) => setMenu({ kind: "tag", task, tag, x, y }),
+      onTagMenu: (task, tag, x, y) => {
+        if (!demo) setMenu({ kind: "tag", task, tag, x, y });
+      },
       onStatusMenu: (task, x, y) => setMenu({ kind: "status", task, x, y }),
       setNodeSize: (taskId, size) =>
         setNodes((ns) =>
@@ -324,6 +331,7 @@ const BoardInner = () => {
   const onPaneDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       if ((e.target as HTMLElement).closest(".react-flow__node")) return;
+      if (demo) return;
       const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       setModal({
         kind: "task",
@@ -377,6 +385,10 @@ const BoardInner = () => {
       if (document.querySelector("[data-shortcut-recording]")) return;
       const entry = Object.entries(store.config.shortcuts).find(([, c]) => c === combo);
       if (!entry) return;
+      if (demo && !["search", "clearFilters"].includes(entry[0])) {
+        e.preventDefault();
+        return;
+      }
       // Only open dialogs from the board itself, but always allow focusing search.
       if (modal && entry[0] !== "export" && !(modal.kind === "view" && entry[0] === "printTask"))
         return;
@@ -418,33 +430,53 @@ const BoardInner = () => {
   }, []);
 
   const taskMenuItems = useCallback(
-    (task: Task): MenuItem[] => [
-      {
-        key: "expand",
-        label: "Expand task",
-        icon: <Maximize2 size={14} />,
-        onSelect: () => setModal({ kind: "view", task }),
-      },
-      {
-        key: "edit",
-        label: "Edit task",
-        icon: <Pencil size={14} />,
-        onSelect: () => setModal({ kind: "task", task, status: task.status }),
-      },
-      ...COLUMNS.filter((c) => c.key !== task.status).map((c) => ({
-        key: `status-${c.key}`,
-        label: `Mark as ${c.label}`,
-        icon: STATUS_ICONS[c.key],
-        onSelect: () => storeRef.current.editTask(task.id, { status: c.key }),
-      })),
-      {
-        key: "delete",
-        label: "Delete task",
-        icon: <Trash2 size={14} />,
-        danger: true,
-        onSelect: () => callbacks.onDelete(task.id),
-      },
-    ],
+    (task: Task): MenuItem[] =>
+      demo
+        ? [
+            {
+              key: "expand",
+              label: "Read sample",
+              icon: <Maximize2 size={14} />,
+              onSelect: () => setModal({ kind: "view", task }),
+            },
+            ...(task.id === "welcome"
+              ? [
+                  {
+                    key: "edit",
+                    label: "Edit sample note",
+                    icon: <Pencil size={14} />,
+                    onSelect: () => setModal({ kind: "task", task, status: task.status }),
+                  },
+                ]
+              : []),
+          ]
+        : [
+            {
+              key: "expand",
+              label: "Expand task",
+              icon: <Maximize2 size={14} />,
+              onSelect: () => setModal({ kind: "view", task }),
+            },
+            {
+              key: "edit",
+              label: "Edit task",
+              icon: <Pencil size={14} />,
+              onSelect: () => setModal({ kind: "task", task, status: task.status }),
+            },
+            ...COLUMNS.filter((c) => c.key !== task.status).map((c) => ({
+              key: `status-${c.key}`,
+              label: `Mark as ${c.label}`,
+              icon: STATUS_ICONS[c.key],
+              onSelect: () => storeRef.current.editTask(task.id, { status: c.key }),
+            })),
+            {
+              key: "delete",
+              label: "Delete task",
+              icon: <Trash2 size={14} />,
+              danger: true,
+              onSelect: () => callbacks.onDelete(task.id),
+            },
+          ],
     [callbacks],
   );
 
@@ -547,6 +579,7 @@ const BoardInner = () => {
             onNodesChange={onNodesChange}
             onNodeDragStop={onNodeDragStop}
             onEdgeContextMenu={(event, edge) => {
+              if (demo) { event.preventDefault(); return; }
               event.preventDefault();
               setMenu({ kind: "edge", edgeId: edge.id, x: event.clientX, y: event.clientY });
             }}
@@ -627,7 +660,7 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {menu?.kind === "edge" ? (
+      {!demo && menu?.kind === "edge" ? (
         <ContextMenu
           x={menu.x}
           y={menu.y}
@@ -645,7 +678,21 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {modal?.kind === "task" ? (
+      {demo && modal?.kind === "task" && modal.task?.id === "welcome" ? (
+        <DemoNoteEditor
+          task={store.board.tasks["welcome"]!}
+          onSave={(text) =>
+            store.editTask("welcome", {
+              blocks: store.board.tasks["welcome"]!.blocks.map((block) =>
+                block.type === "text" ? { ...block, text } : block,
+              ),
+            })
+          }
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {!demo && modal?.kind === "task" ? (
         <TaskModal
           task={modal.task}
           defaultStatus={modal.status}
@@ -665,13 +712,17 @@ const BoardInner = () => {
 
       {modal?.kind === "view" ? (
         <TaskViewModal
+          demo={demo}
           task={store.board.tasks[modal.task.id] ?? modal.task}
-          onEdit={(task) => setModal({ kind: "task", task, status: task.status })}
+          onEdit={(task) => {
+            if (!demo || task.id === "welcome")
+              setModal({ kind: "task", task, status: task.status });
+          }}
           onClose={() => setModal(null)}
         />
       ) : null}
 
-      {modal?.kind === "tag" ? (
+      {!demo && modal?.kind === "tag" ? (
         <TagEditModal
           tag={store.allTags.find((t) => t.name === modal.tag.name) ?? modal.tag}
           onSave={store.updateTagColors}
@@ -679,7 +730,7 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {modal?.kind === "settings" ? (
+      {!demo && modal?.kind === "settings" ? (
         <SettingsModal
           config={store.config}
           onTheme={store.setTheme}
@@ -691,7 +742,7 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {modal?.kind === "trash" ? (
+      {!demo && modal?.kind === "trash" ? (
         <TrashModal
           tasks={trashed}
           onRestore={(ids) => {
@@ -706,7 +757,7 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {modal?.kind === "import" ? (
+      {!demo && modal?.kind === "import" ? (
         <ImportErrorModal
           fileName={modal.fileName}
           ok={modal.ok}
@@ -715,7 +766,7 @@ const BoardInner = () => {
         />
       ) : null}
 
-      {modal?.kind === "help" ? (
+      {!demo && modal?.kind === "help" ? (
         <HelpModal config={store.config} onClose={() => setModal(null)} />
       ) : null}
     </div>

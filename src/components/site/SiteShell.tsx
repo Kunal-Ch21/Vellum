@@ -1,3 +1,5 @@
+import { LogoMark } from "./LogoMark";
+import { AmbientField } from "./AmbientField";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -12,7 +14,7 @@ import {
 export function Brand() {
   return (
     <a className="site-brand" href="/" aria-label="Vellum home">
-      <img src="/mark.svg" width="34" height="34" alt="" />
+      <LogoMark />
       <span>
         vellum<span className="brand-dot">.</span>
       </span>
@@ -28,6 +30,41 @@ export function SiteShell({ children }: { children: ReactNode }) {
       }
     }),
     [menu, setMenu] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [active, setActive] = useState("");
+  useEffect(() => {
+    const scroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      setProgress(max > 0 ? scrollY / max : 0);
+      const ids = ["explore", "playground", "details", "download"];
+      setActive(
+        ids
+          .filter(
+            (id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < 200,
+          )
+          .at(-1) ?? "",
+      );
+    };
+    scroll();
+    addEventListener("scroll", scroll, { passive: true });
+    return () => removeEventListener("scroll", scroll);
+  }, []);
+  useEffect(() => {
+    if (window.self !== window.top) window.location.replace("/demo");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const tilt = (e: PointerEvent) => {
+      if (reduced.matches || e.pointerType !== "mouse") return;
+      const el = (e.target as Element).closest<HTMLElement>(
+        ".site-features article,.download-card,.hero-art",
+      );
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+      el.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+    };
+    document.addEventListener("pointermove", tilt, { passive: true });
+    return () => document.removeEventListener("pointermove", tilt);
+  }, []);
   useEffect(() => {
     document.documentElement.dataset["siteTheme"] = theme;
     document.documentElement.classList.remove("dark", "midnight", "has-bg-image");
@@ -48,19 +85,37 @@ export function SiteShell({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className="vellum-site">
+      <AmbientField />
+      <div
+        className="reading-progress"
+        style={{ transform: `scaleX(${progress})` }}
+        aria-hidden="true"
+      />
       <a className="site-skip" href="#main-content">
         Skip to content
       </a>
       <header className="site-header">
         <Brand />
         <nav aria-label="Main navigation" className={menu ? "is-open" : ""}>
-          <a href="/#explore" onClick={() => setMenu(false)}>
+          <a
+            href="/#explore"
+            aria-current={active === "explore" ? "location" : undefined}
+            onClick={() => setMenu(false)}
+          >
             Explore
           </a>
-          <a href="/#playground" onClick={() => setMenu(false)}>
+          <a
+            href="/#playground"
+            aria-current={active === "playground" ? "location" : undefined}
+            onClick={() => setMenu(false)}
+          >
             Playground
           </a>
-          <a href="/#details" onClick={() => setMenu(false)}>
+          <a
+            href="/#details"
+            aria-current={active === "details" ? "location" : undefined}
+            onClick={() => setMenu(false)}
+          >
             The details
           </a>
         </nav>
@@ -113,6 +168,22 @@ export function SiteShell({ children }: { children: ReactNode }) {
           Made for your next idea. <span>© {new Date().getFullYear()} Vellum</span>
         </small>
       </footer>
+      {progress > 0.13 && (
+        <button
+          className="back-to-top"
+          onClick={() =>
+            window.scrollTo({
+              top: 0,
+              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "instant"
+                : "smooth",
+            })
+          }
+          aria-label="Back to top"
+        >
+          ↑<span>BACK TO TOP</span>
+        </button>
+      )}
     </div>
   );
 }
