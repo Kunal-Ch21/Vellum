@@ -44,3 +44,9 @@ The finished NSIS payload (`$PLUGINSDIR/app-64.7z`) was separately extracted and
 Interaction regression tests first exercise the hover field and screenshot/workflow interactions with normal motion, then enable the supported reduced-motion mode for deterministic cross-frame focus/scroll assertions. Repeated runs passed in that configuration. Earlier unbounded smooth-scroll automation was flaky; it was not counted as a passing run.
 
 Preview-host fix: tested a cross-origin outer iframe (ports 3000/3100) containing the homepage and its own nested playground. The homepage stays on the website; only a frame explicitly named `vellum-guided-demo` redirects accidental website navigation back to `/demo`. External host/preview frames are no longer mistaken for the playground.
+
+## Liquid-theme and interaction update
+
+`npm run test:motion` verifies both liquid directions, 25 curved-edge keyframes, cleanup, sun/moon state, click-only hero angle stability across pointer entry/exit, keyboard activation, direct idea selection, keyboard screenshot tabs, FAQ state, reduced motion, no-View-Transition fallback and mobile bounds. A separate real HTTP outer host tests the cross-origin embedded website preview, pauses the curved sheet for screenshot inspection, switches both directions, resizes during a transition, and navigates to the app: no renderer crash or leftover overlay. The iframe test uses a real local HTTP response rather than a mocked public response to avoid Chromium Local Network Access blocking the test itself.
+
+The original full browser regression and 49 unit tests still pass. Native installer binaries remain version 2.0.1 from the prior build; this request updated the website and source only.

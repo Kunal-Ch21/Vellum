@@ -1,16 +1,9 @@
+import { useLiquidTheme } from "./useLiquidTheme";
+import { ThemeGlyph } from "./ThemeGlyph";
 import { LogoMark } from "./LogoMark";
 import { AmbientField } from "./AmbientField";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  ArrowUpRight,
-  ArrowDownToLine,
-  Menu,
-  X,
-  Sun,
-  Moon,
-  Monitor,
-  MoveUpRight,
-} from "lucide-react";
+import { ArrowUpRight, ArrowDownToLine, Menu, X, Monitor, MoveUpRight } from "lucide-react";
 export function Brand() {
   return (
     <a className="site-brand" href="/" aria-label="Vellum home">
@@ -22,14 +15,8 @@ export function Brand() {
   );
 }
 export function SiteShell({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState(() => {
-      try {
-        return localStorage.getItem("vellum-site-theme") || "light";
-      } catch {
-        return "light";
-      }
-    }),
-    [menu, setMenu] = useState(false);
+  const { theme, toggle, switching } = useLiquidTheme();
+  const [menu, setMenu] = useState(false);
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("");
   useEffect(() => {
@@ -67,17 +54,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
     document.addEventListener("pointermove", tilt, { passive: true });
     return () => document.removeEventListener("pointermove", tilt);
   }, []);
-  useEffect(() => {
-    document.documentElement.dataset["siteTheme"] = theme;
-    document.documentElement.classList.remove("dark", "midnight", "has-bg-image");
-    document.documentElement.style.removeProperty("--app-bg-image");
-    try {
-      localStorage.setItem("vellum-site-theme", theme);
-    } catch {}
-    return () => {
-      delete document.documentElement.dataset["siteTheme"];
-    };
-  }, [theme]);
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenu(false);
@@ -125,9 +101,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <button
             className="site-theme"
             aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            onClick={toggle}
+            disabled={switching}
+            aria-busy={switching}
+            title={theme === "light" ? "Pour into night" : "Pour into daylight"}
           >
-            {theme === "light" ? <Sun size={15} /> : <Moon size={15} />}
+            <ThemeGlyph dark={theme === "dark"} />
           </button>
           <a className="site-nav-download" href="/#download">
             Get Vellum <ArrowUpRight size={15} />

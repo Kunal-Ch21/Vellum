@@ -1,3 +1,13 @@
+# Website motion update
+
+- Organic light/dark transition enters from the upper-right and pours down the viewport with a curved edge. Native View Transitions are used in direct tabs; embedded previews and browsers without that API use an isolated static old-theme sheet with the same liquid geometry. This avoids an observed Chromium cross-origin iframe capture crash without disabling the preview animation.
+- One sun disc morphs into a crescent; separate rays, stars and capture-layer blending avoid a hard icon swap.
+- Logo leaves breathe subtly, open smoothly on hover/focus, and resume their idle motion without resetting the fold. Coordinated copper thread and highlight detail.
+- Fixed conflicting hover/click transforms in the hero. Its button hitbox never rotates; only the inner artwork turns on explicit click/keyboard activation or idea selection. Pointer entry/exit no longer changes the stored angle.
+- Added direct Notes/Data/Tasks/Code selectors, keyboard screenshot tabs, a gentle screenshot entrance, and smooth accessible FAQ expansion.
+- Motion respects reduced-motion preferences. Theme changes serialize rapid clicks and clean up after resize, navigation or motion-preference changes.
+- Website/source-only update; previously supplied native installers were not rebuilt for these website animation changes.
+
 # 2.0.1 — guided playground & interactive identity
 
 - Prevented same-frame site navigation from the embedded demo. Its brand is now a non-linking label; sample content links cannot navigate the frame. If the home/404 page is accidentally loaded inside a frame, it returns to `/demo`.

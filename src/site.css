@@ -325,7 +325,7 @@ html {
   position: relative;
   padding: 0;
   transition: transform 500ms;
-  transform: rotate(var(--turn));
+  transform: none;
 }
 .idea-orbit svg {
   width: 100%;
@@ -2355,7 +2355,7 @@ a:hover > .vellum-mark .right {
 }
 .idea-orbit:hover {
   filter: drop-shadow(0 15px 22px #1c5a4522);
-  transform: rotateX(5deg) rotateY(-7deg);
+  /* Rotation belongs to the inner artwork, never this hover target. */
 }
 .art-label {
   animation: label-drift 7s ease-in-out infinite;
@@ -2593,8 +2593,404 @@ a:hover > .vellum-mark .right {
   }
   .site-features article:hover,
   .download-card:hover,
-  .idea-orbit:hover,
   .site-button:hover {
     transform: none !important;
+  }
+}
+/* Liquid day/night reveal. The old page stays intact beneath the curved new theme. */
+::view-transition-group(root),
+::view-transition-image-pair(root) {
+  animation: none;
+  isolation: isolate;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+.theme-fallback .vellum-site,
+.theme-fallback .site-header,
+.theme-fallback .site-footer,
+.theme-fallback .site-features article,
+.theme-fallback .download-card {
+  transition:
+    background-color 0.5s ease,
+    color 0.5s ease,
+    border-color 0.5s ease;
+}
+.site-theme {
+  overflow: hidden;
+  color: var(--s-accent);
+  transition:
+    background 0.35s,
+    border-color 0.35s,
+    box-shadow 0.3s,
+    scale 0.3s;
+}
+.site-theme:hover {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--s-accent) 9%, transparent);
+  scale: 1.04;
+}
+.site-theme[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+.theme-glyph {
+  overflow: visible;
+  transform: rotate(0);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-glyph.is-moon {
+  transform: rotate(-16deg);
+}
+.theme-crater {
+  transform: translate(12px, -12px);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-moon .theme-crater {
+  transform: translate(0, 0);
+}
+.theme-rays {
+  transform-origin: 14px 14px;
+  opacity: 1;
+  transform: rotate(0) scale(1);
+  transition:
+    opacity 0.45s,
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-moon .theme-rays {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.35);
+}
+.theme-disc {
+  transform-origin: 14px 14px;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-moon .theme-disc {
+  transform: scale(1.26);
+}
+.theme-star {
+  opacity: 0;
+  transform: scale(0.2);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 0.65s 0.1s,
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-moon .theme-star {
+  opacity: 1;
+  transform: scale(1);
+}
+/* The hit target is stationary. Only explicit clicks rotate the drawing. */
+.idea-orbit,
+.idea-orbit:hover {
+  transform: none !important;
+  transition: filter 0.4s !important;
+  touch-action: manipulation;
+}
+.constellation-art {
+  transform: rotate(var(--turn, 0deg));
+  transform-origin: 50% 50%;
+  transition: transform 1.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: auto;
+}
+.idea-orbit:active .constellation-art {
+  filter: brightness(1.035);
+}
+/* A quiet breathing fold, coordinated opening, and a little ink travelling the thread. */
+.mark-body {
+  transform-origin: 32px 34px;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mark-leaf {
+  transform-box: view-box;
+  transform-origin: 32px 48px;
+  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mark-leaf.back {
+  animation: leaf-breathe-back 7s ease-in-out infinite;
+}
+.mark-leaf.left {
+  animation: leaf-breathe-left 7s ease-in-out infinite;
+}
+.mark-leaf.right {
+  animation: leaf-breathe-right 7s ease-in-out infinite;
+}
+.mark-fold-edge {
+  transform-origin: 32px 48px;
+  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mark-glint {
+  opacity: 0.08;
+  transition:
+    opacity 0.8s,
+    transform 0.95s;
+  transform-origin: 32px 32px;
+}
+.site-brand:hover .mark-body,
+.site-brand:focus-visible .mark-body,
+a:hover > .vellum-mark .mark-body {
+  transform: translateY(-1px) rotate(-4deg);
+}
+.site-brand:is(:hover, :focus-visible) .mark-leaf,
+a:hover > .vellum-mark .mark-leaf {
+  animation-play-state: paused;
+}
+.site-brand:is(:hover, :focus-visible) .mark-leaf.back,
+a:hover > .vellum-mark .back {
+  transform: rotate(-20deg) translate(-1px, -1px);
+}
+.site-brand:is(:hover, :focus-visible) .mark-leaf.left,
+a:hover > .vellum-mark .left {
+  transform: rotate(-9deg) translateY(-1px);
+}
+.site-brand:is(:hover, :focus-visible) .mark-leaf.right,
+a:hover > .vellum-mark .right {
+  transform: rotate(12deg) translate(1px, -2px);
+}
+.site-brand:is(:hover, :focus-visible) .mark-fold-edge,
+a:hover > .vellum-mark .mark-fold-edge {
+  transform: rotate(12deg) translate(1px, -2px);
+}
+.site-brand:is(:hover, :focus-visible) .mark-glint {
+  opacity: 0.4;
+  transform: translateX(5px);
+}
+.mark-thread {
+  stroke-dasharray: 24;
+  animation: ink-thread 7s ease-in-out infinite;
+}
+.mark-seed {
+  animation: seed-breathe 7s ease-in-out infinite;
+}
+@keyframes leaf-breathe-back {
+  0%,
+  65%,
+  100% {
+    rotate: 0deg;
+  }
+  35% {
+    rotate: -7deg;
+  }
+}
+@keyframes leaf-breathe-left {
+  0%,
+  65%,
+  100% {
+    rotate: 0deg;
+  }
+  35% {
+    rotate: -2.5deg;
+  }
+}
+@keyframes leaf-breathe-right {
+  0%,
+  65%,
+  100% {
+    rotate: 0deg;
+  }
+  35% {
+    rotate: 3deg;
+  }
+}
+@keyframes ink-thread {
+  0%,
+  55%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.8;
+  }
+  68% {
+    stroke-dashoffset: 24;
+    opacity: 0.3;
+  }
+  86% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-glyph,
+  .theme-glyph *,
+  .constellation-art,
+  .vellum-mark *,
+  .site-theme {
+    transition: none !important;
+    animation: none !important;
+  }
+  .site-brand:is(:hover, :focus-visible) .mark-body,
+  .site-brand:is(:hover, :focus-visible) .mark-leaf,
+  .site-brand:is(:hover, :focus-visible) .mark-fold-edge {
+    transform: none !important;
+  }
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+/* Keep the mode glyph above the liquid sheet and blend its two captured shapes. */
+.theme-glyph {
+  view-transition-name: theme-glyph;
+}
+[data-theme-engine="native"] .theme-glyph,
+[data-theme-engine="native"] .theme-glyph * {
+  transition: none !important;
+}
+::view-transition-group(theme-glyph) {
+  z-index: 4;
+  animation: none;
+}
+::view-transition-old(theme-glyph) {
+  mix-blend-mode: normal;
+  animation: glyph-dissolve-out 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-new(theme-glyph) {
+  mix-blend-mode: normal;
+  animation: glyph-dissolve-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes glyph-dissolve-out {
+  to {
+    opacity: 0;
+    transform: rotate(65deg) scale(0.65);
+    filter: blur(1px);
+  }
+}
+@keyframes glyph-dissolve-in {
+  from {
+    opacity: 0;
+    transform: rotate(-65deg) scale(0.65);
+    filter: blur(1px);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+    filter: blur(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-glyph {
+    view-transition-name: none;
+  }
+  ::view-transition-old(theme-glyph),
+  ::view-transition-new(theme-glyph) {
+    animation: none !important;
+  }
+}
+.thought-selector {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 15px auto 0;
+  position: relative;
+  z-index: 2;
+}
+.thought-selector button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--s-muted);
+  border-radius: 30px;
+  padding: 5px 12px;
+  font:
+    10px "DM Sans",
+    sans-serif;
+  transition:
+    background 0.3s,
+    border-color 0.3s,
+    color 0.3s,
+    translate 0.3s;
+}
+.thought-selector button:hover {
+  translate: 0 -2px;
+  color: var(--s-accent);
+}
+.thought-selector button[aria-pressed="true"] {
+  background: var(--s-glass);
+  border-color: var(--s-line);
+  color: var(--s-accent);
+  box-shadow: 0 4px 14px #12453209;
+}
+.thought-caption {
+  font:
+    10px "DM Sans",
+    sans-serif;
+  text-align: center;
+  color: var(--s-muted);
+  margin-top: 10px;
+  min-height: 28px;
+}
+.faq-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s;
+}
+.faq-answer > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.faq-answer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.faq-answer p {
+  font-size: 12px;
+  color: var(--s-muted);
+  line-height: 1.85;
+  padding: 0 30px 23px 0;
+}
+.product-window > img {
+  animation: shot-settle 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes shot-settle {
+  from {
+    opacity: 0.45;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 600px) {
+  .thought-caption {
+    font-size: 9px;
+  }
+  .thought-selector button {
+    padding: 5px 10px;
+  }
+  .faq-answer p {
+    font-size: 11px;
+    padding-right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-window > img {
+    animation: none;
+  }
+  .thought-selector button:hover {
+    translate: none;
+  }
+}
+
+.mark-fold-edge {
+  animation: leaf-breathe-right 7s ease-in-out infinite;
+}
+.site-brand:is(:hover, :focus-visible) .mark-fold-edge,
+a:hover > .vellum-mark .mark-fold-edge {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark-fold-edge {
+    animation: none !important;
   }
 }

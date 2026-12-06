@@ -232,11 +232,12 @@ export function Home() {
             <div className="orbit-guide orbit-two" />
             <button
               className="idea-orbit"
-              onClick={() => setOrbit(orbit + 1)}
+              onClick={() => setOrbit((value) => value + 1)}
               aria-label="Rearrange the idea constellation"
               style={{ "--turn": `${orbit * 90}deg` } as React.CSSProperties}
+              data-turn={orbit}
             >
-              <svg viewBox="0 0 500 460" aria-hidden="true">
+              <svg className="constellation-art" viewBox="0 0 500 460" aria-hidden="true">
                 <defs>
                   <linearGradient id="ideaGradient" x2="1" y2="1">
                     <stop stopColor="#e5f2e7" />
@@ -361,6 +362,27 @@ export function Home() {
               <MousePointer2 size={12} />
               click to follow a different thought
             </p>
+            <div className="thought-selector" role="group" aria-label="Explore an idea">
+              {["Notes", "Data", "Tasks", "Code"].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={orbit % 4 === i}
+                  onClick={() => setOrbit((current) => current + ((i - (current % 4) + 4) % 4))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="thought-caption" aria-live="polite">
+              {
+                [
+                  "Catch a passing thought. Give it a home.",
+                  "A small observation. A pattern worth following.",
+                  "One little step closer to something good.",
+                  "An idea you can take apart and make your own.",
+                ][orbit % 4]
+              }
+            </p>
           </div>
           <a className="hero-scroll" href="#explore">
             SCROLL TO UNFOLD <ArrowDown size={13} />
@@ -420,6 +442,7 @@ export function Home() {
               </a>
             </div>
             <img
+              key={activeShot}
               onClick={() => lightbox.current?.showModal()}
               role="button"
               tabIndex={0}
@@ -452,6 +475,14 @@ export function Home() {
                 role="tab"
                 aria-selected={activeShot === tab}
                 onClick={() => setActiveShot(tab)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const next = (i + (e.key === "ArrowRight" ? 1 : 2)) % 3;
+                    setActiveShot((["canvas", "notes", "graphs"] as const)[next]!);
+                    (e.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
+                  }
+                }}
               >
                 <span>0{i + 1}</span>
                 {tab === "canvas"
@@ -771,7 +802,15 @@ export function Home() {
                     {faq === i ? <Minus size={17} /> : <Plus size={17} />}
                   </button>
                 </h3>
-                {faq === i && <p id={`faq-${i}`}>{a}</p>}
+                <div
+                  className={`faq-answer ${faq === i ? "is-open" : ""}`}
+                  id={`faq-${i}`}
+                  aria-hidden={faq !== i}
+                >
+                  <div>
+                    <p>{a}</p>
+                  </div>
+                </div>
               </article>
             ))}
           </div>

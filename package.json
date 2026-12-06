@@ -24,7 +24,8 @@
     "screenshots": "node scripts/capture-screenshots.mjs",
     "publish:downloads": "node scripts/publish-downloads.mjs",
     "test:desktop": "node scripts/desktop-test.mjs",
-    "test:interactions": "node scripts/interaction-test.mjs"
+    "test:interactions": "node scripts/interaction-test.mjs",
+    "test:motion": "node scripts/motion-test.mjs && node scripts/preview-motion-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
