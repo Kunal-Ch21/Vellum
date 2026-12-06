@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { revealMenuItem } from "@/lib/menu-navigation";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { originalFile } from "@/lib/workspace-folder";
 import { Modal } from "./Modal";
@@ -14,6 +15,7 @@ const formats = [
   ["Link original file", "", ""],
 ] as const;
 export function FormattingMenu() {
+  const menuRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<{
       el: HTMLInputElement | HTMLTextAreaElement;
       start: number;
@@ -67,6 +69,27 @@ export function FormattingMenu() {
       document.removeEventListener("click", link, true);
     };
   }, []);
+  useEffect(() => {
+    if (!target) return;
+    menuRef.current?.focus({ preventScroll: true });
+    const scroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      setTarget(null);
+    };
+    window.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", scroll);
+    return () => {
+      window.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", scroll);
+    };
+  }, [target]);
+  useEffect(() => {
+    if (target)
+      revealMenuItem(
+        menuRef.current,
+        menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[active],
+      );
+  }, [active, target]);
   const apply = async (index: number) => {
     if (!target) return;
     const [label, before, after] = formats[index]!,
@@ -105,7 +128,9 @@ export function FormattingMenu() {
               aria-label="Formatting autocomplete"
               style={{ left: target.left, top: target.top }}
               onKeyDown={(e) => {
-                if (e.key === "Escape") {
+                e.stopPropagation();
+                if (e.key === "Escape" || e.key === "Tab") {
+                  if (e.key === "Escape") e.preventDefault();
                   setTarget(null);
                   target.el.focus();
                 }
@@ -115,18 +140,24 @@ export function FormattingMenu() {
                     (i) => (i + (e.key === "ArrowDown" ? 1 : -1) + formats.length) % formats.length,
                   );
                 }
-                if (e.key === "Enter") {
+                if (e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  setActive(e.key === "Home" ? 0 : formats.length - 1);
+                }
+                if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   void apply(active);
                 }
               }}
               tabIndex={-1}
-              ref={(el) => el?.focus()}
+              ref={menuRef}
             >
               {formats.map((f, i) => (
                 <button
                   role="option"
                   aria-selected={active === i}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
                   key={f[0]}
                   onClick={() => void apply(i)}
                 >

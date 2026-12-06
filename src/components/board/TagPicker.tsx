@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
+import { handleMenuKeys } from "@/lib/menu-navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { Tag } from "@/types/board";
@@ -19,17 +22,13 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
   const [textColor, setTextColor] = useState("#ffffff");
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) {
-        setOpen(false);
-        setCreating(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  const trigger = useRef<HTMLButtonElement>(null),
+    popup = useRef<HTMLDivElement>(null);
+  const close = () => {
+    setOpen(false);
+    setCreating(false);
+  };
+  const { style } = useAnchoredMenu(open, trigger, popup, close, 288, 420, "right");
 
   const available = useMemo(
     () => allTags.filter((t) => !tags.some((x) => x.name === t.name)),
@@ -83,10 +82,23 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
           </span>
         ))}
 
-        <div ref={ref} className="relative">
+        <div
+          ref={ref}
+          className="relative"
+          onKeyDown={(e) => {
+            if (open) handleMenuKeys(e, popup.current, trigger.current, close);
+            else if (e.target === trigger.current && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(true);
+            }
+          }}
+        >
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
+            ref={trigger}
+            aria-expanded={open}
             aria-label="Add tag"
             title="Add tag"
             className="grid size-7 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary"
@@ -94,129 +106,145 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
             <Plus size={14} />
           </button>
 
-          {open ? (
-            <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-32px)] max-h-[50dvh] overflow-y-auto rounded-xl border border-border bg-popover p-2 shadow-float animate-slide-down">
-              {creating ? (
-                <div className="flex flex-col gap-3 p-1">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                      Tag name
-                    </span>
-                    <input
-                      autoFocus
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. design"
-                      className="field h-9"
-                    />
-                    {duplicate ? (
-                      <div className="flex flex-col gap-1.5 pt-1">
-                        <p className="text-xs font-semibold text-destructive">
-                          A tag named “{duplicate.name}” already exists.
-                        </p>
+          {open
+            ? createPortal(
+                <div
+                  ref={popup}
+                  role="group"
+                  aria-label="Tag options"
+                  data-keyboard-menu
+                  style={style}
+                  className="z-[130] overflow-y-auto rounded-xl border border-border bg-popover p-2 shadow-float"
+                >
+                  {creating ? (
+                    <div className="flex flex-col gap-3 p-1">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                          Tag name
+                        </span>
+                        <input
+                          autoFocus
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="e.g. design"
+                          className="field h-9"
+                        />
+                        {duplicate ? (
+                          <div className="flex flex-col gap-1.5 pt-1">
+                            <p className="text-xs font-semibold text-destructive">
+                              A tag named “{duplicate.name}” already exists.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                attach(duplicate);
+                                reset();
+                                setOpen(false);
+                              }}
+                              className="btn-ghost h-8 self-start px-2 text-xs"
+                            >
+                              Use the existing tag
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
+                          <span className="text-xs font-semibold">Tag color</span>
+                          <input
+                            type="color"
+                            value={color}
+                            onChange={(e) => {
+                              setColor(e.target.value);
+                              setTextColor(getContrastColor(e.target.value));
+                            }}
+                            aria-label="Tag color"
+                            className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
+                          <span className="text-xs font-semibold">Text</span>
+                          <input
+                            type="color"
+                            value={textColor}
+                            onChange={(e) => setTextColor(e.target.value)}
+                            aria-label="Text color"
+                            className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid place-items-center rounded-lg border border-border bg-elevated py-3">
+                        <span
+                          style={{ backgroundColor: color, color: textColor }}
+                          className="min-w-12 rounded-full px-3 py-1 text-center text-xs font-bold"
+                        >
+                          {trimmed}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            attach(duplicate);
-                            reset();
-                            setOpen(false);
-                          }}
-                          className="btn-ghost h-8 self-start px-2 text-xs"
+                          className="btn-ghost h-8 px-3 text-xs"
+                          onClick={reset}
                         >
-                          Use the existing tag
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canCreate}
+                          onClick={create}
+                          className="btn-primary h-8 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Create tag
                         </button>
                       </div>
-                    ) : null}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
-                      <span className="text-xs font-semibold">Tag color</span>
-                      <input
-                        type="color"
-                        value={color}
-                        onChange={(e) => {
-                          setColor(e.target.value);
-                          setTextColor(getContrastColor(e.target.value));
-                        }}
-                        aria-label="Tag color"
-                        className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
-                      />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
-                      <span className="text-xs font-semibold">Text</span>
-                      <input
-                        type="color"
-                        value={textColor}
-                        onChange={(e) => setTextColor(e.target.value)}
-                        aria-label="Text color"
-                        className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="grid place-items-center rounded-lg border border-border bg-elevated py-3">
-                    <span
-                      style={{ backgroundColor: color, color: textColor }}
-                      className="min-w-12 rounded-full px-3 py-1 text-center text-xs font-bold"
-                    >
-                      {trimmed}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <button type="button" className="btn-ghost h-8 px-3 text-xs" onClick={reset}>
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canCreate}
-                      onClick={create}
-                      className="btn-primary h-8 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Create tag
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-1">
-                  <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    Existing tags
-                  </p>
-                  <div className="max-h-48 overflow-y-auto">
-                    {available.length ? (
-                      available.map((tag) => (
-                        <button
-                          key={tag.name}
-                          type="button"
-                          onClick={() => {
-                            attach(tag);
-                            setOpen(false);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <span
-                            className="size-3 shrink-0 rounded-full"
-                            style={{ backgroundColor: tag.color }}
-                          />
-                          <span className="truncate">{tag.name}</span>
-                        </button>
-                      ))
-                    ) : (
-                      <p className="px-2 py-1.5 text-sm text-muted-foreground">No other tags yet</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCreating(true)}
-                    className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border px-2 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent"
-                  >
-                    <Plus size={14} /> Create new tag
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : null}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                        Existing tags
+                      </p>
+                      <div className="max-h-48 overflow-y-auto">
+                        {available.length ? (
+                          available.map((tag) => (
+                            <button
+                              key={tag.name}
+                              type="button"
+                              onClick={() => {
+                                attach(tag);
+                                setOpen(false);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+                            >
+                              <span
+                                className="size-3 shrink-0 rounded-full"
+                                style={{ backgroundColor: tag.color }}
+                              />
+                              <span className="truncate">{tag.name}</span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                            No other tags yet
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCreating(true)}
+                        className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border px-2 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent"
+                      >
+                        <Plus size={14} /> Create new tag
+                      </button>
+                    </div>
+                  )}
+                </div>,
+                document.body,
+              )
+            : null}
         </div>
       </div>
       {!tags.length ? (

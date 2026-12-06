@@ -49,8 +49,9 @@ try {
     .evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")));
   await p.keyboard.press("Escape");
   for (const mode of ["Dark", "Light"]) {
-    await p.getByRole("button", { name: "Mode", exact: true }).click();
-    await p.getByRole("option", { name: mode, exact: true }).click();
+    const toggle = p.getByRole("switch", { name: "Dark mode", exact: true });
+    if ((await toggle.getAttribute("aria-checked")) !== String(mode === "Dark"))
+      await toggle.click();
     for (const name of paletteNames) {
       await p.getByRole("button", { name: "Color theme", exact: true }).click();
       await p.getByRole("option", { name, exact: true }).click();
@@ -70,8 +71,10 @@ try {
   await p.evaluate(() => {
     navigator.storage.persist = async () => false;
   });
-  await expect(p.getByRole('button',{name:'Request persistent storage',exact:true})).toHaveCount(0);
-  await expect(p.getByRole('heading',{name:'Notes folder',exact:true})).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: "Request persistent storage", exact: true }),
+  ).toHaveCount(0);
+  await expect(p.getByRole("heading", { name: "Notes folder", exact: true })).toBeVisible();
   await p.getByRole("button", { name: "Done", exact: true }).click();
   const note = p.locator(".nb-note").first();
   await note.click({ button: "right" });
@@ -114,7 +117,10 @@ try {
   await p.getByRole("button", { name: "Clear selection", exact: true }).click();
   await p.locator(".react-flow__edge-interaction").click({ force: true });
   await expect(p.getByText("0 notes · 1 connections selected", { exact: true })).toBeVisible();
-  await p.locator(".canvas-selection-bar").getByRole("button", { name: "Delete selected canvas items", exact: true }).click();
+  await p
+    .locator(".canvas-selection-bar")
+    .getByRole("button", { name: "Delete selected canvas items", exact: true })
+    .click();
   assert.equal((await readWorkspace(p)).edges.length, 0);
   assert.equal(Object.values((await readWorkspace(p)).tasks).filter((t) => !t.deleted).length, 3);
   const camera = await readWorkspace(p, "kanban:cfg:v2");

@@ -29,8 +29,7 @@ try {
   await expect(p.locator(".nb-note")).toHaveCount(1);
   await p.locator(".nb-note").click();
   await p.getByRole("button", { name: "Settings", exact: true }).click();
-  await p.getByRole("button", { name: "Mode", exact: true }).click();
-  await p.getByRole("option", { name: "Dark", exact: true }).click();
+  await p.getByRole("switch", { name: "Dark mode", exact: true }).click();
   await p.getByRole("button", { name: "Done", exact: true }).click();
   await p.getByRole("button", { name: "Export notes", exact: true }).click();
   for (const themed of [false, true]) {

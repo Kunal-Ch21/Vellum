@@ -10,6 +10,6 @@
   !define MUI_HEADERIMAGE_BITMAP "${BUILD_RESOURCES_DIR}\installer\header.bmp"
   !define /redef MUI_WELCOMEFINISHPAGE_BITMAP "${BUILD_RESOURCES_DIR}\installer\sidebar.bmp"
   !define MUI_WELCOMEPAGE_TITLE "A little room for your next big idea."
-  !define MUI_WELCOMEPAGE_TEXT "Your notes. Your folders. Your ideas, connected.$\r$\n$\r$\nWelcome to Vellum 2.5.0.$\r$\n$\r$\nChoose where to install the app. After opening Vellum, select a notes folder you control. Your existing workspace is not removed by this installer."
+  !define MUI_WELCOMEPAGE_TEXT "Your notes. Your folders. Your ideas, connected.$\r$\n$\r$\nWelcome to Vellum 2.6.0.$\r$\n$\r$\nChoose where to install the app. After opening Vellum, select a notes folder you control. Your existing workspace is not removed by this installer."
   !insertmacro MUI_PAGE_WELCOME
 !macroend

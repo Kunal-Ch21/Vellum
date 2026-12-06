@@ -40,7 +40,7 @@ try {
   await p.locator("#board-search").blur();
   assert.equal(await p.locator("#notebook-search").count(), 0);
   await p.getByRole("button", { name: "Sort notes", exact: true }).click();
-  await p.getByRole("option", {name:"Title A–Z",exact:true}).click();
+  await p.getByRole("option", { name: "Title A–Z", exact: true }).click();
   await expect(p.locator(".nb-note-title strong")).toHaveText([
     "Crimson notebook",
     "Project constellation",
@@ -49,9 +49,7 @@ try {
   await p.keyboard.press("Home");
   await p.keyboard.press("Enter");
   await p.getByRole("button", { name: "Settings", exact: true }).click();
-  await p.getByRole("button", { name: "Mode", exact: true }).click();
-  await p.keyboard.press("End");
-  await p.keyboard.press("Enter");
+  await p.getByRole("switch", { name: "Dark mode", exact: true }).click();
   await p.getByRole("button", { name: "Color theme", exact: true }).click();
   await expect(p.locator(".palette-grid [role=option]")).toHaveCount(16);
   await p.getByRole("option", { name: "Crimson", exact: true }).click();
@@ -75,10 +73,10 @@ try {
   await p.getByRole("textbox", { name: "Note title", exact: true }).fill("Links and commands");
   await p.locator(".nb-content textarea").first().press("/");
   await expect(p.getByRole("listbox", { name: "Slash commands" })).toBeVisible();
-  await p.getByRole("option",{name:"Heading",exact:true}).click();
+  await p.getByRole("option", { name: "Heading", exact: true }).click();
   await p.locator(".nb-content [data-block-type=heading] input").fill("An idea worth keeping");
-  await p.locator('.notion-tail textarea').fill('');
-  await p.locator('.notion-tail textarea').press('Control+Enter');
+  await p.locator(".notion-tail textarea").fill("");
+  await p.locator(".notion-tail textarea").press("Control+Enter");
   await p.getByPlaceholder("Add a block — text, heading, images, table, chart, graph").fill("text");
   await p.keyboard.press("Enter");
   const field = p.locator(".nb-content textarea").first();

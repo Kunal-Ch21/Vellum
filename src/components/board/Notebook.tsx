@@ -302,6 +302,11 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
+        e.defaultPrevented ||
+        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+      )
+        return;
+      if (
         !store.config.shortcutsEnabled ||
         e.repeat ||
         document.querySelector('[role="dialog"], [data-shortcut-recording]') ||
@@ -351,7 +356,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         handlers[entry[0]]!();
         return;
       }
-      if (typing) return;
+      if (typing || (e.target as HTMLElement)?.closest('button,a,[role="combobox"]')) return;
       if (e.altKey && selected && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         e.preventDefault();
         reorder(selected, e.key === "ArrowUp" ? -1 : 1, "note");

@@ -1,3 +1,4 @@
+import { revealMenuItem } from "@/lib/menu-navigation";
 import { createContext, useContext, useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { Task, BlockType } from "@/types/board";
 import { BLOCK_LABELS } from "@/lib/blocks";
@@ -13,6 +14,7 @@ export function NoteTextField({
 }) {
   const notes = useContext(NoteLinksContext),
     ref = useRef<HTMLTextAreaElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [match, setMatch] = useState<{
       kind: "note" | "command";
       start: number;
@@ -29,6 +31,13 @@ export function NoteTextField({
           .filter((t) => !t.deleted && t.title.toLowerCase().includes(match?.q.toLowerCase() ?? ""))
           .slice(0, 8)
           .map((t) => ({ id: t.id, label: t.title }));
+  useEffect(() => {
+    if (match)
+      revealMenuItem(
+        menuRef.current,
+        menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[active],
+      );
+  }, [active, match?.kind]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) {
@@ -105,6 +114,7 @@ export function NoteTextField({
       />
       {match && (
         <div
+          ref={menuRef}
           className="note-mention-menu inline-command-menu"
           role="listbox"
           aria-label={match.kind === "command" ? "Slash commands" : "Mention a note"}

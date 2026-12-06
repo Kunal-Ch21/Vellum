@@ -28,68 +28,133 @@ interface HelpModalProps {
 }
 
 const DESKTOP_TIPS = [
-  ["Drag a card", "Move it between columns or reorder it inside a column"],
-  ["Right-click a card", "Open actions to expand, edit, move or delete it"],
-  ["Double-click a card", "Open the same note actions without right-clicking"],
-  ["Click a note title", "Open the full-screen note view"],
-  ["Edit / Delete", "Use the buttons at the bottom of a card for quick changes"],
-  ["Drag a dialog corner", "Resize a non-fullscreen dialog; its size is remembered on this device"],
   [
-    "Click outside or press Esc",
-    "Close most dialogs and menus; note edits ask before discarding changes",
+    "Notes navigation",
+    "Use folders → notes list → editor. Up/Down changes notes only when you are not typing or using a menu.",
+  ],
+  [
+    "Reorder or move",
+    "Use drag handles to reorder notes/folders, or move a note with its actions. Folders stay flat.",
+  ],
+  [
+    "Read / edit",
+    "Choose Read or Edit, and Formatted or Raw. Expand note opens a true full-screen reader/editor.",
+  ],
+  [
+    "Hide / show notes list",
+    "Use the single replacing button beside folder → filename to hide or restore navigation.",
+  ],
+  [
+    "Canvas actions",
+    "Right-click or double-click a card to open actions. Drag cards to move them; drag from a source connector to a target.",
+  ],
+  [
+    "Menu keyboard navigation",
+    "Up/Down browses dropdown options and scrolls the menu to the active item. Home/End jumps to the first/last item; Enter selects; Escape closes.",
+  ],
+  [
+    "Dropdown positioning",
+    "Menus stay within the screen and follow their control while scrolling. If the control scrolls out of view, the menu closes.",
+  ],
+  [
+    "Resize dialogs",
+    "Drag a non-fullscreen dialog corner. Settings stays the same height across tabs, with content scrolling inside.",
   ],
 ];
-
 const MOBILE_TIPS = [
-  ["Scroll the board", "Todo, In Progress and Done stack vertically"],
-  ["Scroll inside a list", "Each list scrolls independently"],
-  ["Move a note", "Open its actions to send it to another column"],
-  ["Double-tap a card", "Open actions to expand, edit, move or delete it"],
-  ["Move from note actions", "Send a note to another column without dragging"],
-  ["Tap a note title or Read more…", "Open the full-screen note view"],
-  ["Tap a tag", "Filter by it, change its colors or remove it from that note"],
+  [
+    "Notes on a phone",
+    "Navigate between folders, notes list and editor with their pane buttons and back controls.",
+  ],
+  [
+    "Actions",
+    "Use the visible note/folder action buttons; Canvas cards also support double-tap actions.",
+  ],
+  [
+    "Move notes",
+    "Use Move to folder from note actions, or the dedicated drag handles. Folders are not nested.",
+  ],
+  [
+    "Canvas",
+    "The Canvas button shows the same folder's notes. Pan/zoom with touch or the on-screen controls.",
+  ],
+  [
+    "Read comfortably",
+    "Expand a note for full-screen reading. Settings offers text size, reading width and reduced motion.",
+  ],
 ];
-
 const BOARD_TIPS = [
   [
     "Create a note",
-    "Use + New note, enter a title, and optionally add a due date, tags or content",
-  ],
-  ["Find notes", "Search titles, tags and notes, or filter by priority and several tags at once"],
-  ["Active filters", "Remove individual tag chips or use Clear filters to show everything again"],
-  [
-    "Card details",
-    "Priority, due date, tags and a preview of the note content appear on each card",
+    "Choose New note; edit the title and content, then optionally add priority, status, due date and tags.",
   ],
   [
-    "Tag actions",
-    "Select a tag on a card to filter, recolor it everywhere or remove it from that note",
+    "Notes and Canvas",
+    "Notes is the default layout. Switch to Canvas for a flat spatial view of the same notes in the selected folder.",
   ],
-  ["Deleted notes", "Deletion moves a note to Trash and briefly offers Undo"],
   [
-    "Export a note",
-    "Open Export, choose a format, or use PDF preview and the system Save as PDF dialog.",
+    "Folders",
+    "Create, rename, reorder and recover flat folders. Unfiled contains notes without a folder.",
+  ],
+  [
+    "Find notes",
+    "Search titles, tags and note content; combine priority/status/tag filters or sort the notes list.",
+  ],
+  [
+    "Canvas connections",
+    "Connections are directed source → target. Selected groups can connect together; Tree, Horizontal tree and Radial layouts remain undoable.",
+  ],
+  [
+    "Clear selection / Delete",
+    "Clear selection only deselects. The adjacent trash icon moves selected notes to Trash.",
+  ],
+  [
+    "Recovery",
+    "Deleted notes and folders remain recoverable in Trash until permanently removed. Undo/history is available across Notes and Canvas.",
+  ],
+  [
+    "Export",
+    "Export notes as Markdown, text, HTML, Word, PDF or compressed .vlm data. Paper/theme appearance is available for supported rich exports.",
   ],
 ];
-
 const CONTENT_TIPS = [
-  ["Add content", "Press Ctrl+Enter or Cmd+Enter, or use Add block"],
-  ["Available blocks", "Text, heading, code block, image group, table, chart and function graph"],
+  [
+    "Add content",
+    "Type / at the start of a text line for inline block suggestions, or press Ctrl+Enter / Cmd+Enter. Escape keeps a literal /.",
+  ],
+  [
+    "Available blocks",
+    "Text, heading, code, image group, table, chart and function graph. Hover/focus insertion controls add blocks between existing ones.",
+  ],
+  [
+    "Formatting autocomplete",
+    "Ctrl+Space / Cmd+Space opens text formatting and original-file linking. Up/Down stays inside the options, Enter inserts, and Escape returns to editing.",
+  ],
+  ["Mention a note", "Type @ and choose a note to insert a link to it."],
+  [
+    "Original linked files",
+    "Ctrl+Space → Link original file stores a link/permission, not a copy. Reconnect moved or unavailable originals from their preview. Permissions do not transfer with a package.",
+  ],
   [
     "Code blocks",
-    "Use Add block → Code block, then choose a language for syntax highlighting. Triple backticks in text do not create code blocks.",
+    "Use / → Code block and select a language. Triple backticks in ordinary text do not create code blocks.",
   ],
-  ["Arrange blocks", "Drag a block by its grip. A dashed space shows where it will land"],
-  ["Arrange images", "Drag an image by its grip onto another image to move it there"],
+  [
+    "Arrange blocks/images",
+    "Use their dedicated grip handles; drop at the highlighted insertion point or image position.",
+  ],
   [
     "Images",
-    "Upload several, add captions, choose grid, row or stack, and select one to enlarge it",
+    "Add images and captions, choose grid/row/stack and select one to enlarge it. Keep backups of embedded content.",
   ],
   [
     "Note details",
-    "Choose priority, destination column, due date and existing or newly colored tags",
+    "Edit title, priority, status, due date and tags in note details or the expanded editor.",
   ],
-  ["Unsaved changes", "Closing a changed note asks you to keep editing or discard the changes"],
+  [
+    "Saving",
+    "Inline edits save automatically. Closing a changed full note editor asks before discarding unsaved edits.",
+  ],
 ];
 
 const DATA_BLOCK_TIPS = [
@@ -119,12 +184,43 @@ const DATA_BLOCK_TIPS = [
 ];
 
 const SETTINGS_TIPS = [
-  ["Themes", "Choose Light or Dark mode and one of 16 color palettes in Settings"],
-  ["Background", "Remove an existing board background image in Settings"],
-  ["Column colors", "Choose a color for each column or restore the defaults"],
-  ["Tag colors", "Change a tag and text color across every note using it"],
-  ["Unused tags", "Tags disappear automatically when no note uses them"],
-  ["Trash", "Select notes to restore or delete forever, or empty the entire Trash"],
+  [
+    "Search settings",
+    "Search across all sections for appearance, volume, folders, updates or shortcut actions. Clear the search or select a section to return.",
+  ],
+  [
+    "Light / Dark",
+    "Use the aligned appearance switch in Settings → Theme. Color theme is a separate 16-palette picker.",
+  ],
+  [
+    "Sounds",
+    "Interaction sounds have an adjustable volume and preview. Mute and music controls remain independent; audio never autoplays.",
+  ],
+  [
+    "Keyboard shortcuts",
+    "Bindings are shown directly in their Settings tab. Click a binding, record new keys, then Save shortcuts. Escape cancels recording.",
+  ],
+  [
+    "Status and tags",
+    "Change status colors, restore defaults or recolor a tag and its text across notes. Unused tags are removed automatically.",
+  ],
+  ["Reading comfort", "Choose reading width, text size and reduced interface motion."],
+  [
+    "Primary workspace",
+    "Info & Update → Notes folder chooses your primary Vellum.workspace.json. Local app storage remains a recovery cache; reconnect a missing folder before saving to it.",
+  ],
+  [
+    "Compressed .vlm packages",
+    "Use .vlm for sharing, download and import—not primary storage. Merge adds decoded notes/folders to the current workspace; Replace deliberately replaces note data. Legacy JSON backups still import.",
+  ],
+  [
+    "Updates",
+    "Info & Update shows the installed version/build. Automatic startup checks are optional; install requires confirmation and a published update.json release asset. Preview installers are unsigned/development-signed.",
+  ],
+  [
+    "Trash",
+    "Restore deleted notes/folders, permanently remove selected items, or empty Trash after confirmation.",
+  ],
 ];
 
 const FORMATTING = [
@@ -302,7 +398,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
           </AccordionItem>
           <AccordionItem value="board">
             <AccordionTrigger>
-              <HelpHeading icon={<ListChecks size={16} />}>Board basics</HelpHeading>
+              <HelpHeading icon={<ListChecks size={16} />}>Notes, folders & Canvas</HelpHeading>
             </AccordionTrigger>
             <AccordionContent>
               <TipList items={BOARD_TIPS} />
@@ -316,9 +412,9 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
             <AccordionContent>
               <p className="text-sm text-muted-foreground">
                 Open Export and choose PDF preview, then Print / Save as PDF. The print layout
-                includes all content blocks across pages and preserves the selected theme’s colors;
-                enable background graphics in your browser’s print settings for the closest match.
-                From the board, ordinary browser printing is not a note export.
+                includes content blocks across pages. Choose white-paper or theme appearance before
+                exporting; enable background graphics in the system print dialog when needed. From
+                the board, ordinary browser printing is not a note export.
               </p>
             </AccordionContent>
           </AccordionItem>
@@ -386,7 +482,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
 
           <AccordionItem value="settings" className="border-b-0">
             <AccordionTrigger>
-              <HelpHeading icon={<Palette size={16} />}>Appearance & Trash</HelpHeading>
+              <HelpHeading icon={<Palette size={16} />}>Settings, files & updates</HelpHeading>
             </AccordionTrigger>
             <AccordionContent>
               <TipList items={SETTINGS_TIPS} />
@@ -400,7 +496,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
             {[
               [
                 "Your work saves itself",
-                "After you stop typing, changes are saved in this browser.",
+                "Changes save to your connected primary folder, with local recovery storage if the folder is unavailable. Until a folder is chosen, changes stay locally.",
               ],
               [
                 "Search can handle rough wording",
@@ -423,8 +519,8 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
                 "Download one regularly, especially before clearing browser data or using private browsing.",
               ],
               [
-                "Restoring replaces everything",
-                "You will be asked before a backup replaces the current board.",
+                "Import offers a choice",
+                "Merge adds notes/folders to the current workspace. Replace replaces its note data after your explicit choice; current settings are kept.",
               ],
               [
                 "Images use the most storage",
@@ -445,9 +541,10 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
             <h3 className="text-sm font-bold">Your data & backups</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Notes save to your chosen folder when connected, with a local recovery cache. Download
-              a .vlm backup from the top bar and upload it to restore the board on another device.
-              Imports are checked first; any repaired or rejected items are listed before your board
-              is changed.
+              a compressed .vlm package from the top bar to share or import on another device. The
+              primary working file is Vellum.workspace.json, not .vlm. Packages are validated;
+              import feedback reports repaired/rejected items. Original linked files are not
+              embedded and may need reconnecting.
             </p>
           </div>
         </section>

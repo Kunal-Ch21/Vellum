@@ -1,3 +1,4 @@
+import { revealMenuItem } from "@/lib/menu-navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 export interface MenuItem {
@@ -79,8 +80,9 @@ export function ContextMenu({ x, y, heading, items, onClose }: Props) {
       }
       const active = document.activeElement as HTMLButtonElement | null;
       const panel =
-        (root.current?.contains(active) ? active?.closest("[role=menu]") : main.current) ??
-        main.current;
+        (root.current?.contains(active)
+          ? active?.closest<HTMLElement>("[role=menu]")
+          : main.current) ?? main.current;
       const buttons = [
         ...(panel?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []),
       ];
@@ -94,8 +96,8 @@ export function ContextMenu({ x, y, heading, items, onClose }: Props) {
             : e.key === "End"
               ? buttons.length - 1
               : (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
-        buttons[next]?.focus();
-        buttons[next]?.scrollIntoView({ block: "nearest" });
+        buttons[next]?.focus({ preventScroll: true });
+        revealMenuItem(panel, buttons[next]);
       }
       if (e.key === "ArrowRight" && active?.dataset["submenu"]) {
         e.preventDefault();

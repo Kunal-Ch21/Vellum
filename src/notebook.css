@@ -1805,13 +1805,10 @@ html.pane-resizing * {
 }
 @media (min-width: 1000px) {
   .notebook {
-    grid-template-columns: min(
-        var(--folder-width, 220px),
-        max(170px, calc(100vw - var(--notes-width, 310px) - 360px))
-      ) min(
-        var(--notes-width, 310px),
-        max(240px, calc(100vw - var(--folder-width, 220px) - 360px))
-      ) minmax(0, 1fr);
+    grid-template-columns:
+      min(var(--folder-width, 220px), max(170px, calc(100vw - var(--notes-width, 310px) - 360px)))
+      min(var(--notes-width, 310px), max(240px, calc(100vw - var(--folder-width, 220px) - 360px)))
+      minmax(0, 1fr);
   }
   .notebook.nb-sidebar-hidden {
     grid-template-columns: min(var(--notes-width, 310px), calc(100vw - 360px)) minmax(0, 1fr);
@@ -2479,4 +2476,143 @@ body:has(.board-shell) [role="dialog"][data-fullscreen="true"] {
   align-items: center;
   justify-content: center;
   gap: 5px;
+}
+/* 2.6: anchored menus, stable Settings navigation and an aligned mode switch. */
+.settings-sections [hidden] {
+  display: none !important;
+}
+.settings-sections:has(> [data-settings]:not([hidden])) > .settings-empty {
+  display: none;
+}
+.settings-empty {
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 18px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.settings-search > svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+  padding: 4px 0;
+}
+.settings-search-caption {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: -6px 0 14px;
+}
+.settings-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 16px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-mode-row strong,
+.settings-mode-row small {
+  display: block;
+}
+.settings-mode-row strong {
+  font-size: 14px;
+}
+.settings-mode-row small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+}
+.settings-mode-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex: none;
+  width: 76px;
+  height: 38px;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--elevated);
+  color: var(--muted-foreground);
+}
+.settings-mode-switch > svg {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.settings-mode-thumb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition: transform 0.18s;
+  z-index: 2;
+}
+.settings-mode-switch[aria-checked="true"] .settings-mode-thumb {
+  transform: translateX(38px);
+}
+.settings-mode-switch:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.format-menu {
+  max-height: min(310px, calc(100dvh - 24px));
+  max-width: calc(100vw - 16px);
+  overscroll-behavior: contain;
+}
+.palette-grid {
+  box-shadow: var(--shadow-float-value);
+  overscroll-behavior: contain;
+}
+.inline-command-menu {
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-mode-thumb {
+    transition: none;
+  }
+}
+.settings-layout nav {
+  top: 64px;
+}
+@media (max-width: 600px) {
+  .shortcut-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .shortcut-row > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shortcut-row > div {
+    justify-content: space-between;
+  }
 }

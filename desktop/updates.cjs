@@ -2,7 +2,7 @@ const fs = require("node:fs/promises"),
   path = require("node:path"),
   crypto = require("node:crypto"),
   { spawn } = require("node:child_process");
-const BUILD = 2026120504;
+const BUILD = 2026120505;
 module.exports = ({ app, ipcMain, dialog, trusted }) => {
   let release = null,
     downloaded = null,

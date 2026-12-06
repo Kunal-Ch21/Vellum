@@ -1,20 +1,16 @@
+import { PALETTES } from "@/lib/palettes";
+import { SHORTCUT_ACTIONS } from "@/lib/shortcuts";
 import { WorkspaceSettings, UpdateSettings } from "./WorkspaceSettings";
 import { UISoundVolume } from "@/components/site/SoundToggle";
 import { Sun, Moon } from "lucide-react";
 import { SoundToggle } from "@/components/site/SoundToggle";
 import { PalettePicker } from "./PalettePicker";
 
-import { useEffect, useState } from "react";
-import { Check, ChevronDown, Keyboard, Trash2 } from "lucide-react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
+import { Search, X, Trash2 } from "lucide-react";
 import { Modal } from "./Modal";
-import { ShortcutsModal } from "./ShortcutsModal";
-import {
-  BUILTIN_THEMES,
-  COLUMNS,
-  type ColumnKey,
-  type Config,
-  type ThemeName,
-} from "@/types/board";
+import { ShortcutSettings } from "./ShortcutsModal";
+import { COLUMNS, type ColumnKey, type Config, type ThemeName } from "@/types/board";
 import { DEFAULT_CONFIG, getContrastColor } from "@/lib/board-helpers";
 import { Dropdown } from "@/components/common/Dropdown";
 
@@ -115,16 +111,24 @@ export const SettingsModal = ({
   onShortcuts,
   onClose,
 }: SettingsModalProps) => {
-  const [showKeys, setShowKeys] = useState(false);
+  const [query, setQuery] = useState("");
+  const layout = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState("all");
 
+  useLayoutEffect(() => {
+    const scroll = layout.current?.parentElement;
+    if (scroll) scroll.scrollTop = 0;
+  }, [tab, query]);
+  const needle = query.trim().toLowerCase();
+  const show = (group: string, words: string) =>
+    needle ? words.toLowerCase().includes(needle) : tab === "all" || tab === group;
   return (
     <>
       <Modal
         title="Settings"
         onClose={onClose}
         baseWidth={880}
-        sizeKey="settings-v25"
+        sizeKey="settings-v26"
         fixedHeight={720}
         footer={
           <button className="btn-primary" onClick={onClose}>
@@ -132,7 +136,31 @@ export const SettingsModal = ({
           </button>
         }
       >
-        <div className="settings-layout" data-active={tab}>
+        <div className="settings-search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search all settings…"
+            aria-label="Search settings"
+          />
+          {query && (
+            <button
+              className="icon-button"
+              aria-label="Clear settings search"
+              onClick={() => setQuery("")}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+        {needle && (
+          <p className="settings-search-caption" role="status">
+            Search results across all settings
+          </p>
+        )}
+        <div ref={layout} className="settings-layout" data-active={needle ? "search" : tab}>
           <nav aria-label="Settings sections">
             {[
               ["all", "All"],
@@ -144,38 +172,59 @@ export const SettingsModal = ({
                 key={id}
                 className="btn-ghost"
                 aria-current={tab === id ? "page" : undefined}
-                onClick={() => setTab(id!)}
+                onClick={() => {
+                  setTab(id!);
+                  setQuery("");
+                }}
               >
                 {label}
               </button>
             ))}
           </nav>
           <div className="settings-sections flex flex-col gap-6">
-            <section data-settings="theme" className="flex flex-col gap-2">
+            <section
+              data-settings="theme"
+              hidden={
+                !show(
+                  "theme",
+                  "theme appearance mode light dark color palette " +
+                    PALETTES.map((p) => p.name).join(" "),
+                )
+              }
+              className="flex flex-col gap-2"
+            >
               <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Theme
               </h3>
-              <Dropdown
-                label="Mode"
-                value={config.theme}
-                options={[
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
-                onChange={onTheme}
-              />
-              <div className="settings-palette-row">
+              <div className="settings-mode-row">
+                <span>
+                  <strong>Appearance</strong>
+                  <small>{config.theme === "dark" ? "Dark" : "Light"} mode</small>
+                </span>
                 <button
-                  className="icon-button"
-                  aria-label="Toggle light/dark mode"
+                  type="button"
+                  role="switch"
+                  aria-checked={config.theme === "dark"}
+                  className="settings-mode-switch"
+                  aria-label="Dark mode"
                   onClick={() => onTheme(config.theme === "dark" ? "light" : "dark")}
                 >
-                  {config.theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
+                  <Sun size={16} aria-hidden="true" />
+                  <Moon size={16} aria-hidden="true" />
+                  <span className="settings-mode-thumb" aria-hidden="true">
+                    {config.theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}
+                  </span>
                 </button>
+              </div>
+              <div className="settings-palette-row">
                 <PalettePicker value={config.colorTheme ?? "slate"} onChange={onColorTheme} />
               </div>
             </section>
-            <section data-settings="theme" className="flex flex-col gap-2">
+            <section
+              data-settings="theme"
+              hidden={!show("theme", "sounds audio interaction event volume mute preview")}
+              className="flex flex-col gap-2"
+            >
               <h3 className="font-bold">Sounds</h3>
               <div className="flex items-center gap-3">
                 <SoundToggle className="icon-button" />
@@ -188,21 +237,28 @@ export const SettingsModal = ({
               </p>
             </section>
 
-            <section data-settings="keys" className="flex flex-col gap-2">
+            <section
+              data-settings="keys"
+              hidden={
+                !show(
+                  "keys",
+                  "keyboard shortcuts hotkeys enable customize " +
+                    SHORTCUT_ACTIONS.map((a) => a.label + " " + config.shortcuts[a.id]).join(" "),
+                )
+              }
+              className="flex flex-col gap-3"
+            >
               <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                Keyboard
+                Keyboard shortcuts
               </h3>
-              <button className="btn-ghost self-start" onClick={() => setShowKeys(true)}>
-                <Keyboard size={14} /> Keyboard shortcuts
-              </button>
-              {config.background ? (
-                <button className="btn-ghost self-start" onClick={() => onBackground(null)}>
-                  <Trash2 size={14} /> Remove old background image
-                </button>
-              ) : null}
+              <ShortcutSettings config={config} onSave={onShortcuts} query={query} />
             </section>
 
-            <section data-settings="theme" className="flex flex-col gap-2">
+            <section
+              data-settings="theme"
+              hidden={!show("theme", "status colors to do in progress done reset defaults")}
+              className="flex flex-col gap-2"
+            >
               <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Status colors
               </h3>
@@ -239,19 +295,60 @@ export const SettingsModal = ({
               </button>
             </section>
 
-            <section data-settings="theme" className="flex flex-col gap-2">
+            <section
+              data-settings="theme"
+              hidden={
+                !show(
+                  "theme",
+                  "edit tags color text " + config.allTags.map((t) => t.name).join(" "),
+                )
+              }
+              className="flex flex-col gap-2"
+            >
               <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Edit tags
               </h3>
               <TagEditor config={config} onTagColors={onTagColors} />
             </section>
 
-            <div data-settings="info">
+            <div
+              data-settings="info"
+              hidden={
+                !show(
+                  "info",
+                  "notes folder primary storage workspace Vellum.workspace.json vlm files sharing backup reconnect choose change destination",
+                )
+              }
+            >
               <WorkspaceSettings />
+            </div>
+            <div
+              data-settings="info"
+              hidden={
+                !show(
+                  "info",
+                  "info update updates version build auto check automatically download install Vellum 2.6.0",
+                )
+              }
+            >
               <UpdateSettings />
             </div>
-            <section data-settings="theme">
+            <section
+              data-settings="theme"
+              hidden={
+                !show(
+                  "theme",
+                  "reading comfort width text size font focused comfortable wide reduce interface motion background image",
+                )
+              }
+            >
               <h3>Reading comfort</h3>
+              {config.background && (
+                <button className="btn-ghost" onClick={() => onBackground(null)}>
+                  <Trash2 size={14} />
+                  Remove old background image
+                </button>
+              )}
               <label className="flex gap-2">
                 <input
                   type="checkbox"
@@ -300,13 +397,18 @@ export const SettingsModal = ({
                 </select>
               </label>
             </section>
+            <SettingsEmpty query={query} />
           </div>
         </div>
       </Modal>
-
-      {showKeys ? (
-        <ShortcutsModal config={config} onSave={onShortcuts} onClose={() => setShowKeys(false)} />
-      ) : null}
     </>
   );
 };
+
+function SettingsEmpty({ query }: { query: string }) {
+  return query.trim() ? (
+    <p className="settings-empty" role="status">
+      No settings match “{query}”. Try theme, volume, folder, updates or a shortcut action.
+    </p>
+  ) : null;
+}

@@ -76,7 +76,7 @@ export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
 export function UpdateSettings() {
   const [state, setState] = useState<any>({
       phase: "idle",
-      message: "Version 2.5.0 · build 2026120504",
+      message: "Version 2.6.0 · build 2026120505",
       automatic: false,
     }),
     [busy, setBusy] = useState(false);
@@ -103,7 +103,7 @@ export function UpdateSettings() {
         V
       </div>
       <h3>Info & Update</h3>
-      <p>Vellum 2.5.0 · build 2026120504</p>
+      <p>Vellum 2.6.0 · build 2026120505</p>
       <p>
         Local-first notes, connected ideas. Keep backups of your workspace and original linked
         files.

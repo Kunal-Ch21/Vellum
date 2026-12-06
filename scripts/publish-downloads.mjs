@@ -5,8 +5,8 @@ const releases = [];
 for (const item of [
   {
     platform: "windows",
-    source: "release/Vellum-2.5.0-Windows-x64-Setup.exe",
-    file: "Vellum-2.5.0-Windows-x64-Setup.exe",
+    source: "release/Vellum-2.6.0-Windows-x64-Setup.exe",
+    file: "Vellum-2.6.0-Windows-x64-Setup.exe",
     label: "Windows x64 installer",
     notice:
       "Unsigned preview installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
@@ -14,7 +14,7 @@ for (const item of [
   {
     platform: "android",
     source: "android/app/build/outputs/apk/debug/app-debug.apk",
-    file: "Vellum-2.5.0-Android-preview.apk",
+    file: "Vellum-2.6.0-Android-preview.apk",
     label: "Android preview APK",
     notice:
       "Development-signed preview APK. Allow installation from this source. Not yet tested on a physical Android device.",
@@ -37,12 +37,32 @@ for (const item of [
     console.warn(`No publishable ${item.platform} build: ${error.message}`);
   }
 }
+const local = { version: "2.6.0", releases };
+const hosted = {
+  ...local,
+  releases: releases.map((r) => ({
+    ...r,
+    file:
+      "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.6.0-preview.1/" +
+      r.file.split("/").at(-1),
+  })),
+};
+await mkdir("deployment", { recursive: true });
+for (const file of ["deployment/releases.json", "deployment/releases.github.json"])
+  await writeFile(file, JSON.stringify(hosted, null, 2) + "\n");
 await writeFile(
   "public/downloads/releases.json",
-  JSON.stringify({ version: "2.5.0", releases }, null, 2) + "\n",
+  JSON.stringify(process.argv.includes("--local") ? local : hosted, null, 2) + "\n",
 );
+const update = { version: "2.6.0", build: 2026120505 };
+for (const item of hosted.releases)
+  update[item.platform] = { url: item.file, bytes: item.bytes, sha256: item.sha256 };
+await writeFile("public/downloads/update.json", JSON.stringify(update, null, 2) + "\n");
 await writeFile(
   "public/downloads/SHA256SUMS.txt",
   releases.map((item) => `${item.sha256}  ${item.file.split("/").at(-1)}`).join("\n") + "\n",
 );
-console.log("Published verified files: " + releases.map((item) => item.platform).join(", "));
+console.log(
+  "Prepared verified release files (not uploaded): " +
+    releases.map((item) => item.platform).join(", "),
+);

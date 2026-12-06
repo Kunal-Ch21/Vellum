@@ -314,6 +314,11 @@ const BoardInner = () => {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
+        e.defaultPrevented ||
+        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+      )
+        return;
+      if (
         demo ||
         notesLayout ||
         document.querySelector('[role="dialog"],[role="menu"]') ||
@@ -348,6 +353,11 @@ const BoardInner = () => {
   }, [selectedNodeIds.join(), selectedEdgeIds.join(), notesLayout, demo]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+      )
+        return;
       if (
         demo ||
         document.querySelector('[role="dialog"]') ||
@@ -574,6 +584,11 @@ const BoardInner = () => {
   useEffect(() => {
     if (!store.config.shortcutsEnabled) return;
     const onKey = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+      )
+        return;
       const combo = comboFromEvent(e);
       if (!combo) return;
       const target = e.target as HTMLElement | null;

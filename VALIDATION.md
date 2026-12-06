@@ -1,3 +1,5 @@
+> **Current release:** [2.6.0 validation](VALIDATION-2.6.md). Earlier sections below are historical.
+
 > **Current release:** [2.5.0 validation](VALIDATION-2.5.md). Everything below is a historical validation log and does not identify the current artifacts.
 
 # Website theme/demo follow-up

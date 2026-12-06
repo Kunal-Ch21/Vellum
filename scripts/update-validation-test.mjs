@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url),
 let invoke, manifest;
 const realFetch = global.fetch,
   realTimer = global.setTimeout;
-const url = "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.5.0-preview.1/";
+const url = "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.6.0-preview.1/";
 global.setTimeout = () => ({ unref() {} });
 global.fetch = async (address) => ({
   ok: true,
@@ -31,10 +31,10 @@ try {
   });
   await assert.rejects(() => invoke({}, "status"), /Untrusted/);
   const good = {
-    version: "2.5.0",
-    build: 2026120505,
+    version: "2.6.0",
+    build: 2026120506,
     windows: {
-      url: url + "Vellum-2.5.0-Windows-x64-Setup.exe",
+      url: url + "Vellum-2.6.0-Windows-x64-Setup.exe",
       bytes: 10000000,
       sha256: "a".repeat(64),
     },
@@ -51,7 +51,7 @@ try {
     manifest.windows[field] = value;
     assert.equal((await invoke({ safe: true }, "check")).phase, "error", field);
   }
-  manifest = { ...good, build: 2026120504 };
+  manifest = { ...good, build: 2026120505 };
   assert.equal((await invoke({ safe: true }, "check")).phase, "current");
   console.log(
     "PASS Windows updater validation: trusted sender, repo-only asset URLs, platform envelope, newer/current internal revisions, invalid size/hash rejection. No real installer or network publication was exercised.",

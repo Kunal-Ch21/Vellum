@@ -188,7 +188,7 @@ try {
   if (manifestResponse.ok()) {
     const manifest = await manifestResponse.json();
     for (const release of manifest.releases) {
-      const response = await page.request.get(root + release.file);
+      const response = await page.request.get(new URL(release.file, root).href);
       assert.equal(response.status(), 200);
       const bytes = await response.body();
       assert.equal(bytes.length, release.bytes);

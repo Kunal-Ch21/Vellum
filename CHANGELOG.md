@@ -1,3 +1,17 @@
+# Vellum 2.6.0 · build 2026120505
+
+- Common dropdown Up/Down, Home/End and PageUp/PageDown reveal the active option by scrolling only the menu, not surrounding notes/dialogs.
+- Common selects, topbar filters, tag/column menus, formula suggestions and the palette grid share viewport-bounded anchored placement. They follow scroll/resize and close when their control leaves the visible scroll area; internal option scrolling does not move the menu away.
+- Ctrl+Space formatting and inline completion own their arrow/selection keys. Global Notes/Canvas handlers yield to open menus and prevented events.
+- Replaced the Light/Dark Mode dropdown and duplicate icon with one labeled, aligned appearance switch. Color palettes stay separate.
+- Settings Keyboard shortcuts shows the editable bindings directly, including enable/record/clear/reset/save, not a button to open another dialog.
+- Added cross-section Settings search, shortcut-action filtering, clear/no-results feedback and reset-to-top when changing section/search. Stable panel height and mobile stacked shortcut rows remain.
+- Refreshed Help for default Notes/folders, same-data Canvas, directed/group layouts, literal slash and Ctrl+Space, primary JSON storage, compressed sharing/import, original links, sound volume, reading comfort and updates.
+- Rebuilt EXE/APK and release manifests. Publication script defaults to release-hosted URLs; --local is explicit preview mode. Fetched and merged the existing remote main before preparing this bundle to preserve the user's published-manifest commits.
+- Production build, 90 unit tests, focused 2.6 tests, app/site regressions, native Electron/filesystem and APK signature checks pass. Physical target installation and live updater install/restart remain unverified.
+
+---
+
 # Vellum 2.5.0 · build 2026120504
 
 - Full-viewport note dialogs; wide-screen editor puts properties beside the content. Read/edit and formatted/raw remain available.

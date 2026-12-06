@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
+import { revealMenuItem } from "@/lib/menu-navigation";
 import { toast } from "sonner";
 import { SoundToggle } from "@/components/site/SoundToggle";
 import { isDemo } from "@/lib/demo-board";
@@ -99,35 +102,58 @@ function Dropdown({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  const trigger = useRef<HTMLButtonElement>(null),
+    popup = useRef<HTMLDivElement>(null);
+  const { style } = useAnchoredMenu(
+    open,
+    trigger,
+    popup,
+    () => setOpen(false),
+    224,
+    288,
+    align === "right" || label === "Tags" ? "right" : "left",
+  );
 
   return (
     <div
       ref={ref}
       className="relative"
       onKeyDown={(e) => {
-        if (!open) return;
+        if (!open) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(true);
+          }
+          return;
+        }
+        e.stopPropagation();
         const buttons = [
-          ...ref.current!.querySelectorAll<HTMLButtonElement>(
+          ...popup.current!.querySelectorAll<HTMLButtonElement>(
             "button:not([aria-expanded]):not(:disabled)",
           ),
         ];
         const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          const n = (i + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
-          buttons[n]?.focus();
-          buttons[n]?.scrollIntoView({ block: "nearest" });
+          const n =
+            i < 0
+              ? e.key === "ArrowDown"
+                ? 0
+                : buttons.length - 1
+              : (i + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+          buttons[n]?.focus({ preventScroll: true });
+          revealMenuItem(popup.current, buttons[n]);
         }
+        if (e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          const item = buttons[e.key === "Home" ? 0 : buttons.length - 1];
+          item?.focus({ preventScroll: true });
+          revealMenuItem(popup.current, item);
+        }
+        if (e.key === "Tab") setOpen(false);
         if (e.key === "Escape") {
+          e.preventDefault();
           e.stopPropagation();
           setOpen(false);
           ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -135,6 +161,8 @@ function Dropdown({
       }}
     >
       <button
+        ref={trigger}
+        aria-haspopup="menu"
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -148,15 +176,20 @@ function Dropdown({
         <span className="filter-label">{label}</span>
         <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open ? (
-        <div
-          className={`absolute z-50 mt-2 max-h-72 w-56 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-float animate-slide-down ${
-            align === "right" || label === "Tags" ? "right-0" : "left-0"
-          }`}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            <div
+              ref={popup}
+              role="menu"
+              aria-label={`${label} filter options`}
+              style={style}
+              className="z-[120] overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-float"
+            >
+              {children(() => setOpen(false))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

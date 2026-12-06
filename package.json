@@ -120,7 +120,7 @@
     "vite": "8.1.5",
     "vitest": "^4.1.10"
   },
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "A local-first visual notebook for connected ideas, tasks, and data.",
   "author": "KUNAL CHERALA",
   "main": "desktop/main.cjs",

@@ -1,4 +1,4 @@
-> **Current 2.5.0 · build 2026120504:** true full-screen note readers/editors; stable-height Settings; adjustable, louder interaction audio; a single breadcrumb Hide/Show notes list toggle; compressed `.vlm` sharing/import packages separate from the primary `Vellum.workspace.json` folder file; visible angled Notes/Canvas screenshot collage and full, locked guided-demo controls. See [UPDATE-2.5.md](UPDATE-2.5.md) and [VALIDATION-2.5.md](VALIDATION-2.5.md). Earlier notes below are historical where superseded.
+> **Current 2.6.0 · build 2026120505:** keyboard-scrollable, viewport-bounded dropdowns; Ctrl+Space formatting arrows isolated from note navigation; one aligned Light/Dark switch; searchable Settings with shortcuts shown/edited inline; current Notes/Canvas/storage/help wording. See [UPDATE-2.6.md](UPDATE-2.6.md) and [VALIDATION-2.6.md](VALIDATION-2.6.md). Earlier feature notes remain historical where superseded.
 
 > **Latest same-version corrections:** bounded Canvas, directed Tree/Horizontal tree submenu, correct group arrow direction and edge selection, movement undo/redo, resizable desktop panes, due-date ordering, pointer drag feedback, permanent folder deletion and theme/white-paper exports retaining charts and images. Version remains **2.1.0**.
 
@@ -73,7 +73,7 @@ npm ci
 npm run dist:win
 ```
 
-Output: `release/Vellum-2.5.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
+Output: `release/Vellum-2.6.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
 
 For local desktop development:
 

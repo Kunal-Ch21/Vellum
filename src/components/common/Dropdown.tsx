@@ -1,4 +1,6 @@
-import { useId, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
+import { revealMenuItem } from "@/lib/menu-navigation";
+import { useId, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
@@ -37,40 +39,16 @@ export const Dropdown = ({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
 
-  const place = () => {
-    const el = btn.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom;
-    const height = Math.min(280, options.length * 40 + 12);
-    const top = Math.max(
-      8,
-      Math.min(
-        window.innerHeight - height - 8,
-        below < height + 12 && r.top > height ? r.top - height - 6 : r.bottom + 6,
-      ),
-    );
-    setRect({ top, left: Math.max(8,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,180),innerWidth-16)-8)), width: Math.min(Math.max(r.width,180),innerWidth-16) });
-  };
-
-  useLayoutEffect(() => {
-    if (open) place();
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { style } = useAnchoredMenu(open, btn, menu, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (btn.current?.contains(e.target as Node) || menu.current?.contains(e.target as Node))
-        return;
-      setOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => {
-      if (["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+      if (["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
         setActive((i) =>
@@ -78,7 +56,20 @@ export const Dropdown = ({
             ? 0
             : e.key === "End"
               ? options.length - 1
-              : Math.max(0, Math.min(options.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))),
+              : Math.max(
+                  0,
+                  Math.min(
+                    options.length - 1,
+                    i +
+                      (e.key === "PageDown"
+                        ? 6
+                        : e.key === "PageUp"
+                          ? -6
+                          : e.key === "ArrowDown"
+                            ? 1
+                            : -1),
+                  ),
+                ),
         );
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -93,25 +84,17 @@ export const Dropdown = ({
         btn.current?.focus();
       } else if (e.key === "Tab") setOpen(false);
     };
-    const reposition = () => place();
-    window.addEventListener("mousedown", onDown, true);
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
-    return () => {
-      window.removeEventListener("mousedown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-    };
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, active, options, onChange]);
 
   useEffect(() => {
     if (open)
-      menu.current
-        ?.querySelectorAll<HTMLButtonElement>('[role="option"]')
-        [active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+      revealMenuItem(
+        menu.current,
+        menu.current?.querySelectorAll<HTMLElement>('[role="option"]')[active],
+      );
+  }, [open, active, style.opacity]);
   return (
     <>
       <button
@@ -135,6 +118,7 @@ export const Dropdown = ({
         onKeyDown={(e) => {
           if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
             e.preventDefault();
+            e.stopPropagation();
             setActive(
               Math.max(
                 0,
@@ -157,15 +141,15 @@ export const Dropdown = ({
         />
       </button>
 
-      {open && rect && typeof document !== "undefined"
+      {open && typeof document !== "undefined"
         ? createPortal(
             <div
               ref={menu}
               id={id}
               aria-label={label}
               role="listbox"
-              style={{ top: rect.top, left: rect.left, width: rect.width, maxWidth: "calc(100vw - 16px)" }}
-              className="fixed z-[120] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float animate-slide-down"
+              style={style}
+              className="z-[120] overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float"
             >
               {options.length ? (
                 options.map((o, i) => (
@@ -177,10 +161,13 @@ export const Dropdown = ({
                     tabIndex={-1}
                     onFocus={() => setActive(i)}
                     aria-selected={o.value === value}
-                    onMouseEnter={() => setActive(i)}
+                    data-active={i === active || undefined}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onPointerMove={() => setActive(i)}
                     onClick={() => {
                       onChange(o.value);
                       setOpen(false);
+                      btn.current?.focus({ preventScroll: true });
                     }}
                     className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm ${
                       o.value === value || i === active
