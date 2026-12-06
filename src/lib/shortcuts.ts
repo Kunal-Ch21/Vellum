@@ -40,7 +40,7 @@ export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
   { id: "trash", label: "Open trash" },
   { id: "export", label: "Download backup" },
   { id: "cycleTheme", label: "Switch theme" },
-  { id: "printTask", label: "Print expanded note" },
+
 ];
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {

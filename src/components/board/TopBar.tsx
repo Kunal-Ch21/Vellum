@@ -147,7 +147,7 @@ function Dropdown({
       {open ? (
         <div
           className={`absolute z-50 mt-2 max-h-72 w-56 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-float animate-slide-down ${
-            align === "right" ? "right-0" : "left-0"
+            align === "right" || label === "Tags" ? "right-0" : "left-0"
           }`}
         >
           {children(() => setOpen(false))}
@@ -436,7 +436,7 @@ export const TopBar = ({
             <input
               ref={fileRef}
               type="file"
-              accept=".json,application/json"
+              accept=".vlm,.json,application/vnd.vellum.workspace,application/json"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];

@@ -215,7 +215,7 @@ export const Modal = ({
         className={`relative flex flex-col overflow-hidden border border-border ${fullscreen ? "rounded-none" : "rounded-2xl"} bg-card text-card-foreground shadow-float animate-pop-in`}
         style={
           fullscreen
-            ? { width: "100vw", height: "100dvh" }
+            ? { width: "100%", height: "100%", maxHeight: "100%" }
             : {
                 width: size ? size.w : Math.min(baseWidth, maxW),
                 height: size ? size.h : undefined,

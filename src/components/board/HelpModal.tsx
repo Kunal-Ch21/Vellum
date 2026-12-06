@@ -1,4 +1,3 @@
-import { StorageUsage } from "./StorageUsage";
 import {
   Blocks,
   Database,
@@ -68,8 +67,8 @@ const BOARD_TIPS = [
   ],
   ["Deleted notes", "Deletion moves a note to Trash and briefly offers Undo"],
   [
-    "Print a note",
-    "Open its expanded view, then choose Print note or press Ctrl/Cmd+P. Alt+P also works when shortcuts are enabled.",
+    "Export a note",
+    "Open Export, choose a format, or use PDF preview and the system Save as PDF dialog.",
   ],
 ];
 
@@ -316,11 +315,10 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
             </AccordionTrigger>
             <AccordionContent>
               <p className="text-sm text-muted-foreground">
-                Open a note in the expanded view and select Print note. Ctrl+P (Cmd+P on Mac) also
-                prints that note. Alt+P is the customizable shortcut when shortcuts are enabled. The
-                print layout includes all content blocks across pages and preserves the selected
-                theme’s colors; enable background graphics in your browser’s print settings for the
-                closest match. From the board, ordinary browser printing is not a note export.
+                Open Export and choose PDF preview, then Print / Save as PDF. The print layout
+                includes all content blocks across pages and preserves the selected theme’s colors;
+                enable background graphics in your browser’s print settings for the closest match.
+                From the board, ordinary browser printing is not a note export.
               </p>
             </AccordionContent>
           </AccordionItem>
@@ -430,7 +428,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
               ],
               [
                 "Images use the most storage",
-                "If the storage bar gets close to full, remove large images after saving a backup.",
+                "Keep separate workspace backups. Link large originals instead of embedding them.",
               ],
             ].map(([title, detail]) => (
               <div key={title} className="rounded-lg bg-elevated p-2.5">
@@ -441,16 +439,15 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
           </dl>
         </section>
 
-        <StorageUsage />
-
         <section className="flex gap-3 rounded-xl border border-border bg-primary-soft p-3">
           <Database size={18} className="mt-0.5 shrink-0 text-primary" />
           <div className="min-w-0">
             <h3 className="text-sm font-bold">Your data & backups</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Everything stays in this browser. Download a JSON backup from the top bar and upload
-              it to restore the board on another device. Imports are checked first; any repaired or
-              rejected items are listed before your board is changed.
+              Notes save to your chosen folder when connected, with a local recovery cache. Download
+              a .vlm backup from the top bar and upload it to restore the board on another device.
+              Imports are checked first; any repaired or rejected items are listed before your board
+              is changed.
             </p>
           </div>
         </section>

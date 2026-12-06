@@ -398,6 +398,7 @@ export const GraphCanvas = ({
   const svgRef = useRef<SVGSVGElement>(null);
   const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
   wheelRef.current = (e: WheelEvent) => {
+    if(block.interactionLocked)return;
     e.preventDefault();
     const rect = svgRef.current!.getBoundingClientRect();
     const p = toWorld(e.clientX, e.clientY, rect, pendingView.current ?? view);
@@ -449,8 +450,10 @@ export const GraphCanvas = ({
         ref={svgRef}
         width={width}
         height={height}
-        className="w-full touch-none select-none rounded-xl border border-border bg-elevated"
+        className="w-full select-none rounded-xl border border-border bg-elevated"
+        style={{touchAction:block.interactionLocked?"auto":"none"}}
         onPointerDown={(e) => {
+          if(block.interactionLocked)return;
           (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (pointers.current.size === 2) {
@@ -605,14 +608,15 @@ export const GraphCanvas = ({
 
       {/* zoom buttons */}
       <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <button className="graph-zoom-btn" aria-label="Zoom in" onClick={() => zoomAt(1 / 1.4)}>
+        <button className="graph-zoom-btn" aria-label="Zoom in" disabled={block.interactionLocked} onClick={() => zoomAt(1 / 1.4)}>
           <ZoomIn size={14} />
         </button>
-        <button className="graph-zoom-btn" aria-label="Zoom out" onClick={() => zoomAt(1.4)}>
+        <button className="graph-zoom-btn" aria-label="Zoom out" disabled={block.interactionLocked} onClick={() => zoomAt(1.4)}>
           <ZoomOut size={14} />
         </button>
         <button
           className="graph-zoom-btn"
+          disabled={block.interactionLocked}
           aria-label="Reset view"
           onClick={() => setView({ xMin: -10, xMax: 10, yMin: -6, yMax: 6 })}
         >
@@ -766,7 +770,7 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                     />
                     <Dropdown
                       compact
-                      className="w-32"
+                      className="graph-size-control"
                       label="X column"
                       placeholder="X column"
                       disabled={!table}
@@ -776,7 +780,7 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                     />
                     <Dropdown
                       compact
-                      className="w-32"
+                      className="graph-size-control"
                       label="Y column"
                       placeholder="Y column"
                       disabled={!table}
@@ -988,9 +992,10 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
         >
           {block.showGrid ? "Hide grid" : "Show grid"}
         </button>
+        <button className="btn-ghost text-xs" aria-pressed={!!block.interactionLocked} onClick={()=>onChange({...block,interactionLocked:!block.interactionLocked})}>{block.interactionLocked?'Unlock graph':'Lock graph'}</button>
         <Dropdown
           compact
-          className="w-32"
+          className="graph-size-control"
           label="Graph size"
           value={String(block.viewHeight ?? "auto")}
           options={GRAPH_SIZES.map((s) => ({

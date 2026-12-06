@@ -1,28 +1,13 @@
 import { ExportNotes } from "./ExportNotes";
-import { printDocument } from "@/lib/platform";
-import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Pencil, Printer, Search, Tag as TagIcon } from "lucide-react";
+
+import { useRef, useState } from "react";
+import { CalendarDays, Pencil, Search, Tag as TagIcon } from "lucide-react";
 import { Modal } from "./Modal";
 import type { Task } from "@/types/board";
 import { COLUMNS } from "@/types/board";
 import { dueBadgeClass, priorityBadgeClass } from "@/lib/board-helpers";
 import { BlockStackView } from "@/components/blocks/BlockStack";
 import { TaskFind } from "./TaskFind";
-
-const printTask = async () => {
-  const images = [...document.querySelectorAll<HTMLImageElement>(".task-print-sheet img")];
-  await Promise.all(
-    images.map((image) =>
-      typeof image.decode === "function"
-        ? image.decode().catch(() => undefined)
-        : Promise.resolve(),
-    ),
-  );
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
-  await printDocument();
-};
 
 interface TaskViewModalProps {
   demo?: boolean;
@@ -34,19 +19,6 @@ interface TaskViewModalProps {
 export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewModalProps) => {
   const [raw, setRaw] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onPrint = (event: KeyboardEvent) => {
-      if (demo) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
-        event.preventDefault();
-        void printTask();
-      }
-    };
-    window.addEventListener("keydown", onPrint);
-    return () => {
-      window.removeEventListener("keydown", onPrint);
-    };
-  }, [demo]);
 
   return (
     <Modal
@@ -66,15 +38,6 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
       }
       footer={
         <>
-          {!demo && (
-            <button
-              className="btn-ghost"
-              onClick={() => void printTask()}
-              title="Print the full note (Ctrl/Cmd+P or Alt+P)"
-            >
-              <Printer size={15} /> Print note
-            </button>
-          )}
           <button className="btn-ghost" onClick={onClose}>
             Close
           </button>
@@ -92,7 +55,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
         </>
       }
     >
-      <article className="task-print-sheet mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <article className="task-print-sheet mx-auto flex w-full reader-document flex-col gap-4">
         <header className="task-print-heading border-b border-border pb-4">
           <h1 className="text-2xl font-bold leading-tight break-words">{task.title}</h1>
         </header>

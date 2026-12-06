@@ -42,7 +42,7 @@ try {
       .toBe(true);
   }
   await page.getByRole("button", { name: "Where do my notes live?" }).click();
-  await expect(page.locator(".faq-list")).toContainText("export a JSON backup", {
+  await expect(page.locator(".faq-list")).toContainText("export a .vlm backup", {
     ignoreCase: true,
   });
   await page.getByRole("button", { name: "Start the interactive demo" }).click();

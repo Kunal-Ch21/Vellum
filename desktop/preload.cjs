@@ -11,3 +11,15 @@ contextBridge.exposeInMainWorld("vellumWindow", {
     return () => ipcRenderer.removeListener("vellum-window-state", listener);
   },
 });
+
+contextBridge.exposeInMainWorld("vellumFiles", {
+  onOpen: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on("vellum-open-workspace", listener);
+    return () => ipcRenderer.removeListener("vellum-open-workspace", listener);
+  },
+  invoke: (action, data) => ipcRenderer.invoke("vellum-files", action, data),
+});
+contextBridge.exposeInMainWorld("vellumUpdates", {
+  invoke: (action) => ipcRenderer.invoke("vellum-updates", action),
+});

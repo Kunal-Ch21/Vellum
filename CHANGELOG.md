@@ -1,3 +1,19 @@
+# Same-version 2.1.0 · build 2026120502
+
+- Chosen primary workspace folder on Electron, compatible browsers and Android SAF; recovery cache, backups, reconnect prompt and preservation file before switching into a populated folder.
+- Original-file permissions without attachment copying; bounded live previews and a reconnect action for missing originals.
+- Optional inline slash suggestions that retain literal text; subtle block insertion controls; Ctrl+Space text/table formatting.
+- Smoother folder/note reordering, explicit deletion, Trash purge confirmation, bounded dropdowns and recoverable pane controls.
+- Selection-centered Tree/Horizontal tree/Radial Canvas arrangements; measured node heights and radial collision checks.
+- Full-screen note dialogs, metadata editing from Notes, table borders, graph interaction lock, reading width/reduced motion and vertical Settings tabs.
+- .vlm workspace/import/export association; themed in-app branding and stable installed icons.
+- Repository-release native updater with download size/SHA-256 validation and explicit install confirmation; custom dark NSIS welcome artwork.
+- Windows EXE and retained-certificate Android APK rebuilt. Visible version stays 2.1.0; Android versionCode/internal revision is 2026120502.
+
+Publication and physical-device checks remain separate. Hash validation is not publisher code-signing. See UPDATE-2.1.md and VALIDATION.md.
+
+---
+
 # 2.1.0 correction pass — same version
 
 - Moved dynamic Show/Hide folders inside the Notes list; Canvas folder picker is beside Tags. Added persisted pointer/keyboard resizing for both desktop panes, due-date sorting and All-notes folder badges.

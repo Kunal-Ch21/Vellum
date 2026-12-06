@@ -20,8 +20,8 @@ export function LogoMark({ className = "" }: { className?: string }) {
           y2="64"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#248974" />
-          <stop offset="1" stopColor="#103f3b" />
+          <stop className="logo-theme-start" stopColor="#248974" />
+          <stop className="logo-theme-end" offset="1" stopColor="#103f3b" />
         </linearGradient>
         <linearGradient
           id={`${id}-leaf`}

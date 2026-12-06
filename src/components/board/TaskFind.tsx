@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {createPortal} from "react-dom";
+import { useLayoutEffect, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 
 type TextTarget = { kind: "text"; node: Text; start: number; end: number };
@@ -159,12 +160,15 @@ export const TaskFind = ({ rootRef }: TaskFindProps) => {
     window.getSelection()?.removeAllRanges();
   }
 
+  const uiRef=useRef<HTMLDivElement>(null);
+  const [position,setPosition]=useState({left:8,top:8,width:320});
+  useLayoutEffect(()=>{if(!open)return;const place=()=>{const r=uiRef.current?.getBoundingClientRect();if(!r)return;const width=Math.min(384,innerWidth-24);setPosition({left:Math.max(12,Math.min(r.right-width,innerWidth-width-12)),top:Math.max(12,Math.min(r.bottom+8,innerHeight-70)),width});};place();window.addEventListener('resize',place);window.addEventListener('scroll',place,true);return()=>{window.removeEventListener('resize',place);window.removeEventListener('scroll',place,true);};},[open]);
   return (
-    <div className="relative flex shrink-0 justify-end" data-task-find-ui>
-      {open ? (
-        <div
+    <div ref={uiRef} className="relative flex shrink-0 justify-end" data-task-find-ui>
+      {open ? createPortal(
+        <div data-task-find-ui style={position}
           data-task-find-panel
-          className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-5rem))] overflow-hidden rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-float"
+          className="fixed z-[180] overflow-hidden rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-float"
         >
           <div className="flex min-w-0 items-center gap-1">
             <Search size={15} className="shrink-0 text-muted-foreground" />
@@ -210,7 +214,7 @@ export const TaskFind = ({ rootRef }: TaskFindProps) => {
               <X size={14} />
             </button>
           </div>
-        </div>
+        </div>,document.body
       ) : (
         <button
           className="icon-button size-8"

@@ -49,7 +49,7 @@ try {
   await page
     .getByRole("textbox", { name: "Note title", exact: true })
     .fill("Desktop persistence test");
-  await page.locator(".nb-content textarea").fill("A real native notebook.");
+  await page.locator(".nb-content textarea").first().fill("A real native notebook.");
   await page.evaluate(() => window.vellumFlush());
   const backupPath = path.join(dir, "desktop-backup.json");
   await app.evaluate(({ session }, file) => {

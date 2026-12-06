@@ -3,6 +3,7 @@ const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path");
 let server, mainWindow;
+let incomingWorkspace = process.argv.find((arg) => path.isAbsolute(arg) && /\.vlm$/i.test(arg));
 app.setAppUserModelId("com.kcstudio.vellum");
 function external(url) {
   try {
@@ -11,6 +12,22 @@ function external(url) {
   } catch {}
 }
 app.whenReady().then(() => {
+  const trusted = (event) =>
+    event.sender === mainWindow?.webContents &&
+    event.senderFrame?.url === "http://127.0.0.1:45873/app";
+  require("./workspace.cjs")({
+    app,
+    ipcMain,
+    dialog,
+    shell,
+    trusted,
+    takeIncoming: () => {
+      const file = incomingWorkspace;
+      incomingWorkspace = null;
+      return file;
+    },
+  });
+  require("./updates.cjs")({ app, ipcMain, dialog, trusted });
   const root = path.join(__dirname, "native-web");
   server = http.createServer((req, res) => {
     try {
@@ -106,9 +123,18 @@ app.whenReady().then(() => {
     });
     mainWindow.webContents.session.on("will-download", (event, item) => {
       item.setSaveDialogOptions({
-        title: "Save Vellum backup",
+        title: "Save Vellum export",
         defaultPath: path.join(app.getPath("downloads"), item.getFilename()),
-        filters: [{ name: "JSON backup", extensions: ["json"] }],
+        filters: [
+          {
+            name:
+              path.extname(item.getFilename()) === ".vlm"
+                ? "Vellum workspace"
+                : "Exported document",
+            extensions: [path.extname(item.getFilename()).slice(1) || "vlm"],
+          },
+          { name: "All files", extensions: ["*"] },
+        ],
       });
     });
     mainWindow.webContents.session.setPermissionRequestHandler((wc, permission, callback) =>
@@ -143,7 +169,9 @@ app.whenReady().then(() => {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, args) => {
+    incomingWorkspace = args.find((arg) => path.isAbsolute(arg) && /\.vlm$/i.test(arg));
+    if (incomingWorkspace && mainWindow) mainWindow.webContents.send("vellum-open-workspace");
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();

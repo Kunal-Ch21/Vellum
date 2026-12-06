@@ -14,7 +14,21 @@ export function boardHistory(before: Board, after: Board): BoardHistoryEntry | n
     if (!old) continue;
     const a: Partial<Task> = {},
       b: Partial<Task> = {};
-    for (const key of ["pos", "folderId", "previousFolderId", "width", "height"] as const) {
+    for (const key of [
+      "pos",
+      "folderId",
+      "previousFolderId",
+      "width",
+      "height",
+      "title",
+      "blocks",
+      "priority",
+      "tags",
+      "due",
+      "status",
+      "deleted",
+      "deletedAt",
+    ] as const) {
       if (JSON.stringify(old[key]) !== JSON.stringify(next[key])) {
         Object.assign(a, { [key]: old[key] });
         Object.assign(b, { [key]: next[key] });
@@ -25,11 +39,11 @@ export function boardHistory(before: Board, after: Board): BoardHistoryEntry | n
   const folders: Delta<Folder>[] = [];
   for (const next of after.folders ?? []) {
     const old = before.folders?.find((f) => f.id === next.id);
-    if (old && old.deleted !== next.deleted)
+    if (old && (old.deleted !== next.deleted || old.name !== next.name))
       folders.push({
         id: next.id,
-        before: { deleted: !!old.deleted },
-        after: { deleted: !!next.deleted },
+        before: { deleted: !!old.deleted, name: old.name },
+        after: { deleted: !!next.deleted, name: next.name },
       });
   }
   const oldOrder = (before.folders ?? []).map((f) => f.id),
@@ -97,6 +111,21 @@ export function applyHistory(
     ...board,
     tasks,
     folders,
+    columns: Object.fromEntries(
+      (["todo", "inprogress", "done"] as const).map((status) => [
+        status,
+        [
+          ...board.columns[status].filter(
+            (id) => tasks[id] && !tasks[id]!.deleted && tasks[id]!.status === status,
+          ),
+          ...Object.values(tasks)
+            .filter(
+              (t) => !t.deleted && t.status === status && !board.columns[status].includes(t.id),
+            )
+            .map((t) => t.id),
+        ],
+      ]),
+    ) as Board["columns"],
     ...(entry.noteOrder
       ? {
           noteOrder: [

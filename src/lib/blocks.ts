@@ -300,6 +300,7 @@ export const normalizeBlocks = (raw: unknown, legacyDesc = ""): Block[] => {
           yMin: num(b["yMin"], -6),
           yMax: num(b["yMax"], 6),
           showGrid: b["showGrid"] !== false,
+          interactionLocked:b["interactionLocked"]===true,
           viewHeight:
             typeof b["viewHeight"] === "number" && b["viewHeight"] > 0 ? b["viewHeight"] : null,
         });

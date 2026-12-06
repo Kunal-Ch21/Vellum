@@ -129,11 +129,14 @@
     "copyright": "Copyright \u00a9 Kunal Cherala",
     "directories": {
       "output": "release",
-      "app": "desktop"
+      "app": "desktop",
+      "buildResources": "desktop"
     },
     "files": [
       "native-web/**/*",
       "main.cjs",
+      "workspace.cjs",
+      "updates.cjs",
       "preload.cjs",
       "icon-512.png",
       "package.json",
@@ -160,8 +163,18 @@
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "shortcutName": "Vellum",
-      "differentialPackage": false
+      "differentialPackage": false,
+      "include": "desktop/installer/branding.nsh"
     },
+    "fileAssociations": [
+      {
+        "ext": "vlm",
+        "name": "Vellum workspace",
+        "description": "Vellum notes and folders",
+        "role": "Editor",
+        "icon": "desktop/icon.ico"
+      }
+    ],
     "npmRebuild": false,
     "compression": "maximum",
     "electronLanguages": [

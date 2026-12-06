@@ -105,7 +105,7 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
                         md: "Markdown",
                         txt: "Plain text",
                         html: "HTML",
-                        json: "JSON (original data)",
+                        json: "Vellum (.vlm)",
                       }[f]
                     }
                   </button>
@@ -114,8 +114,8 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
               <p className="text-xs text-muted-foreground">
                 Word and HTML include rendered chart/graph images alongside text, tables and
                 original images. PDF preserves rendered charts/graphs. Markdown and plain text
-                retain chart data references and graph formulas rather than editable charts. JSON
-                preserves original block data. Selected-note JSON is not a full workspace backup.
+                retain chart data references and graph formulas rather than editable charts. .vlm
+                preserves original block data. A selection export contains only the selected notes.
               </p>
             </div>
             {pdf && (

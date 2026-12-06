@@ -1,3 +1,51 @@
+# Current 2.1.0 build 2026120502 validation
+
+The section below supersedes earlier artifact hashes and removed-UI assertions later in this historical log.
+
+## Passed
+
+- TypeScript / Vite production build.
+- **78 tests across 8 unit-test files** including new selection-center/radial-side/collision/cyclic/disconnected cases.
+- `test:notebook`: Notes default, flat folder/note lifecycle and reorder/moves, read/edit/raw, viewport navigation, migration and >7 MiB content.
+- `test:arrangement`: pane resize persistence, due ordering, pointer reorder, directed trees, submenu bounds, movement undo/redo, no phantom edge selection and folder purge.
+- `test:polish`: note mentions, literal inline slash, multi-selection, .vlm/DOCX/Markdown/HTML/text/PDF exports, per-folder Canvas, Trash; extended 32 palette/mode combinations, six widths, edge-only deletion and group position persistence. Old tests asserting the removed storage UI were updated to the intended current behavior, not retained as false failures.
+- `scripts/history-views-test.mjs`: edit metadata in Notes, undo/redo in Canvas, verify same state back in Notes.
+- `scripts/next-notebook-test.mjs`: literal slash/Escape/replacement, no Add block CTA, Ctrl+Space italic, find bounds, Settings tabs/no quota bar, full editor and pane recovery.
+- `scripts/folder-storage-test.mjs`: mocked native folder primary over stale cache, migration and recovery after inaccessible folder.
+- `scripts/native-folder-test.mjs`: actual Linux Electron picker grant, actual .vlm filesystem save, live external original edits, missing original and reconnect to the same link ID. Test originals are not copied into workspace data.
+- `scripts/association-test.mjs`: actual Electron launch with .vlm argument, explicit merge/replace prompt and successful merge without silent data replacement.
+- `scripts/update-validation-test.mjs`: updater scoped sender rejection, per-platform envelope, current/newer internal build, foreign URL / invalid size / malformed hash rejection. Uses mocked fetch; it does **not** claim end-to-end remote updating.
+- `test:desktop`: actual Linux Electron frameless window/scoped preload/no native menu, save barrier, download and persistence across restart.
+- `test:browser`: website assets/themes/demo isolation, clean private app, edit/persist/import/Trash, responsive layouts and download integrity.
+- `test:motion` / `test:gallery`: curved theme transitions, embedded cross-origin preview cleanup, stationary hero icons and seven-size gallery navigation.
+- `test:interactions` and `test:audio`: website/demo interaction isolation, screenshot viewer, reduced motion, user-initiated original music and UI sound/mute controls.
+- `scripts/folder-without-cache-test.mjs`: native-folder initialization, saves and reload with IndexedDB entirely unavailable and recovery cache cleared (mock native disk).
+- Cross-view history now also includes note content/metadata/status/delete/restore, with per-property deltas preserving unrelated edits and status-column repair.
+- Updated real screenshots captured from the current app/sample data.
+- Windows electron-builder NSIS build with original custom dark welcome artwork; EXE extraction and embedded app-64.7z CRC/archive test passed.
+- Android offline Gradle assembleDebug: **BUILD SUCCESSFUL**, 168 tasks. Actual final APK re-aligned and re-signed with the retained preview certificate; v1/v2/v3 verification passed. Manifest versionName 2.1.0, versionCode 2026120502, minSdk 23, targetSdk 35.
+
+## Current artifact integrity
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| Vellum-2.1.0-Windows-x64-Setup.exe | 105591439 | 4889f1e8c8b24951d17cfa23873010d79942402ce8b6711a7e31b3e405ddc94b |
+| Vellum-2.1.0-Android-preview.apk | 5210372 | bbcc2ae76f2b2f741168bc6c027b17da4f27e9504671bfbfe732c220c972b1ac |
+
+Android retained signing-certificate SHA-256: `33dc859a5e4cb6c0285538ecd367dcb1b756b0a5fcfbea506e5a38f1b66be4bc`. Development signing is not production publisher certification. Windows is unsigned.
+
+## Explicitly unverified / limitations
+
+- No physical Windows/Android device. Native Windows installer appearance/install/uninstall, real upgrade/preserved data, Android SAF providers and keyboard/system-bar/installer interactions still require target-device checks.
+- No remote push or release upload. The network updater cannot be claimed operational until update.json and the matching binaries are published. Download/install/restart has not been exercised end to end. Hash checks do not independently authenticate a publisher.
+- Android system document providers can fail or lack atomic replacement. A last-good backup and app recovery cache are used, not a claim of universal transactional filesystem durability. Do not clear app data before reconnecting unsaved work.
+- Browser folder/original-file APIs require a compatible browser and explicit permissions. They do not give unrestricted disk access. Android file association depends on MIME/provider behavior, including whether opening an existing app passes the intent as expected.
+- Generic complex charts/graph parameter manipulation and all device-specific multi-touch behavior are not exhaustively tested by the listed regressions.
+
+---
+
+## Historical validation log (older builds)
+
 # Vellum 2.0 validation
 
 ## Baseline and preservation

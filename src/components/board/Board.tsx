@@ -1,7 +1,10 @@
+import { originalFile } from "@/lib/workspace-folder";
 import {
   BASE_EXTENT,
   extentFor,
   treeLayout,
+  centeredLayout,
+  radialLayout,
   connectionPairs,
   type CanvasExtent,
 } from "@/lib/canvas-layout";
@@ -14,7 +17,8 @@ import { DesktopTitleBar } from "./DesktopTitleBar";
 import { isDemo } from "@/lib/demo-board";
 import { DemoNoteEditor } from "./DemoNoteEditor";
 import { storage } from "@/lib/storage";
-import { printDocument } from "@/lib/platform";
+import { FormattingMenu } from "./FormattingMenu";
+import { WorkspacePrompt } from "./WorkspaceSettings";
 import { useDeferredValue, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -130,6 +134,18 @@ const BoardInner = () => {
   const notesLayout = !demo && store.config.layout !== "canvas";
   const { screenToFlowPosition, fitView } = useReactFlow();
   const { getNodes, setCenter, getViewport } = useReactFlow();
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--note-text-size",
+      (localStorage.getItem("vellum:text-size") ?? "16") + "px",
+    );
+    document.documentElement.style.setProperty(
+      "--reader-width",
+      (localStorage.getItem("vellum:reader-width") ?? "1100") + "px",
+    );
+    document.documentElement.dataset["reduceMotion"] =
+      localStorage.getItem("vellum:reduce-motion") ?? "false";
+  }, []);
   const [canvasBounds, setCanvasBounds] = useState<CanvasExtent>(BASE_EXTENT);
   useEffect(() => {
     if (store.isLoaded) setCanvasBounds(extentFor(Object.values(storeRef.current.board.tasks)));
@@ -140,7 +156,19 @@ const BoardInner = () => {
   const [priority, setPriority] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [associated, setAssociated] = useState<unknown>(null);
   const [modal, setModal] = useState<ModalState>(null);
+  useEffect(() => {
+    if (!store.isLoaded || demo) return;
+    const open = () =>
+      originalFile("openAssociated")
+        .then((payload) => {
+          if (payload) setAssociated(payload);
+        })
+        .catch((e) => toast.error(String(e)));
+    void open();
+    return window.vellumFiles?.onOpen?.(open);
+  }, [store.isLoaded, demo]);
   const [menu, setMenu] = useState<MenuState>(null);
   const [nodes, setNodes] = useState<TaskFlowNode[]>([]);
 
@@ -323,7 +351,9 @@ const BoardInner = () => {
       if (
         demo ||
         document.querySelector('[role="dialog"]') ||
-        (e.target as HTMLElement)?.closest("input,textarea,[contenteditable=true]")
+        (e.target as HTMLElement)?.closest(
+          "input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]",
+        )
       )
         return;
       const mod = e.ctrlKey || e.metaKey;
@@ -532,9 +562,7 @@ const BoardInner = () => {
     help: () => setModal({ kind: "help" }),
     trash: () => setModal({ kind: "trash" }),
     export: handleExport,
-    printTask: () => {
-      if (modal?.kind === "view") void printDocument();
-    },
+    printTask: () => {},
     cycleTheme: () => {
       const ids = BUILTIN_THEMES.map((t) => t.id);
       const store = storeRef.current;
@@ -612,17 +640,19 @@ const BoardInner = () => {
     }
   }, []);
 
-  const applyLayout = (horizontal: boolean) => {
-    const tasks =
-      selectedNodeIds.length > 1
+  const applyLayout = (horizontal: boolean | "radial") => {
+    const selectedTasks =
+      selectedNodeIds.length > 0
         ? visibleTasks.filter((t) => selectedNodeIds.includes(t.id))
         : visibleTasks;
     const measured = new Map(nodes.map((n) => [n.id, n.measured?.height]));
-    const positions = treeLayout(
-      tasks.map((t) => ({ ...t, height: t.height ?? measured.get(t.id) ?? 240 })),
-      store.board.edges ?? [],
-      horizontal,
-    );
+    const tasks = selectedTasks.map((t) => ({
+      ...t,
+      height: t.height ?? measured.get(t.id) ?? 240,
+    }));
+    let positions = treeLayout(tasks, store.board.edges ?? [], horizontal === true);
+    if (horizontal === "radial") positions = radialLayout(tasks, store.board.edges ?? []);
+    if (selectedNodeIds.length > 0) positions = centeredLayout(tasks, positions);
     store.setPositions(positions);
     setSelectedEdgeIds([]);
     const preview = Object.values(store.board.tasks).map((t) => ({
@@ -630,20 +660,22 @@ const BoardInner = () => {
       pos: positions.find((p) => p.id === t.id)?.position ?? t.pos ?? { x: 120, y: 120 },
     }));
     setCanvasBounds(extentFor(preview));
-    setTimeout(
-      () =>
-        void fitView({
-          padding: 0.22,
-          duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350,
-        }),
-      70,
-    );
+    if (!selectedNodeIds.length)
+      setTimeout(
+        () =>
+          void fitView({
+            padding: 0.22,
+            duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350,
+          }),
+        70,
+      );
   };
   const layoutItem: MenuItem = {
     key: "layout",
     label: "Layout",
     icon: <GitBranch size={15} />,
     children: [
+      { key: "radial", label: "Radial · parent at center", onSelect: () => applyLayout("radial") },
       { key: "tree", label: "Tree · top to bottom", onSelect: () => applyLayout(false) },
       { key: "horizontal", label: "Horizontal tree", onSelect: () => applyLayout(true) },
     ],
@@ -765,6 +797,33 @@ const BoardInner = () => {
         className={`board-shell flex flex-col bg-background text-foreground ${notesLayout ? "notes-layout" : "canvas-layout"} h-dvh overflow-hidden`}
       >
         <DesktopTitleBar />
+        {!!associated && (
+          <div className="associated-prompt" role="dialog" aria-label="Open Vellum workspace">
+            <h2>Open this .vlm workspace?</h2>
+            <p>Your current notes will not be replaced unless you choose Replace.</p>
+            <button className="btn-ghost" onClick={() => setAssociated(null)}>
+              Cancel
+            </button>
+            {(["merge", "replace"] as const).map((mode) => (
+              <button
+                key={mode}
+                className="btn-primary"
+                onClick={async () => {
+                  await handleImport(new File([JSON.stringify(associated)], "workspace.vlm"), mode);
+                  setAssociated(null);
+                }}
+              >
+                {mode === "merge" ? "Merge notes" : "Replace workspace"}
+              </button>
+            ))}
+          </div>
+        )}
+        {!demo && (
+          <>
+            <WorkspacePrompt loaded={store.isLoaded} />
+            <FormattingMenu />
+          </>
+        )}
         {!store.isLoaded ? (
           <div className="nb-loading" role="status">
             Opening your notebook…
@@ -862,7 +921,7 @@ const BoardInner = () => {
                           setSelectedEdgeIds([]);
                         }}
                       >
-                        Delete selected
+                        Delete
                       </button>
                       <button
                         onClick={() => {

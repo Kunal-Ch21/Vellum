@@ -1,0 +1,14 @@
+{
+  "version": "2.1.0",
+  "build": 2026120502,
+  "windows": {
+    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.1.0-preview.1/Vellum-2.1.0-Windows-x64-Setup.exe",
+    "sha256": "4889f1e8c8b24951d17cfa23873010d79942402ce8b6711a7e31b3e405ddc94b",
+    "bytes": 105591439
+  },
+  "android": {
+    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.1.0-preview.1/Vellum-2.1.0-Android-preview.apk",
+    "sha256": "bbcc2ae76f2b2f741168bc6c027b17da4f27e9504671bfbfe732c220c972b1ac",
+    "bytes": 5210372
+  }
+}

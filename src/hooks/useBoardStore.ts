@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { boardHistory, applyHistory, type BoardHistoryEntry } from "@/lib/board-history";
 import { applyPalette } from "@/lib/palettes";
 import { playUISound } from "@/lib/ui-audio";
@@ -46,7 +47,11 @@ export const useBoardStore = () => {
       setConfig(c);
       setIsLoaded(true);
     };
-    if (typeof indexedDB === "undefined" || isDemoStorage()) load();
+    if (
+      (typeof indexedDB === "undefined" && !window.vellumFiles && !Capacitor.isNativePlatform()) ||
+      isDemoStorage()
+    )
+      load();
     else void storage.initialize().then(load);
     return () => {
       alive = false;
@@ -192,7 +197,7 @@ export const useBoardStore = () => {
 
   const editTask = useCallback(
     (taskId: string, updates: Partial<Task>) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const existing = b.tasks[taskId];
         if (!existing) return b;
         const nextStatus = (updates.status ?? existing.status) as ColumnKey;
@@ -213,13 +218,13 @@ export const useBoardStore = () => {
         };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const deleteTask = useCallback(
     (taskId: string) => {
       playUISound("delete");
-      updateBoard((b) => {
+      commitBoard((b) => {
         const existing = b.tasks[taskId];
         if (!existing) return b;
         const columns = { ...b.columns };
@@ -233,13 +238,13 @@ export const useBoardStore = () => {
         };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const restoreTasks = useCallback(
     (ids: string[]) => {
       playUISound("restore");
-      updateBoard((b) => {
+      commitBoard((b) => {
         const tasks = { ...b.tasks };
         const columns = { ...b.columns };
         ids.forEach((id) => {
@@ -252,7 +257,7 @@ export const useBoardStore = () => {
         return { ...b, tasks, columns };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const purgeTasks = useCallback(
@@ -272,7 +277,7 @@ export const useBoardStore = () => {
 
   const moveTask = useCallback(
     (taskId: string, toColumn: ColumnKey, toIndex?: number) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const existing = b.tasks[taskId];
         if (!existing) return b;
         const columns: Record<ColumnKey, string[]> = {
@@ -295,7 +300,7 @@ export const useBoardStore = () => {
         };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   /* ---------- canvas positions, widths and connections ---------- */
@@ -464,8 +469,10 @@ export const useBoardStore = () => {
       board: { ...board, tasks },
       config: configRef.current,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const fileName = `vellum-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/vnd.vellum.workspace",
+    });
+    const fileName = `vellum-${new Date().toISOString().slice(0, 10)}.vlm`;
     await saveExport(blob, fileName);
     return fileName;
   }, []);
@@ -505,15 +512,15 @@ export const useBoardStore = () => {
   };
   const renameFolder = (id: string, name: string) => {
     if (name.trim())
-      updateBoard((b) => ({
+      commitBoard((b) => ({
         ...b,
         folders: (b.folders ?? []).map((f) =>
           f.id === id ? { ...f, name: name.trim().slice(0, 100) } : f,
         ),
       }));
   };
-  const removeFolder = (id: string) => updateBoard((b) => changeFolder(b, id));
-  const restoreFolder = (id: string) => updateBoard((b) => changeFolder(b, id, false));
+  const removeFolder = (id: string) => commitBoard((b) => changeFolder(b, id));
+  const restoreFolder = (id: string) => commitBoard((b) => changeFolder(b, id, false));
   const reorderFolder = (id: string, target: string) =>
     commitBoard((b) => {
       const ids = (b.folders ?? []).map((f) => f.id);

@@ -1,5 +1,6 @@
 import { captureExportGraphics, type ExportGraphics } from "./export-graphics";
 import type { ExportTheme } from "./export-theme";
+import { DEFAULT_CONFIG } from "./board-helpers";
 import { stripMarkdown } from "./board-helpers";
 import type { Task } from "@/types/board";
 import { saveExport } from "./platform";
@@ -147,7 +148,7 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
               bitmap.close();
             } catch {
               children.push(
-                new Paragraph("[Image — use PDF/HTML or JSON backup for the original image]"),
+                new Paragraph("[Image — use PDF/HTML or .vlm backup for the original image]"),
               );
             }
             if (image.caption) children.push(new Paragraph(image.caption));
@@ -225,7 +226,32 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
     );
   } else if (format === "json")
     blob = new Blob(
-      [JSON.stringify({ format: "vellum-note-selection", version: 1, notes: tasks }, null, 2)],
+      [
+        JSON.stringify(
+          {
+            format: "vellum-workspace",
+            version: "v6",
+            exportDate: new Date().toISOString(),
+            board: {
+              tasks: Object.fromEntries(tasks.map((t) => [t.id, t])),
+              columnOrder: ["todo", "inprogress", "done"],
+              columns: {
+                todo: tasks.filter((t) => t.status === "todo").map((t) => t.id),
+                inprogress: tasks.filter((t) => t.status === "inprogress").map((t) => t.id),
+                done: tasks.filter((t) => t.status === "done").map((t) => t.id),
+              },
+              folders: [...new Set(tasks.map((t) => t.folderId).filter(Boolean))].map((id) => ({
+                id,
+                name: "Imported folder",
+              })),
+              edges: [],
+            },
+            config: DEFAULT_CONFIG,
+          },
+          null,
+          2,
+        ),
+      ],
       { type: "application/json" },
     );
   else if (format === "html")
@@ -251,5 +277,5 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
       ],
       { type: format === "md" ? "text/markdown" : "text/plain" },
     );
-  await saveExport(blob, name + "." + format);
+  await saveExport(blob, name + "." + (format === "json" ? "vlm" : format));
 }

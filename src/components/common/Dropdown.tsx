@@ -55,7 +55,7 @@ export const Dropdown = ({
         below < height + 12 && r.top > height ? r.top - height - 6 : r.bottom + 6,
       ),
     );
-    setRect({ top, left: r.left, width: r.width });
+    setRect({ top, left: Math.max(8,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,180),innerWidth-16)-8)), width: Math.min(Math.max(r.width,180),innerWidth-16) });
   };
 
   useLayoutEffect(() => {
@@ -164,7 +164,7 @@ export const Dropdown = ({
               id={id}
               aria-label={label}
               role="listbox"
-              style={{ top: rect.top, left: rect.left, minWidth: rect.width }}
+              style={{ top: rect.top, left: rect.left, width: rect.width, maxWidth: "calc(100vw - 16px)" }}
               className="fixed z-[120] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float animate-slide-down"
             >
               {options.length ? (

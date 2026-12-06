@@ -95,7 +95,7 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
           </button>
 
           {open ? (
-            <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-border bg-popover p-2 shadow-float animate-slide-down">
+            <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-32px)] max-h-[50dvh] overflow-y-auto rounded-xl border border-border bg-popover p-2 shadow-float animate-slide-down">
               {creating ? (
                 <div className="flex flex-col gap-3 p-1">
                   <div className="flex flex-col gap-1">

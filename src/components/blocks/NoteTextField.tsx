@@ -1,23 +1,34 @@
-import { createContext, useLayoutEffect, useEffect, useContext, useRef, useState } from "react";
-import type { Task } from "@/types/board";
+import { createContext, useContext, useLayoutEffect, useEffect, useRef, useState } from "react";
+import type { Task, BlockType } from "@/types/board";
+import { BLOCK_LABELS } from "@/lib/blocks";
 export const NoteLinksContext = createContext<Task[]>([]);
-/** Stable id links survive a target note being renamed or moved. */
 export function NoteTextField({
   value,
   onChange,
+  onCommand,
 }: {
   value: string;
-  onChange: (value: string) => void;
+  onChange: (s: string) => void;
+  onCommand?: (type: BlockType, remaining: string) => void;
 }) {
   const notes = useContext(NoteLinksContext),
     ref = useRef<HTMLTextAreaElement>(null);
-  const [mention, setMention] = useState<{ start: number; end: number; q: string } | null>(null),
+  const [match, setMatch] = useState<{
+      kind: "note" | "command";
+      start: number;
+      end: number;
+      q: string;
+    } | null>(null),
     [active, setActive] = useState(0);
-  const options = mention
-    ? notes
-        .filter((t) => !t.deleted && t.title.toLowerCase().includes(mention.q.toLowerCase()))
-        .slice(0, 8)
-    : [];
+  const options =
+    match?.kind === "command"
+      ? BLOCK_LABELS.filter((b) =>
+          (b.label + " " + b.hint).toLowerCase().includes(match.q.toLowerCase()),
+        ).map((b) => ({ id: b.type, label: b.label }))
+      : notes
+          .filter((t) => !t.deleted && t.title.toLowerCase().includes(match?.q.toLowerCase() ?? ""))
+          .slice(0, 8)
+          .map((t) => ({ id: t.id, label: t.title }));
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) {
@@ -26,20 +37,25 @@ export function NoteTextField({
     }
   }, [value]);
   useEffect(() => {
-    ref.current?.parentElement
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest" });
-  }, [active]);
-  const pick = (t: Task) => {
-    if (!mention) return;
-    const label = t.title.replace(/[\[\]\\]/g, "");
-    const insert = `[${label}](#note=${encodeURIComponent(t.id)}) `;
-    onChange(value.slice(0, mention.start) + insert + value.slice(mention.end));
-    const cursor = mention.start + insert.length;
-    setMention(null);
+    if (value === "/" && onCommand) {
+      setMatch({ kind: "command", start: 0, end: 1, q: "" });
+      ref.current?.setSelectionRange(1, 1);
+    }
+  }, []);
+  const pick = (id: string, label: string) => {
+    if (!match) return;
+    const rest = value.slice(0, match.start) + value.slice(match.end);
+    if (match.kind === "command") {
+      setMatch(null);
+      onCommand?.(id as BlockType, rest);
+      return;
+    }
+    const insert = `[${label.replace(/[\[\]\\]/g, "")}](#note=${encodeURIComponent(id)}) `;
+    onChange(value.slice(0, match.start) + insert + value.slice(match.end));
+    setMatch(null);
     requestAnimationFrame(() => {
       ref.current?.focus();
-      ref.current?.setSelectionRange(cursor, cursor);
+      ref.current?.setSelectionRange(match.start + insert.length, match.start + insert.length);
     });
   };
   return (
@@ -48,19 +64,30 @@ export function NoteTextField({
         ref={ref}
         value={value}
         rows={1}
-        placeholder="Write something, / for commands, @ to mention a note…"
+        placeholder="Write something, / for commands, @ to mention…"
         className="field resize-y whitespace-pre-wrap text-sm leading-relaxed"
+        onBlur={() => setTimeout(() => setMatch(null), 160)}
         onChange={(e) => {
-          onChange(e.target.value);
-          const end = e.target.selectionStart;
-          const before = e.target.value.slice(0, end);
-          const m = /(?:^|\s)@([^@\n]{0,70})$/.exec(before);
-          setMention(m ? { start: end - m[1]!.length - 1, end, q: m[1]! } : null);
+          const text = e.target.value,
+            end = e.target.selectionStart;
+          onChange(text);
+          const before = text.slice(0, end),
+            slash = onCommand ? /(?:^|\n)\s*\/([^\/\n]{0,40})$/.exec(before) : null,
+            mention = /(?:^|\s)@([^@\n]{0,70})$/.exec(before);
+          if (slash)
+            setMatch({ kind: "command", start: end - slash[1]!.length - 1, end, q: slash[1]! });
+          else if (mention)
+            setMatch({ kind: "note", start: end - mention[1]!.length - 1, end, q: mention[1]! });
+          else setMatch(null);
           setActive(0);
         }}
         onKeyDown={(e) => {
-          if (!mention) return;
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (!match) return;
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            setMatch(null);
+          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             e.stopPropagation();
             setActive(
@@ -68,35 +95,36 @@ export function NoteTextField({
                 (i + (e.key === "ArrowDown" ? 1 : -1) + Math.max(1, options.length)) %
                 Math.max(1, options.length),
             );
-          } else if (e.key === "Enter" && options[active]) {
+          } else if ((e.key === "Enter" || e.key === "Tab") && options[active]) {
             e.preventDefault();
             e.stopPropagation();
-            pick(options[active]!);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            setMention(null);
+            const o = options[active]!;
+            pick(o.id, o.label);
           }
         }}
       />
-      {mention && (
-        <div className="note-mention-menu" role="listbox" aria-label="Mention a note">
+      {match && (
+        <div
+          className="note-mention-menu inline-command-menu"
+          role="listbox"
+          aria-label={match.kind === "command" ? "Slash commands" : "Mention a note"}
+        >
           {options.length ? (
-            options.map((t, i) => (
+            options.map((o, i) => (
               <button
-                type="button"
+                key={o.id}
                 role="option"
                 aria-selected={active === i}
-                key={t.id}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(t)}
+                onClick={() => pick(o.id, o.label)}
               >
-                ↗ {t.title}
+                {o.label}
               </button>
             ))
           ) : (
-            <p>No matching notes. Continue typing to dismiss.</p>
+            <p>No matches. Keep typing, or Esc to keep your text.</p>
           )}
+          <small>↑ ↓ choose · Enter insert · Esc keeps literal text</small>
         </div>
       )}
     </div>

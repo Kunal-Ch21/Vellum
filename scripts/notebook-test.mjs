@@ -175,9 +175,7 @@ try {
   await page.locator(".nb-note-open").first().click();
   await page.screenshot({ path: "test-results/notes-desktop-final.png" });
   await page.getByTitle("Settings", { exact: true }).click();
-  await expect(page.getByText("Storage used", { exact: true })).toBeVisible();
-  await expect(page.locator(".storage-report")).toContainText("IndexedDB");
-  await expect(page.locator(".storage-report")).toContainText("Available origin quota");
+  await expect(page.getByRole("heading", { name: "Notes folder", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   // Larger than localStorage: real seven-MiB content save + navigation + reload.
   const largeTask = {

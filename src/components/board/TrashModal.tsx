@@ -28,6 +28,7 @@ export const TrashModal = ({
   onPurge,
   onClose,
 }: TrashModalProps) => {
+  const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [purgeFolder, setPurgeFolder] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -63,7 +64,7 @@ export const TrashModal = ({
           <button
             className="btn-danger"
             disabled={!selected.length}
-            onClick={() => act(onPurge)}
+            onClick={() => setConfirmIds(selected)}
             style={{ opacity: selected.length ? 1 : 0.5 }}
           >
             <Trash2 size={15} /> Delete forever
@@ -71,6 +72,25 @@ export const TrashModal = ({
         </>
       }
     >
+      {confirmIds && (
+        <div className="trash-confirm" role="alertdialog" aria-label="Confirm permanent deletion">
+          <h3>Delete {confirmIds.length} notes forever?</h3>
+          <p>This cannot be undone. Export a backup first if you need these notes.</p>
+          <button className="btn-ghost" onClick={() => setConfirmIds(null)}>
+            Cancel
+          </button>
+          <button
+            className="btn-danger"
+            onClick={() => {
+              onPurge(confirmIds);
+              setSelected([]);
+              setConfirmIds(null);
+            }}
+          >
+            Yes, delete forever
+          </button>
+        </div>
+      )}
       {folders.length > 0 && (
         <section className="mb-4 flex flex-col gap-2">
           <h3 className="font-semibold">Deleted folders</h3>
@@ -148,7 +168,7 @@ export const TrashModal = ({
             </label>
             <button
               className="text-xs font-semibold text-primary"
-              onClick={() => onPurge(tasks.map((t) => t.id))}
+              onClick={() => setConfirmIds(tasks.map((t) => t.id))}
             >
               Empty trash
             </button>

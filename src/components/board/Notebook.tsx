@@ -1,3 +1,4 @@
+import {useReorderMotion} from "@/hooks/useReorderMotion";
 import { createPortal } from "react-dom";
 import { PaneResizeHandle } from "./PaneResizeHandle";
 import { useNotebookDrag } from "@/hooks/useNotebookDrag";
@@ -57,6 +58,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<"folders" | "list" | "editor">("list");
   const [sidebar, setSidebar] = useState(true);
+  const [listHidden, setListHidden] = useState(false);
   useEffect(() => {
     const toggle = () => {
       if (window.innerWidth < 768) setPage((p) => (p === "folders" ? "list" : "folders"));
@@ -86,7 +88,8 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         store.reorderFolders(moving.id, target.id, target.after);
     } else if (target.kind === "folder" && target.id !== "all") {
       store.moveNotes(moving.ids, target.id === "unfiled" ? null : target.id);
-    } else if (target.kind === "note") {
+    } else if (target.kind === "note" && !moving.ids.includes(target.id)) {
+      if (sort !== "manual") store.setPreferences({ noteSort: "manual" });
       store.reorderNotes(moving.ids, target.id, target.after);
     }
   });
@@ -122,6 +125,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     () => setMulti((ids) => ids.filter((id) => visible.some((t) => t.id === id))),
     [visible],
   );
+  useReorderMotion(root,visible.map(t=>t.id).join(',')+'|'+folders.map(f=>f.id).join(',')+'|'+sidebar+'|'+listHidden);
   const task = selected ? store.board.tasks[selected] : null;
   useEffect(() => {
     if (selected && (!task || task.deleted || !visible.some((t) => t.id === selected)))
@@ -236,7 +240,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           choose(id);
         },
       },
-      { key: "details", label: "Tags, status & due date…", onSelect: () => onMetadata(t) },
+      { key: "details", label: "Open note editor…", onSelect: () => onMetadata(t) },
       {
         key: "delete",
         label: "Move to Trash",
@@ -404,7 +408,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   }
   return (
     <section
-      className={`notebook ${sidebar ? "" : "nb-sidebar-hidden"}`}
+      className={`notebook ${sidebar ? "" : "nb-sidebar-hidden"} ${listHidden ? "nb-list-hidden" : ""}`}
       style={
         {
           "--folder-width": folderWidth + "px",
@@ -414,6 +418,17 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
       data-page={page}
       aria-label="Notes workspace"
     >
+      {listHidden && (
+        <button
+          className="nb-show-panes btn-ghost"
+          onClick={() => {
+            setListHidden(false);
+            setPage("list");
+          }}
+        >
+          Show notes list
+        </button>
+      )}
       <aside className="nb-sidebar" aria-label="Folders">
         <div className="nb-pane-heading">
           <span>YOUR LIBRARY</span>
@@ -544,11 +559,13 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         </div>
         <div className="nb-bulk">
           <button
+            aria-label={multi.length ? "Clear selection" : "Select all"}
+            title={multi.length ? "Clear selection" : "Select all"}
             onClick={() =>
               setMulti(multi.length === visible.length ? [] : visible.map((t) => t.id))
             }
           >
-            {multi.length ? "Clear selection" : "Select all"}
+            {multi.length ? <span aria-label="Clear selection">×</span> : "Select all"}
           </button>
           {multi.length > 0 && (
             <>
@@ -559,7 +576,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   setMulti([]);
                 }}
               >
-                Delete selected
+                Delete
               </button>
               <Dropdown
                 compact
@@ -586,7 +603,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
               className={`nb-note ${selected === t.id ? "is-selected" : ""} ${multi.includes(t.id) ? "is-multi-selected" : ""} ${dragClass("note", t.id)}`}
               data-drag-kind="note"
               data-drag-id={t.id}
-              draggable={sort === "manual"}
+              draggable
               onDragStart={(e) =>
                 dnd.start(e, "note", t.id, multi.includes(t.id) ? multi : [t.id], t.title)
               }
@@ -676,7 +693,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   );
                 }}
               />
-              {sort === "manual" && (
+              {
                 <button
                   className="nb-drag-handle note-drag-handle"
                   aria-label={`Drag note ${t.title}`}
@@ -694,7 +711,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 >
                   <GripVertical size={14} />
                 </button>
-              )}
+              }
               <div className="nb-note-actions">
                 <button
                   title="Note actions"
@@ -759,8 +776,8 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   <Maximize2 size={16} />
                 </button>
                 <button
-                  aria-label="Note details"
-                  title="Tags, status and due date"
+                  aria-label="Open note editor"
+                  title="Open note editor"
                   onClick={() => onMetadata(task)}
                 >
                   <List size={16} />
@@ -829,6 +846,15 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                     </span>
                   ))}
                 </div>
+                <button
+                  className="btn-ghost self-start"
+                  onClick={() => {
+                    setListHidden(true);
+                    setSidebar(false);
+                  }}
+                >
+                  Hide notes list
+                </button>
                 <div className="nb-content">
                   {editing ? (
                     <>
@@ -836,6 +862,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                         <RawNote task={task} onChange={(blocks) => change({ blocks })} />
                       ) : (
                         <BlockStackEditor
+                          slashFirst
                           blocks={task.blocks}
                           onChange={(blocks) => change({ blocks })}
                         />
@@ -910,6 +937,26 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         )}
       </section>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {dnd.dragging?.kind === "note" &&
+        createPortal(
+          <div className="folder-drop-tray" role="region" aria-label="Move notes to folder">
+            <strong>Move to folder</strong>
+            {[{ id: "unfiled", name: "Unfiled" }, ...folders].map((f) => (
+              <button
+                key={f.id}
+                data-drag-kind="folder"
+                data-drag-id={f.id}
+                className={dragClass("folder", f.id)}
+                onDragOver={dnd.over}
+                onDrop={dnd.drop}
+              >
+                <FolderInput size={16} />
+                {f.name}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
       {dnd.ghost &&
         createPortal(
           <div className="notebook-drag-ghost" style={{ left: dnd.ghost.x, top: dnd.ghost.y }}>

@@ -1,3 +1,5 @@
+> **Current 2.1.0 · internal build 2026120502:** chosen-folder primary workspace, safe folder-switch preservation, original-file links with reconnect, optional inline slash autocomplete, Ctrl+Space formatting, selection-centered layouts including Radial, vertical Settings tabs, graph interaction lock, full-screen editors, .vlm files, native updater support and a branded Windows installer. See [UPDATE-2.1.md](UPDATE-2.1.md) for current behavior and publication. Historical feature notes below describe earlier passes.
+
 > **Latest same-version corrections:** bounded Canvas, directed Tree/Horizontal tree submenu, correct group arrow direction and edge selection, movement undo/redo, resizable desktop panes, due-date ordering, pointer drag feedback, permanent folder deletion and theme/white-paper exports retaining charts and images. Version remains **2.1.0**.
 
 > **Same-version 2.1.0 refresh:** 16 palettes × Light/Dark; folder-specific canvases; slash commands and note mentions; multi-selection actions; partial-word search and sorting; PDF/Word/Markdown/text/HTML/JSON note exports; Settings sound controls and corrected menus. Version remains 2.1.0. See [UPDATE-2.1.md](UPDATE-2.1.md).
@@ -40,7 +42,7 @@ The uploaded app is the implementation baseline. Its canvas, task types, calcula
 - All seven content block types: Markdown text, headings, highlighted code, image groups, typed tables, charts, and function graphs. Block reorder/delete, image crop/layout/captions, and original data editing controls remain.
 - Spreadsheet formulas, cell selection, column types, variables and sliders; all ten chart kinds: bar, horizontal bar, line, area, step, scatter, pie, donut, radar, radial.
 - Graph functions, points from tables, variables, derivatives/second derivatives and derivative orders, key points, shaded integrals, graph sizing and view controls.
-- Three built-in themes, backgrounds/cropping, custom shortcuts, JSON backup download, merge/replace import with validation, Trash selection/restore/permanent removal, undo feedback.
+- Light/Dark with 16 named palettes, backgrounds/cropping, custom shortcuts, .vlm backup download, merge/replace import with validation, Trash selection/restore/permanent removal, undo feedback.
 - Automatic migration of legacy `kanban:v6` board and `kanban:cfg:v2` config from localStorage into IndexedDB, with v6 JSON import/export compatibility.
 
 No original product feature was intentionally removed. The hosting-only TanStack Start/Lovable server scaffolding was replaced with a static Vite + TanStack Router entry so the **same client app can be bundled offline** for Electron and Capacitor. This app did not use remote server functions for its workspace features. This is not the earlier Tiptap/VLM Vellum implementation; it does not claim that older, unrelated export set.
@@ -71,7 +73,7 @@ npm ci
 npm run dist:win
 ```
 
-Output: `release/Vellum-2.0.1-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. No auto-updater is claimed.
+Output: `release/Vellum-2.1.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
 
 For local desktop development:
 

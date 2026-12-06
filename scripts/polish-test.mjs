@@ -74,13 +74,11 @@ try {
   await p.getByRole("button", { name: "Create note", exact: true }).click();
   await p.getByRole("textbox", { name: "Note title", exact: true }).fill("Links and commands");
   await p.locator(".nb-content textarea").first().press("/");
-  await expect(p.getByRole("dialog", { name: "Slash commands" })).toBeVisible();
-  await p
-    .getByPlaceholder("Add a block — text, heading, images, table, chart, graph")
-    .fill("heading");
-  await p.keyboard.press("Enter");
+  await expect(p.getByRole("listbox", { name: "Slash commands" })).toBeVisible();
+  await p.getByRole("option",{name:"Heading",exact:true}).click();
   await p.locator(".nb-content [data-block-type=heading] input").fill("An idea worth keeping");
-  await p.getByRole("button", { name: "Add block (Ctrl+Enter)", exact: true }).click();
+  await p.locator('.notion-tail textarea').fill('');
+  await p.locator('.notion-tail textarea').press('Control+Enter');
   await p.getByPlaceholder("Add a block — text, heading, images, table, chart, graph").fill("text");
   await p.keyboard.press("Enter");
   const field = p.locator(".nb-content textarea").first();
@@ -104,7 +102,7 @@ try {
   await download("Word (.docx)", "Links and commands.docx");
   await download("Markdown", "Links and commands.md");
   await download("HTML", "Links and commands.html");
-  await download("JSON (original data)", "Links and commands.json");
+  await download("Vellum (.vlm)", "Links and commands.vlm");
   await download("Plain text", "Links and commands.txt");
   await p.getByRole("button", { name: "PDF · preview", exact: true }).click();
   await expect(p.locator(".export-print-sheet")).toContainText("An idea worth keeping");
@@ -123,7 +121,7 @@ try {
   await p.getByRole("checkbox", { name: "Select note Crimson notebook", exact: true }).check();
   await p.getByRole("checkbox", { name: "Select note Project constellation", exact: true }).check();
   await expect(p.getByText("2 selected", { exact: true })).toBeVisible();
-  await p.getByRole("button", { name: "Delete selected", exact: true }).click();
+  await p.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(p.locator(".nb-note")).toHaveCount(1);
   await folder("Personal");
   await note("Only personal", "Different folder, different canvas");

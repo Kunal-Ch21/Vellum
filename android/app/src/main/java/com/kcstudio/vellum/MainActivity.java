@@ -9,6 +9,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VellumPrintPlugin.class);
+        registerPlugin(VellumFilesPlugin.class);
+        registerPlugin(VellumUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 15 enforces edge-to-edge. Reserve real system/IME insets on the
         // native content container, so the WebView's viewport never overlaps bars.

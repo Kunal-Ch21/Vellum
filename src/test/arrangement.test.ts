@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { treeLayout, connectionPairs, extentFor } from "@/lib/canvas-layout";
+import {
+  treeLayout,
+  connectionPairs,
+  extentFor,
+  centeredLayout,
+  radialLayout,
+} from "@/lib/canvas-layout";
 import { boardHistory, applyHistory } from "@/lib/board-history";
 import { DEMO_BOARD } from "@/lib/demo-board";
 const task = (id: string) => ({
@@ -92,4 +98,74 @@ describe("finite directed canvas and safe move history", () => {
     expect(undo.tasks["a"]!.folderId).toBeUndefined();
     expect(undo.noteOrder).toEqual(["a", "b", "new"]);
   });
+});
+
+describe("centered selection and radial branch layout", () => {
+  const t = (id: string, x = 0, y = 0) => ({
+    ...structuredClone(DEMO_BOARD.tasks["welcome"]!),
+    id,
+    pos: { x, y },
+    width: 288,
+    height: 240,
+  });
+  it("keeps the same bounding-box center when arranging a selection", () => {
+    const tasks = [t("a", 1000, 2000), t("b", 1500, 2200)];
+    const p = centeredLayout(tasks, treeLayout(tasks, [{ id: "e", source: "a", target: "b" }]));
+    expect(
+      (Math.min(...p.map((n) => n.position.x)) + Math.max(...p.map((n) => n.position.x + 288))) / 2,
+    ).toBe(1394);
+    expect(
+      (Math.min(...p.map((n) => n.position.y)) + Math.max(...p.map((n) => n.position.y + 240))) / 2,
+    ).toBe(2220);
+  });
+  it("places branches according to their source-handle directions", () => {
+    const tasks = ["a", "l", "r", "t", "b"].map((id) => t(id)),
+      edges = ["left", "right", "top", "bottom"].map((side, i) => ({
+        id: side,
+        source: "a",
+        target: ["l", "r", "t", "b"][i]!,
+        sourceHandle: "s-" + side,
+      }));
+    const p = new Map(radialLayout(tasks, edges).map((n) => [n.id, n.position]));
+    expect(p.get("l")!.x).toBeLessThan(p.get("a")!.x);
+    expect(p.get("r")!.x).toBeGreaterThan(p.get("a")!.x);
+    expect(p.get("t")!.y).toBeLessThan(p.get("a")!.y);
+    expect(p.get("b")!.y).toBeGreaterThan(p.get("a")!.y);
+  });
+  it("avoids overlap on reversing branches and preserves cyclic/disconnected nodes", () => {
+    const tasks = ["a", "b", "c", "d"].map((id) => t(id)),
+      edges = [
+        { id: "ab", source: "a", target: "b", sourceHandle: "s-right" },
+        { id: "bc", source: "b", target: "c", sourceHandle: "s-left" },
+        { id: "ca", source: "c", target: "a" },
+      ];
+    const p = radialLayout(tasks, edges);
+    expect(p).toHaveLength(4);
+    for (let i = 0; i < p.length; i++)
+      for (let j = i + 1; j < p.length; j++) {
+        const a = p[i]!.position,
+          b = p[j]!.position;
+        expect(Math.abs(a.x - b.x) >= 288 || Math.abs(a.y - b.y) >= 240).toBe(true);
+      }
+  });
+});
+
+it("undoes note content and metadata across views while rebuilding status columns", () => {
+  const b = {
+    ...structuredClone(DEMO_BOARD),
+    tasks: { a: task("a") },
+    columns: { todo: [], inprogress: ["a"], done: [] },
+  };
+  const a = {
+    ...b,
+    tasks: { a: { ...b.tasks['a'], title: "Changed", status: "done" as const, blocks: [] } },
+    columns: { todo: [], inprogress: [], done: ["a"] },
+  };
+  const e = boardHistory(b, a)!;
+  const u = applyHistory(a, e, "before");
+  expect(u.tasks['a']!.title).toBe("a");
+  expect(u.tasks['a']!.blocks.length).toBeGreaterThan(0);
+  expect(u.columns.inprogress).toEqual(["a"]);
+  expect(u.columns.done).toEqual([]);
+  expect(applyHistory(u, e, "after").tasks['a']!.title).toBe("Changed");
 });

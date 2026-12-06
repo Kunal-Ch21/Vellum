@@ -1,2 +1,2 @@
-9f4b7f743c9a417a08c6413e095f518b117e3cbc46937229dc05e772b383815c  Vellum-2.1.0-Windows-x64-Setup.exe
-b48bd6d0b67270fbca6ddbe9e9f1dc3018faf1a4bacd944954fff3e7db949d09  Vellum-2.1.0-Android-preview.apk
+4889f1e8c8b24951d17cfa23873010d79942402ce8b6711a7e31b3e405ddc94b  Vellum-2.1.0-Windows-x64-Setup.exe
+bbcc2ae76f2b2f741168bc6c027b17da4f27e9504671bfbfe732c220c972b1ac  Vellum-2.1.0-Android-preview.apk

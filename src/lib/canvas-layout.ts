@@ -109,3 +109,97 @@ export function connectionPairs(source: string, target: string, selected: string
   const to = !selected.includes(source) && selected.includes(target) ? selected : [target];
   return from.flatMap((s) => to.filter((t) => s !== t).map((t) => ({ source: s, target: t })));
 }
+
+/** Place a selection around its existing center, leaving other notes and the camera unchanged. */
+export function centeredLayout(
+  tasks: Task[],
+  positions: { id: string; position: { x: number; y: number } }[],
+) {
+  if (!tasks.length) return positions;
+  const center = (items: { x: number; y: number; w: number; h: number }[]) => ({
+    x: (Math.min(...items.map((t) => t.x)) + Math.max(...items.map((t) => t.x + t.w))) / 2,
+    y: (Math.min(...items.map((t) => t.y)) + Math.max(...items.map((t) => t.y + t.h))) / 2,
+  });
+  const old = center(
+    tasks.map((t) => ({
+      x: t.pos?.x ?? 120,
+      y: t.pos?.y ?? 120,
+      w: t.width ?? 288,
+      h: t.height ?? 240,
+    })),
+  );
+  const next = center(
+    positions.map((p) => {
+      const t = tasks.find((t) => t.id === p.id)!;
+      return { x: p.position.x, y: p.position.y, w: t.width ?? 288, h: t.height ?? 240 };
+    }),
+  );
+  return positions.map((p) => ({
+    ...p,
+    position: { x: p.position.x + old.x - next.x, y: p.position.y + old.y - next.y },
+  }));
+}
+/** Directed radial forest: each source-side handle determines the branch quadrant. */
+export function radialLayout(tasks: Task[], edges: BoardEdge[]) {
+  const byId = new Map(tasks.map((t) => [t.id, t])),
+    seen = new Set<string>(),
+    positions = new Map<string, { x: number; y: number }>(),
+    result: { id: string; position: { x: number; y: number } }[] = [];
+  const roots = tasks.filter((t) => !edges.some((e) => e.target === t.id && byId.has(e.source)));
+  let component = 0;
+  const free = (id: string, p: { x: number; y: number }) => {
+    const t = byId.get(id)!;
+    for (const [other, q] of positions) {
+      const u = byId.get(other)!;
+      if (
+        p.x < q.x + (u.width ?? 288) + 70 &&
+        p.x + (t.width ?? 288) + 70 > q.x &&
+        p.y < q.y + (u.height ?? 240) + 70 &&
+        p.y + (t.height ?? 240) + 70 > q.y
+      )
+        return false;
+    }
+    return true;
+  };
+  for (const root of [...roots, ...tasks]) {
+    if (seen.has(root.id)) continue;
+    let origin = { x: component * 2200, y: 0 };
+    while (!free(root.id, origin)) origin.x += 600;
+    positions.set(root.id, origin);
+    seen.add(root.id);
+    component++;
+    const queue = [root.id];
+    for (let i = 0; i < queue.length; i++) {
+      const id = queue[i]!,
+        p = positions.get(id)!;
+      result.push({ id, position: p });
+      const children = edges.filter(
+          (e) => e.source === id && byId.has(e.target) && !seen.has(e.target),
+        ),
+        counts: Record<string, number> = {};
+      for (const edge of children) {
+        if (seen.has(edge.target)) continue;
+        const side = edge.sourceHandle?.split("-").at(-1) ?? "right",
+          j = counts[side] ?? 0;
+        counts[side] = j + 1;
+        const siblings = children.filter(
+            (e) => (e.sourceHandle?.split("-").at(-1) ?? "right") === side,
+          ).length,
+          offset = (j - (siblings - 1) / 2) * 400;
+        let distance = 600,
+          position = { x: 0, y: 0 };
+        do {
+          position = {
+            x: p.x + (side === "left" ? -distance : side === "right" ? distance : offset),
+            y: p.y + (side === "top" ? -distance : side === "bottom" ? distance : offset),
+          };
+          distance += 420;
+        } while (!free(edge.target, position));
+        positions.set(edge.target, position);
+        seen.add(edge.target);
+        queue.push(edge.target);
+      }
+    }
+  }
+  return result;
+}

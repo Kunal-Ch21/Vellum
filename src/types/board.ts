@@ -151,6 +151,7 @@ export interface GraphBlock {
   yMin: number;
   yMax: number;
   showGrid: boolean;
+  interactionLocked?:boolean;
   /** Fixed graph height (px) in the expanded task view; null/undefined = default size. */
   viewHeight?: number | null;
 }

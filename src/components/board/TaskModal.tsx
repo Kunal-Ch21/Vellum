@@ -116,7 +116,7 @@ export const TaskModal = ({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="note-dialog-editor flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
             Title
@@ -156,7 +156,7 @@ export const TaskModal = ({
               onChange={setBlocks}
             />
           ) : (
-            <BlockStackEditor blocks={blocks} onChange={setBlocks} />
+            <BlockStackEditor slashFirst blocks={blocks} onChange={setBlocks} />
           )}
         </div>
 

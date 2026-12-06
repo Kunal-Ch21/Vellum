@@ -189,11 +189,11 @@ export function Home() {
     ],
     [
       "Where do my notes live?",
-      "Your board is stored locally on this device. No account or cloud sync is required. Export a JSON backup to keep a copy, and import it on another device. Browser storage can be cleared, so back up important work.",
+      "Your board is stored locally on this device. No account or cloud sync is required. Export a .vlm backup to keep a copy, and import it on another device. Browser storage can be cleared, so back up important work.",
     ],
     [
       "Can I bring my existing Task Board data?",
-      "Yes. The original v6 board format and storage keys are preserved. Export a JSON backup from your existing app and use Import in Vellum to merge or replace your board. Browser data does not automatically move between websites or into an installer.",
+      "Yes. The original v6 board format and storage keys are preserved. Export a .vlm backup from your existing app and use Import in Vellum to merge or replace your board. Browser data does not automatically move between websites or into an installer.",
     ],
     [
       "What is included in the installers?",
@@ -574,7 +574,7 @@ export function Home() {
             </h2>
             <p className="details-copy">
               No account to create. No server holding your notebook. Your workspace lives on your
-              device, with JSON backups when you want to take it somewhere else.
+              device, with .vlm backups when you want to take it somewhere else.
             </p>
             <div className="privacy-checks">
               <span>

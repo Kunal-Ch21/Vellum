@@ -157,7 +157,25 @@ const BlockRow = memo(
           className="w-full bg-transparent text-base font-bold outline-none"
         />
       ) : block.type === "text" ? (
-        <NoteTextField value={block.text} onChange={(text) => onChange({ ...block, text })} />
+        <NoteTextField
+          value={block.text}
+          onChange={(text) => onChange({ ...block, text })}
+          onCommand={(type, remaining) => {
+            if (!remaining.trim()) {
+              const replacement = makeBlock(type);
+              onChange({ ...replacement, id: block.id });
+            } else {
+              onChange({ ...block, text: remaining });
+              setTimeout(
+                () =>
+                  window.dispatchEvent(
+                    new CustomEvent("vellum:insert-block", { detail: { after: block.id, type } }),
+                  ),
+                0,
+              );
+            }
+          }}
+        />
       ) : block.type === "code" ? (
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -213,6 +231,7 @@ const BlockRow = memo(
 BlockRow.displayName = "BlockRow";
 
 interface StackProps {
+  slashFirst?: boolean;
   blocks: Block[];
   onChange: (blocks: Block[]) => void;
 }
@@ -247,7 +266,7 @@ const InsertGap = ({
   </div>
 );
 
-export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
+export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: StackProps) => {
   const [palette, setPalette] = useState(false);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const [insertAt, setInsertAt] = useState<number | null>(null);
@@ -292,6 +311,18 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
     [blocks, onChange, insertAt, replaceId],
   );
 
+  useEffect(() => {
+    const insert = (event: Event) => {
+      const { after, type } = (event as CustomEvent).detail;
+      const index = blocks.findIndex((b) => b.id === after);
+      if (index < 0) return;
+      const next = [...blocks];
+      next.splice(index + 1, 0, makeBlock(type));
+      onChange(next);
+    };
+    window.addEventListener("vellum:insert-block", insert);
+    return () => window.removeEventListener("vellum:insert-block", insert);
+  }, [blocks, onChange]);
   const update = useCallback(
     (next: Block) => onChange(blocks.map((b) => (b.id === next.id ? next : b))),
     [blocks, onChange],
@@ -389,22 +420,7 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
   return (
     <div
       ref={listRef}
-      className="note-flow-editor flex flex-col gap-3"
-      onKeyDownCapture={(e) => {
-        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
-        const el = e.target as HTMLTextAreaElement;
-        if (el.tagName !== "TEXTAREA") return;
-        const row = el.closest<HTMLElement>("[data-block-index]");
-        if (!row || row.dataset["blockType"] !== "text") return;
-        const index = Number(row.dataset["blockIndex"]);
-        const line = el.value.slice(0, el.selectionStart).split("\n").at(-1);
-        if (line?.trim()) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setInsertAt(index + 1);
-        if (!el.value.trim()) setReplaceId(blocks[index]!.id);
-        setPalette(true);
-      }}
+      className={`note-flow-editor flex flex-col gap-3 ${slashFirst ? "is-slash-first" : ""}`}
       onPointerDownCapture={(event) => {
         if (event.pointerType === "mouse") return;
         const target = event.target as HTMLElement;
@@ -461,9 +477,32 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
         />
       ) : null}
 
-      <button className="btn-ghost self-start" onClick={() => openAt(blocks.length)}>
-        <Plus size={14} /> Add block (Ctrl+Enter)
-      </button>
+      {!slashFirst && (
+        <button className="btn-ghost self-start" onClick={() => openAt(blocks.length)}>
+          <Plus size={14} /> Add block (Ctrl+Enter)
+        </button>
+      )}
+      {slashFirst && (
+        <div className="notion-tail">
+          <NoteTextField
+            value=""
+            onChange={(text) => {
+              const b = makeBlock("text");
+              if (b.type === "text") {
+                onChange([...blocks, { ...b, text }]);
+                requestAnimationFrame(() =>
+                  listRef.current
+                    ?.querySelector<HTMLTextAreaElement>(
+                      `[data-block-index="${blocks.length}"] textarea`,
+                    )
+                    ?.focus(),
+                );
+              }
+            }}
+            onCommand={(type) => onChange([...blocks, makeBlock(type)])}
+          />
+        </div>
+      )}
 
       {palette ? (
         <BlockPalette

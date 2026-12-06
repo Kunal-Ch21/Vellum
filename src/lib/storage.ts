@@ -1,3 +1,13 @@
+import {
+  preserveBeforeSwitch,
+  initializeFolder,
+  markFolderUnavailable,
+  readFolder,
+  writeFolder,
+  chooseFolder,
+  getFolderStatus,
+} from "./workspace-folder";
+import { DEFAULT_CONFIG } from "./board-helpers";
 import { DEMO_BOARD, isDemo } from "./demo-board";
 import type { Board, Config } from "@/types/board";
 import { normalizeBoard, normalizeConfig } from "./board-helpers";
@@ -43,7 +53,15 @@ function write(key: string, value: unknown) {
     // Start the transaction synchronously (including pagehide). IndexedDB orders
     // read/write transactions itself; deferring their creation can lose a last write on reload.
     inFlight++;
-    const current = transaction(key, value)
+    const snapshot = {
+      version: "v6",
+      board: memory.get(BOARD_KEY) ?? null,
+      config: memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG,
+    };
+    const current = Promise.all([
+      transaction(key, value),
+      snapshot.board ? writeFolder(snapshot) : Promise.resolve(),
+    ])
       .then(() => {
         try {
           localStorage.removeItem(key);
@@ -59,15 +77,46 @@ function write(key: string, value: unknown) {
       inFlight--;
     });
     writes = Promise.all([writes, tracked]).then(() => undefined);
-  } else
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
+  } else {
+    if (key.startsWith("vellum-demo:") || !getFolderStatus().folder) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        failures.delete(key);
+        if (!failures.size) window.dispatchEvent(new Event("vellum:storage-saved"));
+      } catch (error) {
+        failures.set(key, error);
+        report(error);
+      }
+      return;
+    }
+    if (!key.startsWith("vellum-demo:")) memory.set(key, value);
+    inFlight++;
+    const current = (async () => {
+      let cacheError: unknown;
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        cacheError = e;
+      }
+      if (!key.startsWith("vellum-demo:") && getFolderStatus().folder) {
+        await writeFolder({
+          version: "v6",
+          board: memory.get(BOARD_KEY) ?? storage.loadBoard(),
+          config: memory.get(CONFIG_KEY) ?? storage.loadConfig() ?? DEFAULT_CONFIG,
+        });
+      } else if (cacheError) throw cacheError;
       failures.delete(key);
       if (!failures.size) window.dispatchEvent(new Event("vellum:storage-saved"));
-    } catch (error) {
-      failures.set(key, error);
-      report(error);
-    }
+    })()
+      .catch((error) => {
+        failures.set(key, error);
+        report(error);
+      })
+      .finally(() => {
+        inFlight--;
+      });
+    writes = Promise.all([writes, current]).then(() => undefined);
+  }
 }
 function flush() {
   if (timer !== null) {
@@ -80,13 +129,13 @@ function flush() {
 function queue(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   const k = keyFor(key);
-  if (database && !isDemo()) memory.set(k, value);
+  if (!isDemo()) memory.set(k, value);
   pending.set(k, value);
   if (timer !== null) clearTimeout(timer);
   timer = setTimeout(flush, 250);
 }
 async function initialize() {
-  if (isDemo() || typeof indexedDB === "undefined" || database) return;
+  if (isDemo() || database) return;
   if (initializing) return initializing;
   initializing = (async () => {
     try {
@@ -136,12 +185,39 @@ async function initialize() {
       database = null;
       report(error);
     }
+    try {
+      const location = await initializeFolder();
+      if (location.folder && location.available) {
+        const payload = await readFolder();
+        if (!payload?.board || !payload.config)
+          throw Error(
+            "Workspace file was not found. Choose your notes folder again before saving.",
+          );
+        memory.set(BOARD_KEY, normalizeBoard(payload.board));
+        memory.set(CONFIG_KEY, normalizeConfig(payload.config));
+        if (database) {
+          try {
+            await transaction(BOARD_KEY, memory.get(BOARD_KEY));
+            await transaction(CONFIG_KEY, memory.get(CONFIG_KEY));
+          } catch (e) {
+            report(e);
+          }
+        }
+      }
+      if (location.folder && !location.available)
+        setTimeout(() => window.dispatchEvent(new Event("vellum:folder-unavailable")), 500);
+    } catch (error) {
+      markFolderUnavailable();
+      report(error);
+      setTimeout(() => window.dispatchEvent(new Event("vellum:folder-unavailable")), 500);
+    }
   })();
   return initializing;
 }
 function read(key: string): unknown {
   const k = keyFor(key);
-  if (database && !isDemo()) return memory.get(k) ?? null;
+  if (!isDemo() && (database || getFolderStatus().folder) && memory.has(k))
+    return memory.get(k) ?? null;
   const raw = localStorage.getItem(k);
   return raw ? JSON.parse(raw) : null;
 }
@@ -185,6 +261,41 @@ if (typeof window !== "undefined") {
 }
 export const storage = {
   initialize,
+  async connectFolder() {
+    await storage.settled().catch(() => {});
+    const chosen = await chooseFolder();
+    if (!chosen) return false;
+    if (chosen.existing) {
+      const previous = storage.loadBoard();
+      if (previous && Object.keys(previous.tasks).length) {
+        try {
+          await preserveBeforeSwitch({
+            version: "v6",
+            board: previous,
+            config: storage.loadConfig() ?? DEFAULT_CONFIG,
+          });
+        } catch (e) {
+          markFolderUnavailable();
+          window.dispatchEvent(new Event("vellum:folder-unavailable"));
+          throw e;
+        }
+      }
+      memory.set(BOARD_KEY, normalizeBoard(chosen.existing.board));
+      memory.set(CONFIG_KEY, normalizeConfig(chosen.existing.config));
+    } else
+      await writeFolder({
+        version: "v6",
+        board: storage.loadBoard() ?? normalizeBoard({}),
+        config: storage.loadConfig() ?? DEFAULT_CONFIG,
+      });
+    if (database) {
+      await transaction(BOARD_KEY, memory.get(BOARD_KEY) ?? storage.loadBoard());
+      await transaction(CONFIG_KEY, memory.get(CONFIG_KEY) ?? storage.loadConfig());
+    }
+    location.reload();
+    return true;
+  },
+  folderStatus: getFolderStatus,
   loadBoard(): Board | null {
     try {
       const value = read(BOARD_KEY);

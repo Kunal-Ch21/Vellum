@@ -142,7 +142,7 @@ try {
   await p.getByRole("menuitem", { name: "Layout", exact: true }).hover();
   await expect(
     p.getByRole("menu", { name: "Layout", exact: true }).getByRole("menuitem"),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
   await p.getByRole("menuitem", { name: "Tree · top to bottom", exact: true }).click();
   await expect
     .poll(async () => (await board()).tasks.b.pos.y > (await board()).tasks.a.pos.y)
