@@ -1,3 +1,4 @@
+import { StorageUsage } from "./StorageUsage";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Keyboard, Trash2 } from "lucide-react";
 import { Modal } from "./Modal";
@@ -98,13 +99,7 @@ function TagEditor({
   );
 }
 
-function ThemeDropdown({
-  config,
-  onTheme,
-}: {
-  config: Config;
-  onTheme: (t: ThemeName) => void;
-}) {
+function ThemeDropdown({ config, onTheme }: { config: Config; onTheme: (t: ThemeName) => void }) {
   const [open, setOpen] = useState(false);
   const all = BUILTIN_THEMES;
   const current = all.find((t) => t.id === config.theme) ?? all[0]!;
@@ -180,6 +175,7 @@ export const SettingsModal = ({
         }
       >
         <div className="flex flex-col gap-6">
+          <StorageUsage />
           <section className="flex flex-col gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Theme
@@ -248,11 +244,7 @@ export const SettingsModal = ({
       </Modal>
 
       {showKeys ? (
-        <ShortcutsModal
-          config={config}
-          onSave={onShortcuts}
-          onClose={() => setShowKeys(false)}
-        />
+        <ShortcutsModal config={config} onSave={onShortcuts} onClose={() => setShowKeys(false)} />
       ) : null}
     </>
   );

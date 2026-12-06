@@ -63,3 +63,20 @@ The original full browser regression and 49 unit tests still pass. Native instal
 - Visually reviewed desktop/mobile light mode and desktop dark mode. Gallery remains centered and homepage hero remains stationary; rotation is confined to the404 artwork.
 - Track provenance/license: `public/audio/LICENSE.txt`; regeneration: install Python `numpy` and `soundfile` (with a libsndfile build supporting MP3), then run `python scripts/compose-music.py` from the project root. No source-site audio or third-party sample recordings are used.
 - Native boundary: updated source includes app-toolbar UI mute and desktop audio MIME types, but existing2.0.1 EXE/APK assets predate this change. Rebuild/retest those targets to ship the new audio in installed applications.
+
+## 2.1.0 notebook / native-shell update
+
+- Final production build/typecheck passed. All **56** unit tests passed (49 original/preservation plus7 notebook-model checks).
+- `test:notebook`: passed. Covers notes as default, folder create/rename/reorder/delete/restore, note menu/drag reorder, moving notes, Trash recovery, formatted Markdown/raw edit and read-only controls, Canvas toggle and pointer-position context creation, keyboard actions, six viewport sizes/mobile pane navigation/always-visible touch actions, IndexedDB restart persistence, actual7MiB imported content save/reload, and legacy board migration.
+- Additional browser checks: a corrupt legacy config did not discard the5 migrated original sample notes; real service-worker/offline reload restored a newly saved IndexedDB note.
+- Existing browser, interaction, audio, gallery and direct/cross-origin motion suites passed with updated expectations for notes as the default view. All original canvas editor/formula/task/backup regressions remain. Installer response hashes are checked against the new manifest.
+- Linux Electron under Xvfb: custom titlebar rendered, application menu absent, sandbox/context isolation preserved, scoped preload API present, maximize IPC returned the same state as BrowserWindow, native JSON backup downloaded, custom close awaited persistence, saved note survived a process restart, Canvas opened the same note. Xvfb has no window manager; actual OS maximize/drag/snap behavior is not certified by this check.
+- Windows2.1.0 full Electron x64 NSIS package built successfully;7-Zip archive test passed and packaged ASAR contains main.cjs, preload.cjs and native web assets. Windows installer remains unsigned; Windows10/11 install/upgrade/uninstall/window-management tests still need a real target.
+- Android2.1.0, versionCode3, package com.kcstudio.vellum, API23 minimum/API35 target: Gradle assembleDebug passed. Re-signed the final aligned APK with the original development preview key so its certificate SHA-256 matches the supplied2.0.1 APK. apksigner validation passed. This is not a production signing key or a physical-device test. Future independently rebuilt development APKs may use a different key.
+- Android system/cutout/IME insets are implemented in the native Activity and compiled. Actual battery/status-bar placement, gesture navigation, keyboard transitions and OEM/WebView behavior remain unverified on physical Android.
+- Source archive excludes installer binaries and signing keys. public/downloads contains local-preview metadata; deployment/releases.json contains external links for a release named v2.1.0-preview.1. Those external URLs will work only after the owner uploads the matching artifacts.
+
+### Final 2.1.0 artifact integrity
+
+- `Vellum-2.1.0-Windows-x64-Setup.exe` — **105,354,492 bytes**; SHA-256 `4750e269f883176107a20b484bf284228a97dc357e59e8ea3b5314b8d0aed593`.
+- `Vellum-2.1.0-Android-preview.apk` — **5,562,431 bytes**; SHA-256 `96e1188a653c3896de3285dacc78edd46d80d4841d81ac76a024650ce197e0e6`.

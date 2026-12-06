@@ -1,4 +1,15 @@
 export type ShortcutAction =
+  | "notebookSearch"
+  | "newNote"
+  | "newFolder"
+  | "toggleEdit"
+  | "readNote"
+  | "rawNote"
+  | "moveNote"
+  | "toggleSidebar"
+  | "expandNote"
+  | "toggleLayout"
+  | "save"
   | "newTask"
   | "search"
   | "settings"
@@ -10,6 +21,17 @@ export type ShortcutAction =
   | "clearFilters";
 
 export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
+  { id: "notebookSearch", label: "Search notes list" },
+  { id: "newNote", label: "New note (notes layout)" },
+  { id: "newFolder", label: "New folder (notes layout)" },
+  { id: "toggleEdit", label: "Read / edit selected note" },
+  { id: "readNote", label: "Read formatted note" },
+  { id: "rawNote", label: "Formatted / raw source" },
+  { id: "moveNote", label: "Move selected note to folder" },
+  { id: "toggleSidebar", label: "Show / hide folders" },
+  { id: "expandNote", label: "Expand selected note" },
+  { id: "toggleLayout", label: "Switch notes / canvas layout" },
+  { id: "save", label: "Save pending changes" },
   { id: "newTask", label: "New task" },
   { id: "search", label: "Focus search" },
   { id: "clearFilters", label: "Clear filters" },
@@ -22,6 +44,17 @@ export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
 ];
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
+  notebookSearch: "Ctrl+K",
+  newNote: "Ctrl+Shift+N",
+  newFolder: "Alt+F",
+  toggleEdit: "Alt+E",
+  readNote: "Alt+R",
+  rawNote: "Alt+V",
+  moveNote: "Alt+M",
+  toggleSidebar: "Alt+L",
+  expandNote: "Alt+Enter",
+  toggleLayout: "Alt+W",
+  save: "Ctrl+S",
   newTask: "Alt+N",
   search: "/",
   clearFilters: "Alt+C",

@@ -1,3 +1,4 @@
+import { notebookOrder } from "./notebook";
 import type { Board, ColumnKey, Config, Tag, Task } from "@/types/board";
 import { normalizeEdges } from "./board-helpers";
 
@@ -34,7 +35,10 @@ export const replaceImportedTasks = (
 ): { board: Board; config: Config } => {
   const tagRegistry = createTagRegistry(currentConfig);
   const tasks = Object.fromEntries(
-    Object.entries(importedBoard.tasks).map(([id, task]) => [id, normalizeTaskTags(task, tagRegistry)]),
+    Object.entries(importedBoard.tasks).map(([id, task]) => [
+      id,
+      normalizeTaskTags(task, tagRegistry),
+    ]),
   );
 
   return {
@@ -56,6 +60,14 @@ export const mergeImportedTasks = (
     done: [...currentBoard.columns.done],
   };
 
+  const folders = [...(currentBoard.folders ?? [])];
+  const folderMap = new Map<string, string>();
+  for (const source of importedBoard.folders ?? []) {
+    let id = source.id;
+    while (folders.some((f) => f.id === id)) id += "-import";
+    folderMap.set(source.id, id);
+    folders.push({ ...source, id });
+  }
   const tagRegistry = createTagRegistry(currentConfig);
 
   const orderedIds = COLUMN_KEYS.flatMap((column) => importedBoard.columns[column]);
@@ -77,6 +89,10 @@ export const mergeImportedTasks = (
 
     const task = normalizeTaskTags(source, tagRegistry);
     task.id = targetId;
+    task.folderId = source.folderId ? (folderMap.get(source.folderId) ?? null) : null;
+    task.previousFolderId = source.previousFolderId
+      ? folderMap.get(source.previousFolderId)
+      : undefined;
     idMap.set(sourceId, targetId);
     tasks[targetId] = task;
     if (!task.deleted) columns[task.status].push(targetId);
@@ -87,11 +103,23 @@ export const mergeImportedTasks = (
     const source = idMap.get(edge.source);
     const target = idMap.get(edge.target);
     if (!source || !target) return [];
-    return [{ ...edge, source, target }];
+    return [{ ...edge, id: `${edge.id}-import-${source}`, source, target }];
   });
 
   return {
-    board: { ...currentBoard, columns, tasks, edges: normalizeEdges(remappedEdges, tasks) },
+    board: {
+      ...currentBoard,
+      columns,
+      tasks,
+      folders,
+      noteOrder: [
+        ...notebookOrder(currentBoard),
+        ...notebookOrder(importedBoard)
+          .map((id) => idMap.get(id))
+          .filter((id): id is string => !!id),
+      ],
+      edges: normalizeEdges([...(currentBoard.edges ?? []), ...remappedEdges], tasks),
+    },
     config: { ...currentConfig, allTags: [...tagRegistry.values()] },
   };
 };

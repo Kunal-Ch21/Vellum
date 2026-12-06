@@ -4,6 +4,8 @@ import { LogoMark } from "@/components/site/LogoMark";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
+  BookOpen,
+  Network,
   ChevronDown,
   Download,
   HelpCircle,
@@ -30,6 +32,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface TopBarProps {
+  layout?: "notes" | "canvas";
+  onLayout?: (layout: "notes" | "canvas") => void;
   search: string;
   onSearch: (v: string) => void;
   priority: string;
@@ -102,6 +106,8 @@ function Dropdown({
   return (
     <div ref={ref} className="relative">
       <button
+        aria-label={label}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex h-[2.375rem] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
           active
@@ -110,7 +116,7 @@ function Dropdown({
         }`}
       >
         {icon}
-        <span className="hidden sm:inline">{label}</span>
+        <span className="filter-label">{label}</span>
         <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
@@ -132,6 +138,8 @@ const menuItemClass = (selected: boolean) =>
   }`;
 
 export const TopBar = ({
+  layout = "canvas",
+  onLayout,
   search,
   onSearch,
   priority,
@@ -176,7 +184,7 @@ export const TopBar = ({
     );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
+    <header className="workspace-topbar sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
         {/* Row 1 — brand, new task, search, settings, help */}
         <div className="flex items-center gap-2">
@@ -192,7 +200,7 @@ export const TopBar = ({
             title="Add new task"
           >
             <Plus size={18} strokeWidth={2.6} />
-            <span className="hidden md:inline">New task</span>
+            <span className="hidden md:inline">{layout === "notes" ? "New note" : "New task"}</span>
           </button>
 
           <div className="relative min-w-0 flex-1">
@@ -283,6 +291,15 @@ export const TopBar = ({
           </button>
         </div>
 
+        <div className="workspace-view-switch" aria-label="Workspace layout">
+          <button aria-pressed={layout === "notes"} onClick={() => onLayout?.("notes")}>
+            <BookOpen size={15} /> Notes
+          </button>
+          <button aria-pressed={layout === "canvas"} onClick={() => onLayout?.("canvas")}>
+            <Network size={15} /> Canvas
+          </button>
+          <span>Your notes. A different perspective.</span>
+        </div>
         {/* Row 2 — filters and data actions */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Dropdown label="Priority" icon={<ListFilter size={16} />} active={!!priority}>

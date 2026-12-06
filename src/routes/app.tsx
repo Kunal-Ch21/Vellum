@@ -6,7 +6,7 @@ import { storage } from "@/lib/storage";
 export const Route = createFileRoute("/app")({ component: App });
 function App() {
   useEffect(() => {
-    document.title = "Vellum — Your canvas";
+    document.title = "Vellum — Your notebook";
     if (!Capacitor.isNativePlatform()) return;
     let disposed = false;
     const handles: { remove: () => Promise<void> }[] = [];
@@ -14,6 +14,10 @@ function App() {
       const back = await App.addListener("backButton", () => {
         if (document.querySelector('[role="dialog"]'))
           document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        else if (document.querySelector('.notebook[data-page="editor"] .nb-mobile-back'))
+          (document.querySelector(".nb-editor .nb-mobile-back") as HTMLButtonElement)?.click();
+        else if (document.querySelector('.notebook[data-page="folders"]'))
+          (document.querySelector(".nb-folder") as HTMLButtonElement)?.click();
         else void App.minimizeApp();
       });
       const state = await App.addListener("appStateChange", ({ isActive }) => {

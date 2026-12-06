@@ -159,7 +159,17 @@ export interface GraphBlock {
 export type Block =
   TextBlock | HeadingBlock | CodeBlock | ImageBlock | TableBlock | ChartBlock | GraphBlock;
 
+export interface Folder {
+  id: string;
+  name: string;
+  deleted?: boolean;
+}
+
 export interface Task {
+  folderId?: string | null;
+  previousFolderId?: string | undefined;
+  createdAt?: number | undefined;
+  updatedAt?: number | undefined;
   id: string;
   title: string;
   blocks: Block[];
@@ -187,6 +197,8 @@ export interface BoardEdge {
 }
 
 export interface Board {
+  folders?: Folder[];
+  noteOrder?: string[];
   columnOrder: ColumnKey[];
   columns: Record<ColumnKey, string[]>;
   tasks: Record<string, Task>;
@@ -194,6 +206,7 @@ export interface Board {
 }
 
 export interface Config {
+  layout?: "notes" | "canvas";
   theme: ThemeName;
   colColors: Record<ColumnKey, string>;
   tagColors: Record<string, string>;

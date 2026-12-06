@@ -1,3 +1,16 @@
+# 2.1.0 — a notebook first, a canvas when you want one
+
+- Added a default three-pane folders → notes list → reader/editor workspace. Phones navigate between these panes instead of squeezing a desktop layout into the viewport. Notes/Canvas buttons retain the same underlying board, typed blocks and connections; the chosen view is saved.
+- Folders can be created, renamed, reordered by drag or menu, deleted to Trash and restored. Deleting a folder retains its notes in Unfiled. Notes can be reordered by drag, menu or Alt+arrows, moved between folders, duplicated and deleted/recovered. Hover/focus reveals note actions and a separate delete icon; touch layouts always expose them.
+- Read and Edit modes, formatted/raw source views, autosave, in-note Find, fullscreen reading/editing, print and every original block editor remain available. Raw editing handles text/headings/code; tables, images, charts and graphs retain their original structured editors under Formatted. Metadata actions preserve tags, status, priority and due date.
+- Added customizable note/folder/view shortcuts alongside existing controls. Plain typing is not intercepted. Menus support keyboard navigation and meaningful phone filter labels.
+- Added a blank-canvas context menu: new note at pointer, fit notes, origin, nearest note, notes layout and settings. Restored standard OS/canvas cursors and visible text carets instead of replacing the pointer with custom artwork.
+- Replaced the Windows native menu/title frame with Vellum's own branded draggable title bar and minimize/maximize/restore/close controls. A narrowly scoped preload bridge keeps Node disabled, isolation/sandbox enabled and disallows arbitrary IPC. Normal window close waits for pending storage writes.
+- Android's native content viewport now reserves system bars, display cutouts and IME insets, including Android15 edge-to-edge behavior. CSS safe areas, viewport-fit and constrained modal bounds are included as an additional browser/PWA safeguard.
+- Moved the real workspace to IndexedDB, retaining demo isolation. Legacy localStorage board/config snapshots migrate transactionally before removal. Corrupt legacy settings do not discard migrated notes. Pending save failures are surfaced; backups remain essential. The usage panel reports serialized notebook data and browser-provided origin usage/quota, with a persistence request—not a fictitious fixed5MB allowance or unlimited-device-space claim.
+- Backups retain folders, membership and list order. Merge remaps colliding folder/task/edge ids and preserves existing connections. Actual notebook/canvas/content screenshots were refreshed.
+- Built fresh2.1.0 Windows NSIS and Android APK artifacts, including the previous interaction sounds and original CC0 soundtrack. Android versionCode3; its preview signing certificate matches the supplied2.0.1 APK. Windows remains unsigned and Android remains development-signed. Physical-target installation/upgrade/safe-area tests are still needed.
+
 # Interaction audio & Between the Margins 404
 
 - Added quiet, original Web Audio click/selection/open/close/theme earcons across the website and browser app. No hover or typing sounds. Website header and app toolbar offer a persistent UI-sound mute control; keyboard activation is supported.

@@ -1,5 +1,5 @@
 import { printDocument } from "@/lib/platform";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Pencil, Printer, Search, Tag as TagIcon } from "lucide-react";
 import { Modal } from "./Modal";
 import type { Task } from "@/types/board";
@@ -31,6 +31,7 @@ interface TaskViewModalProps {
 }
 
 export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewModalProps) => {
+  const [raw, setRaw] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onPrint = (event: KeyboardEvent) => {
@@ -53,7 +54,14 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
       baseWidth={640}
       fullscreen
       contentRef={contentRef}
-      headerActions={<TaskFind rootRef={contentRef} />}
+      headerActions={
+        <>
+          <button className="btn-ghost" aria-pressed={raw} onClick={() => setRaw((v) => !v)}>
+            {raw ? "Formatted" : "Raw"}
+          </button>
+          <TaskFind rootRef={contentRef} />
+        </>
+      }
       footer={
         <>
           {!demo && (
@@ -121,7 +129,21 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
 
         {task.blocks?.length ? (
           <div className="rounded-xl border border-border bg-elevated p-4">
-            <BlockStackView blocks={task.blocks} />
+            {raw ? (
+              <div className="nb-source-read">
+                {task.blocks.map((b) => (
+                  <pre key={b.id}>
+                    {b.type === "text" || b.type === "heading"
+                      ? b.text
+                      : b.type === "code"
+                        ? b.code
+                        : JSON.stringify(b, null, 2)}
+                  </pre>
+                ))}
+              </div>
+            ) : (
+              <BlockStackView blocks={task.blocks} />
+            )}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Nothing in this task yet.</p>

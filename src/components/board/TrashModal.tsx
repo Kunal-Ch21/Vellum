@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { Modal } from "./Modal";
-import type { Task } from "@/types/board";
+import type { Folder, Task } from "@/types/board";
 import { COLUMNS } from "@/types/board";
 import { priorityBadgeClass } from "@/lib/board-helpers";
 
 interface TrashModalProps {
   tasks: Task[];
+  folders?: Folder[];
+  onRestoreFolder?: (id: string) => void;
   onRestore: (ids: string[]) => void;
   onPurge: (ids: string[]) => void;
   onClose: () => void;
@@ -14,7 +16,14 @@ interface TrashModalProps {
 
 const label = (status: string) => COLUMNS.find((c) => c.key === status)?.label ?? status;
 
-export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalProps) => {
+export const TrashModal = ({
+  tasks,
+  folders = [],
+  onRestoreFolder,
+  onRestore,
+  onPurge,
+  onClose,
+}: TrashModalProps) => {
   const [selected, setSelected] = useState<string[]>([]);
 
   const toggle = (id: string) =>
@@ -57,6 +66,26 @@ export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalPro
         </>
       }
     >
+      {folders.length > 0 && (
+        <section className="mb-4 flex flex-col gap-2">
+          <h3 className="font-semibold">Deleted folders</h3>
+          {folders.map((f) => (
+            <div
+              key={f.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-border p-3"
+            >
+              <span>{f.name}</span>
+              <button className="btn-ghost" onClick={() => onRestoreFolder?.(f.id)}>
+                <RotateCcw size={15} />
+                Restore folder
+              </button>
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            Folder notes were kept in Unfiled. Notes moved elsewhere stay where you put them.
+          </p>
+        </section>
+      )}
       {tasks.length ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
@@ -69,7 +98,10 @@ export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalPro
               />
               Select all
             </label>
-            <button className="text-xs font-semibold text-primary" onClick={() => onPurge(tasks.map((t) => t.id))}>
+            <button
+              className="text-xs font-semibold text-primary"
+              onClick={() => onPurge(tasks.map((t) => t.id))}
+            >
               Empty trash
             </button>
           </div>
@@ -78,7 +110,9 @@ export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalPro
             <label
               key={task.id}
               className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
-                selected.includes(task.id) ? "border-primary bg-primary-soft/60" : "border-border bg-elevated"
+                selected.includes(task.id)
+                  ? "border-primary bg-primary-soft/60"
+                  : "border-border bg-elevated"
               }`}
             >
               <input
@@ -98,7 +132,9 @@ export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalPro
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
                   {label(task.status)}
-                  {task.deletedAt ? ` · deleted ${new Date(task.deletedAt).toLocaleDateString()}` : ""}
+                  {task.deletedAt
+                    ? ` · deleted ${new Date(task.deletedAt).toLocaleDateString()}`
+                    : ""}
                 </span>
               </span>
             </label>
@@ -108,7 +144,9 @@ export const TrashModal = ({ tasks, onRestore, onPurge, onClose }: TrashModalPro
         <div className="grid place-items-center gap-2 py-12 text-center">
           <Trash2 size={28} className="text-muted-foreground" />
           <p className="text-sm font-semibold">Trash is empty</p>
-          <p className="text-xs text-muted-foreground">Deleted tasks land here so you can restore them.</p>
+          <p className="text-xs text-muted-foreground">
+            Deleted tasks land here so you can restore them.
+          </p>
         </div>
       )}
     </Modal>

@@ -55,7 +55,7 @@ try {
   await expect(f.locator(".site-theme")).toBeEnabled();
   await f.locator(".site-theme").click();
   await frame.evaluate(() => location.assign("/app"));
-  await expect(f.locator(".react-flow")).toBeVisible();
+  await expect(f.locator(".notebook")).toBeVisible();
   await expect(f.locator(".liquid-theme-sheet")).toHaveCount(0);
   assert.deepEqual(errors, []);
   console.log(

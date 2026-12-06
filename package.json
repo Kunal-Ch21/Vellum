@@ -27,7 +27,8 @@
     "test:interactions": "node scripts/interaction-test.mjs",
     "test:motion": "node scripts/motion-test.mjs && node scripts/preview-motion-test.mjs",
     "test:gallery": "node scripts/gallery-test.mjs",
-    "test:audio": "node scripts/audio-test.mjs"
+    "test:audio": "node scripts/audio-test.mjs",
+    "test:notebook": "node scripts/notebook-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -115,7 +116,7 @@
     "vite": "8.1.5",
     "vitest": "^4.1.10"
   },
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "A local-first visual notebook for connected ideas, tasks, and data.",
   "author": "KUNAL CHERALA",
   "main": "desktop/main.cjs",
@@ -130,6 +131,7 @@
     "files": [
       "native-web/**/*",
       "main.cjs",
+      "preload.cjs",
       "icon-512.png",
       "package.json",
       "!node_modules/**/*",

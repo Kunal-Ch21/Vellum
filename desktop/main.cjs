@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu } = require("electron");
+const { app, BrowserWindow, shell, dialog, Menu, ipcMain } = require("electron");
 const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path");
@@ -60,14 +60,40 @@ app.whenReady().then(() => {
       minWidth: 700,
       minHeight: 500,
       title: "Vellum",
+      frame: false,
+      autoHideMenuBar: true,
       icon: path.join(__dirname, "icon-512.png"),
       backgroundColor: "#f4f7fa",
       show: false,
-      webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+      webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
     });
     const origin = "http://127.0.0.1:45873";
     mainWindow.loadURL(origin + "/app");
     mainWindow.once("ready-to-show", () => mainWindow.show());
+    mainWindow.on("maximize", () => mainWindow.webContents.send("vellum-window-state", true));
+    mainWindow.on("unmaximize", () => mainWindow.webContents.send("vellum-window-state", false));
+    let closing = false;
+    mainWindow.on("close", async (event) => {
+      if (closing) return;
+      event.preventDefault();
+      try {
+        await mainWindow.webContents.executeJavaScript(
+          "window.vellumFlush ? window.vellumFlush() : Promise.resolve()",
+        );
+        closing = true;
+        mainWindow.close();
+      } catch {
+        dialog.showErrorBox(
+          "Your latest changes could not be saved",
+          "Please export a backup before closing Vellum.",
+        );
+      }
+    });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       external(url);
       return { action: "deny" };
@@ -97,33 +123,22 @@ app.whenReady().then(() => {
     app.quit();
   });
   server.listen(45873, "127.0.0.1", createWindow);
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { label: "Vellum", submenu: [{ role: "about" }, { type: "separator" }, { role: "quit" }] },
-      {
-        label: "Edit",
-        submenu: [
-          { role: "undo" },
-          { role: "redo" },
-          { type: "separator" },
-          { role: "cut" },
-          { role: "copy" },
-          { role: "paste" },
-          { role: "selectAll" },
-        ],
-      },
-      {
-        label: "View",
-        submenu: [
-          { role: "reload" },
-          { role: "resetZoom" },
-          { role: "zoomIn" },
-          { role: "zoomOut" },
-          { role: "togglefullscreen" },
-        ],
-      },
-    ]),
-  );
+  Menu.setApplicationMenu(null);
+  ipcMain.handle("vellum-window", (event, action) => {
+    if (
+      event.sender !== mainWindow.webContents ||
+      !event.senderFrame ||
+      event.senderFrame.url !== "http://127.0.0.1:45873/app"
+    )
+      throw new Error("Untrusted window");
+    if (action === "minimize") mainWindow.minimize();
+    else if (action === "maximize") {
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+    } else if (action === "close") mainWindow.close();
+    else if (action === "state") return mainWindow.isMaximized();
+    else throw new Error("Unsupported window action");
+  });
 });
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();

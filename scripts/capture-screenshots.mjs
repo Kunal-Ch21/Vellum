@@ -1,3 +1,4 @@
+import { writeWorkspace } from "./workspace-test-helpers.mjs";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -12,11 +13,31 @@ try {
     reducedMotion: "reduce",
   });
   await page.goto(root + "/app");
-  await page.evaluate(
-    (board) => localStorage.setItem("kanban:v6", JSON.stringify(board)),
-    DEMO_BOARD,
-  );
+  await expect(page.locator(".notebook")).toBeVisible();
+  await writeWorkspace(page, {
+    ...DEMO_BOARD,
+    folders: [
+      { id: "ideas", name: "Ideas & possibilities" },
+      { id: "research", name: "The reading room" },
+      { id: "personal", name: "Everyday" },
+    ],
+    tasks: Object.fromEntries(
+      Object.entries(DEMO_BOARD.tasks).map(([id, t]) => [
+        id,
+        { ...t, folderId: id === "reading" ? "research" : id === "weekend" ? "personal" : "ideas" },
+      ]),
+    ),
+  });
   await page.reload();
+  await expect(page.locator(".nb-note")).toHaveCount(5);
+  await page
+    .locator(".nb-note")
+    .filter({ hasText: "Notes from the reading corner" })
+    .locator(".nb-note-open")
+    .click();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: "public/screenshots/notebook.png" });
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(page.locator(".react-flow__node")).toHaveCount(5);
   await page.waitForTimeout(900);
   await page.screenshot({ path: "public/screenshots/canvas.png" });

@@ -1,3 +1,4 @@
+import { RawNote } from "./Notebook";
 import { useMemo, useRef, useState } from "react";
 import {
   AlertDialog,
@@ -39,6 +40,7 @@ export const TaskModal = ({
   onSave,
   onClose,
 }: TaskModalProps) => {
+  const [raw, setRaw] = useState(false);
   const [title, setTitle] = useState(task?.title ?? "");
   const [blocks, setBlocks] = useState<Block[]>(() => normalizeBlocks(task?.blocks));
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "medium");
@@ -93,8 +95,16 @@ export const TaskModal = ({
       onClose={requestClose}
       closeOnEscape={false}
       baseWidth={620}
+      fullscreen
       contentRef={contentRef}
-      headerActions={<TaskFind rootRef={contentRef} />}
+      headerActions={
+        <>
+          <button className="btn-ghost" aria-pressed={raw} onClick={() => setRaw((v) => !v)}>
+            {raw ? "Formatted" : "Raw"}
+          </button>
+          <TaskFind rootRef={contentRef} />
+        </>
+      }
       footer={
         <>
           <button className="btn-ghost" onClick={requestClose}>
@@ -130,7 +140,24 @@ export const TaskModal = ({
               (Ctrl+Enter for text, images, tables, charts, graphs)
             </span>
           </span>
-          <BlockStackEditor blocks={blocks} onChange={setBlocks} />
+          {raw ? (
+            <RawNote
+              task={{
+                id: task?.id ?? "draft",
+                title,
+                blocks,
+                priority,
+                due,
+                status,
+                tags,
+                deleted: false,
+                deletedAt: null,
+              }}
+              onChange={setBlocks}
+            />
+          ) : (
+            <BlockStackEditor blocks={blocks} onChange={setBlocks} />
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">

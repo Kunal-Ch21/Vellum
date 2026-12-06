@@ -1,3 +1,4 @@
+import { normalizeNotebook } from "./notebook";
 import { searchTask } from "./search";
 import { DEFAULT_SHORTCUTS, normalizeShortcuts } from "./shortcuts";
 import type { Board, BoardEdge, ColumnKey, Config, Priority, Task } from "@/types/board";
@@ -12,6 +13,7 @@ export const DEFAULT_BOARD: Board = {
 };
 
 export const DEFAULT_CONFIG: Config = {
+  layout: "notes",
   theme: "light",
   colColors: {
     todo: "#5b8def",
@@ -182,10 +184,7 @@ const HANDLE_SIDES = ["top", "right", "bottom", "left"] as const;
 const EDGE_SIDES = new Set(HANDLE_SIDES.flatMap((s) => [`s-${s}`, `t-${s}`]));
 
 /** Rebuilds a validated, deduplicated edge list from raw saved data. */
-export const normalizeEdges = (
-  raw: unknown,
-  tasks: Record<string, Task>,
-): BoardEdge[] => {
+export const normalizeEdges = (raw: unknown, tasks: Record<string, Task>): BoardEdge[] => {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const edges: NonNullable<Board["edges"]> = [];
@@ -221,6 +220,11 @@ export const normalizeBoard = (raw: unknown): Board => {
     if (!task) return;
     tasks[id] = {
       id,
+      folderId: typeof task.folderId === "string" ? task.folderId : null,
+      previousFolderId:
+        typeof task.previousFolderId === "string" ? task.previousFolderId : undefined,
+      createdAt: typeof task.createdAt === "number" ? task.createdAt : undefined,
+      updatedAt: typeof task.updatedAt === "number" ? task.updatedAt : undefined,
       title: task.title ?? "Untitled",
       blocks: normalizeBlocks(task.blocks, typeof task.desc === "string" ? task.desc : ""),
       priority: (task.priority as Priority) ?? "medium",
@@ -254,6 +258,7 @@ export const normalizeBoard = (raw: unknown): Board => {
     columns: { todo: pick("todo"), inprogress: pick("inprogress"), done: pick("done") },
     tasks,
     edges: normalizeEdges(b.edges, tasks),
+    ...normalizeNotebook(b, tasks),
   };
 };
 
@@ -264,6 +269,7 @@ export const normalizeConfig = (raw: unknown): Config => {
   const theme = typeof c.theme === "string" && ids.includes(c.theme) ? c.theme : "light";
   return {
     theme,
+    layout: c.layout === "canvas" ? "canvas" : "notes",
     colColors: { ...DEFAULT_CONFIG.colColors, ...(c.colColors ?? {}) },
     tagColors: c.tagColors ?? {},
     tagTextColors: c.tagTextColors ?? {},

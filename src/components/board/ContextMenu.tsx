@@ -36,7 +36,27 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
     const close = (e: Event) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Tab") {
+        if (e.key === "Escape") e.preventDefault();
+        onClose();
+        return;
+      }
+      if (["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        const buttons = [
+          ...ref.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+        ];
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? buttons.length - 1
+              : (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+      }
+    };
     const t = window.setTimeout(() => {
       document.addEventListener("mousedown", close);
       document.addEventListener("touchstart", close);
@@ -55,7 +75,15 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
   return (
     <div
       ref={ref}
-      style={{ left: pos.left, top: pos.top }}
+      role="menu"
+      aria-label={heading ?? "Actions"}
+      style={{
+        left: pos.left,
+        top: pos.top,
+        maxHeight: "calc(100dvh - 32px)",
+        maxWidth: "calc(100vw - 16px)",
+        overflowY: "auto",
+      }}
       className="fixed z-[60] min-w-44 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float animate-slide-down"
     >
       {heading ? (
@@ -66,6 +94,7 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
       {items.map((item) => (
         <button
           key={item.key}
+          role="menuitem"
           disabled={item.disabled}
           onClick={() => {
             item.onSelect();

@@ -1,3 +1,4 @@
+import { readWorkspace, writeWorkspace } from "./workspace-test-helpers.mjs";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
@@ -13,8 +14,13 @@ const page = await context.newPage(),
   errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await mkdir("test-results", { recursive: true });
+async function navigate(...args) {
+  await page.evaluate(() => window.vellumFlush?.()).catch(() => {});
+  return page.goto(...args);
+}
+
 try {
-  await page.goto(root);
+  await navigate(root);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Big ideas.A little room.");
   await page.getByRole("button", { name: "Illuminate Notes icon" }).click();
   await expect(page.getByRole("button", { name: "Illuminate Notes icon" })).toHaveAttribute(
@@ -48,7 +54,9 @@ try {
   await frame.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: "Reset sample board" }).click();
   await expect(frame.locator(".react-flow__node")).toHaveCount(5);
-  await page.goto(root + "/app");
+  await navigate(root + "/app");
+  await expect(page.locator(".notebook")).toBeVisible();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(page.locator(".react-flow__node")).toHaveCount(0);
   await page.getByTitle("Add new task", { exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -59,15 +67,13 @@ try {
     page.getByRole("button", { name: "A real private note", exact: true }),
   ).toBeVisible();
   await page.waitForTimeout(500);
+  await page.evaluate(() => window.vellumFlush());
   await page.reload();
   await expect(page.locator(".react-flow__node")).toHaveCount(1);
   // Full feature regression belongs in /app, not the restricted playground.
-  const privateBoard = await page.evaluate(() => localStorage.getItem("kanban:v6"));
-  await page.evaluate(
-    (board) => localStorage.setItem("kanban:v6", JSON.stringify(board)),
-    DEMO_BOARD,
-  );
-  await page.goto(root + "/app");
+  const privateBoard = await readWorkspace(page);
+  await writeWorkspace(page, DEMO_BOARD);
+  await navigate(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(5);
   await page.waitForTimeout(700);
   await page.getByRole("button", { name: "A little room for big ideas", exact: true }).click();
@@ -93,12 +99,12 @@ try {
   await handle.focus();
   await page.keyboard.press("Shift+ArrowRight");
   await page.waitForTimeout(450);
-  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kanban:v6")));
+  let saved = await readWorkspace(page);
   assert.equal(saved.tasks.weekend.width, 310);
   await handle.focus();
   await page.keyboard.press("Shift+ArrowDown");
   await page.waitForTimeout(450);
-  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kanban:v6")));
+  saved = await readWorkspace(page);
   assert.equal(saved.tasks.weekend.height, 255);
   await page.getByRole("button", { name: "Find nearest task", exact: true }).click();
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
@@ -113,8 +119,8 @@ try {
   assert.equal(backup.version, "v6");
   assert.equal(Object.keys(backup.board.tasks).length, 5);
   assert.equal(backup.board.edges.length, 4);
-  await page.evaluate((data) => localStorage.setItem("kanban:v6", data), privateBoard);
-  await page.goto(root + "/app");
+  await writeWorkspace(page, privateBoard);
+  await navigate(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(1);
   // The file picker is tested through its actual input, without an OS dialog.
   const inputs = page.locator("input[type=file]");
@@ -129,7 +135,8 @@ try {
     .getByRole("button", { name: "Merge tasks", exact: true })
     .click();
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
-  await page.goto(root + "/app");
+  await page.evaluate(() => window.vellumFlush?.());
+  await navigate(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page
     .locator(".react-flow__node")
@@ -142,16 +149,16 @@ try {
   await page.getByRole("button", { name: "Restore (1)", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
-  await page.goto(root + "/404");
+  await navigate(root + "/404");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("A little off the page.");
   await page.getByRole("button", { name: "Send a signal", exact: true }).click();
   await expect(page.locator(".signal-response")).toContainText("Signal received");
   await page.screenshot({ path: "test-results/404-desktop.png" });
-  await page.goto(root + "/not-a-real-page");
+  await navigate(root + "/not-a-real-page");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("A little off the page.");
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(root);
+    await navigate(root);
     await expect(page.locator(".site-header")).toBeVisible();
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -165,7 +172,8 @@ try {
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(root + "/app");
+  await page.evaluate(() => window.vellumFlush?.());
+  await navigate(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page.getByTitle("Add new task", { exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -173,7 +181,7 @@ try {
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391);
   await page.screenshot({ path: "test-results/app-mobile.png" });
   await page.keyboard.press("Escape");
-  await page.goto(root);
+  await navigate(root);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "test-results/home-desktop.png", fullPage: true });
   const manifestResponse = await page.request.get(root + "/downloads/releases.json");

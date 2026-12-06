@@ -78,7 +78,7 @@ try {
   await page.getByRole("button", { name: "Play soundtrack", exact: true }).click();
   await expect.poll(() => audio.evaluate((a) => a.paused)).toBe(false);
   await page.goto("http://localhost:3100/app");
-  await expect(page.locator(".react-flow")).toBeVisible();
+  await expect(page.locator(".notebook")).toBeVisible();
   await expect(page.locator("audio")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enable UI sounds", exact: true })).toBeVisible();
   const result = await page.request.get("http://localhost:3100/some-lost-page");

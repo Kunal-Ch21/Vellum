@@ -1,3 +1,5 @@
+import { isDemo as isDemoStorage } from "@/lib/demo-board";
+import { deleteFolder as changeFolder, moveNote, notebookOrder, shiftItem } from "@/lib/notebook";
 import { saveExport } from "@/lib/platform";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Board, BoardEdge, ColumnKey, Config, Tag, Task, ThemeName } from "@/types/board";
@@ -24,9 +26,23 @@ export const useBoardStore = () => {
 
   useEffect(() => {
     // Give tasks saved before the canvas era a tidy starting position.
-    setBoard(layoutCanvasPositions(storage.loadBoard() ?? DEFAULT_BOARD));
-    setConfig(storage.loadConfig() ?? DEFAULT_CONFIG);
-    setIsLoaded(true);
+    let alive = true;
+    const load = () => {
+      if (!alive) return;
+      const b = layoutCanvasPositions(storage.loadBoard() ?? DEFAULT_BOARD),
+        c = storage.loadConfig() ?? DEFAULT_CONFIG;
+      boardRef.current = b;
+      configRef.current = c;
+      setBoard(b);
+      setConfig(c);
+      setIsLoaded(true);
+    };
+    if (typeof indexedDB === "undefined" || isDemoStorage()) load();
+    else void storage.initialize().then(load);
+    return () => {
+      alive = false;
+      storage.flush();
+    };
   }, []);
 
   const saveBoard = useCallback((next: Board) => {
@@ -116,8 +132,19 @@ export const useBoardStore = () => {
       const id = generateTaskId();
       updateBoard((b) => ({
         ...b,
-        tasks: { ...b.tasks, [id]: { ...data, id, deleted: false, deletedAt: null } },
+        tasks: {
+          ...b.tasks,
+          [id]: {
+            ...data,
+            id,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            deleted: false,
+            deletedAt: null,
+          },
+        },
         columns: { ...b.columns, [data.status]: [...b.columns[data.status], id] },
+        noteOrder: [id, ...notebookOrder(b)],
       }));
       return id;
     },
@@ -140,7 +167,10 @@ export const useBoardStore = () => {
         return {
           ...b,
           columns,
-          tasks: { ...b.tasks, [taskId]: { ...existing, ...updates, status: nextStatus } },
+          tasks: {
+            ...b.tasks,
+            [taskId]: { ...existing, ...updates, updatedAt: Date.now(), status: nextStatus },
+          },
         };
       });
     },
@@ -425,7 +455,51 @@ export const useBoardStore = () => {
     [saveBoard, saveConfig],
   );
 
+  const setLayout = (layout: "notes" | "canvas") => saveConfig({ ...configRef.current, layout });
+  const addFolder = (name: string) => {
+    const id = crypto.randomUUID();
+    updateBoard((b) => ({
+      ...b,
+      folders: [...(b.folders ?? []), { id, name: name.trim().slice(0, 100) || "Untitled folder" }],
+    }));
+    return id;
+  };
+  const renameFolder = (id: string, name: string) => {
+    if (name.trim())
+      updateBoard((b) => ({
+        ...b,
+        folders: (b.folders ?? []).map((f) =>
+          f.id === id ? { ...f, name: name.trim().slice(0, 100) } : f,
+        ),
+      }));
+  };
+  const removeFolder = (id: string) => updateBoard((b) => changeFolder(b, id));
+  const restoreFolder = (id: string) => updateBoard((b) => changeFolder(b, id, false));
+  const reorderFolder = (id: string, target: string) =>
+    updateBoard((b) => {
+      const ids = (b.folders ?? []).map((f) => f.id);
+      const next = shiftItem(ids, id, target);
+      return { ...b, folders: next.map((k) => b.folders!.find((f) => f.id === k)!) };
+    });
+  const moveToFolder = (id: string, folderId: string | null) =>
+    updateBoard((b) => {
+      const next = moveNote(b, id, folderId);
+      return {
+        ...next,
+        tasks: { ...next.tasks, [id]: { ...next.tasks[id]!, previousFolderId: undefined } },
+      };
+    });
+  const reorderNote = (id: string, target: string) =>
+    updateBoard((b) => ({ ...b, noteOrder: shiftItem(notebookOrder(b), id, target) }));
   return {
+    setLayout,
+    addFolder,
+    renameFolder,
+    removeFolder,
+    restoreFolder,
+    reorderFolder,
+    moveToFolder,
+    reorderNote,
     board,
     config,
     allTags,

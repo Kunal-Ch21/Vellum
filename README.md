@@ -1,3 +1,5 @@
+> **2.1.0 update:** the default workspace is now folders → notes → editor, with Canvas as an optional view. Includes custom desktop chrome, Android system/keyboard insets, folder/note organization, read/edit + formatted/raw modes and IndexedDB migration. See [UPDATE-2.1.md](UPDATE-2.1.md) for installation, shortcuts and deployment.
+
 > **2.0.1 update:** see [CHANGELOG.md](CHANGELOG.md) for the guided playground, non-nesting iframe, animated identity, site-wide hover tiles, interactive website, and installer compression changes.
 
 # Vellum — connected notes, tasks, and data
@@ -35,7 +37,7 @@ The uploaded app is the implementation baseline. Its canvas, task types, calcula
 - Spreadsheet formulas, cell selection, column types, variables and sliders; all ten chart kinds: bar, horizontal bar, line, area, step, scatter, pie, donut, radar, radial.
 - Graph functions, points from tables, variables, derivatives/second derivatives and derivative orders, key points, shaded integrals, graph sizing and view controls.
 - Three built-in themes, backgrounds/cropping, custom shortcuts, JSON backup download, merge/replace import with validation, Trash selection/restore/permanent removal, undo feedback.
-- Existing `kanban:v6` board and `kanban:cfg:v2` config storage keys and v6 JSON import/export compatibility.
+- Automatic migration of legacy `kanban:v6` board and `kanban:cfg:v2` config from localStorage into IndexedDB, with v6 JSON import/export compatibility.
 
 No original product feature was intentionally removed. The hosting-only TanStack Start/Lovable server scaffolding was replaced with a static Vite + TanStack Router entry so the **same client app can be bundled offline** for Electron and Capacitor. This app did not use remote server functions for its workspace features. This is not the earlier Tiptap/VLM Vellum implementation; it does not claim that older, unrelated export set.
 

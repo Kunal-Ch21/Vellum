@@ -123,7 +123,7 @@ const features = [
   {
     icon: Move,
     title: "Room to think sideways.",
-    text: "An open canvas, not another rigid list. Move and resize cards, then zoom out to find your bearings.",
+    text: "Start with folders, a notes list and a quiet editor. Switch to Canvas to move, resize and connect your ideas whenever you like.",
     n: "01",
   },
   {
@@ -167,8 +167,8 @@ export function Home() {
   }, []);
   const shots = {
     canvas: {
-      src: "/screenshots/canvas.png",
-      label: "THE CONNECTED CANVAS",
+      src: "/screenshots/notebook.png",
+      label: "YOUR NOTES, BEAUTIFULLY ORGANIZED",
       caption: "Your thoughts, with a little more breathing room.",
     },
     notes: {
@@ -219,8 +219,8 @@ export function Home() {
             </h1>
             <p className="hero-description">
               Some thoughts don’t fit in a list.
-              <br />
-              Give your notes, tasks, and curious little connections a canvas of their own.
+              <br />A quiet home for notes, folders, and curious little connections. A canvas when
+              you want one.
             </p>
             <div className="hero-ctas">
               <a className="site-button primary" href="#download">
@@ -291,7 +291,7 @@ export function Home() {
               </div>
               <span>vellum / your space to think</span>
               <a href="/app">
-                Open your canvas <ArrowUpRight size={13} />
+                Open your notebook <ArrowUpRight size={13} />
               </a>
             </div>
             <img
@@ -612,7 +612,7 @@ export function Home() {
                 <br />
                 Take Vellum with you.
               </h2>
-              <p>The same canvas. A place on your device.</p>
+              <p>Your notebook and canvas. A place on your device.</p>
             </div>
             <ReleaseDownloads />
             <div className="web-alternative">

@@ -1,3 +1,4 @@
+import { normalizeNotebook } from "./notebook";
 import type { Board, BoardEdge, ColumnKey, Config, Priority, Tag, Task } from "@/types/board";
 import { DEFAULT_CONFIG, generateEdgeId, getContrastColor } from "./board-helpers";
 import { normalizeBlocks } from "./blocks";
@@ -176,6 +177,11 @@ export const validateImport = (text: string): ImportResult => {
     });
 
     tasks[id] = {
+      ...(typeof t.height === "number" && t.height > 0 ? { height: t.height } : {}),
+      folderId: typeof t.folderId === "string" ? t.folderId : null,
+      previousFolderId: typeof t.previousFolderId === "string" ? t.previousFolderId : undefined,
+      createdAt: typeof t.createdAt === "number" ? t.createdAt : undefined,
+      updatedAt: typeof t.updatedAt === "number" ? t.updatedAt : undefined,
       id,
       title,
       blocks: normalizeBlocks((t as { blocks?: unknown }).blocks, legacyDesc),
@@ -230,7 +236,10 @@ export const validateImport = (text: string): ImportResult => {
           lineOfLiteral(text, id),
           `ValueError: task '${id}' is listed in '${key}' but marked '${task.status}' — using '${key}'`,
         );
-        tasks[id] = { ...task, status: key };
+        tasks[id] = {
+          ...task,
+          status: key,
+        };
       }
       placed.add(id);
       columns[key].push(id);
@@ -248,7 +257,14 @@ export const validateImport = (text: string): ImportResult => {
   const edges: BoardEdge[] = [];
   const seenEdges = new Set<string>();
   const EDGE_HANDLE_SIDES = new Set([
-    "s-top", "s-right", "s-bottom", "s-left", "t-top", "t-right", "t-bottom", "t-left",
+    "s-top",
+    "s-right",
+    "s-bottom",
+    "s-left",
+    "t-top",
+    "t-right",
+    "t-bottom",
+    "t-left",
   ]);
   rawEdges.forEach((value) => {
     const e = value as Partial<BoardEdge> | null;
@@ -317,7 +333,13 @@ export const validateImport = (text: string): ImportResult => {
 
   return {
     ok: true,
-    board: { columnOrder: COL_KEYS, columns, tasks, edges },
+    board: {
+      columnOrder: COL_KEYS,
+      columns,
+      tasks,
+      edges,
+      ...normalizeNotebook(rawBoard as Partial<Board>, tasks),
+    },
     config,
     issues,
   };
