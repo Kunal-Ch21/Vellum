@@ -55,26 +55,24 @@ try {
     timeout: 5000,
   });
   await expect(p.locator(".theme-glyph")).toHaveClass(/is-sun/);
-  const hero = p.getByRole("button", { name: "Rearrange the idea constellation", exact: true });
-  await hero.hover();
+  const hero = p.getByRole("button", { name: "Illuminate Notes icon", exact: true });
   await hero.click();
-  await expect(hero).toHaveAttribute("data-turn", "1");
-  await p.waitForTimeout(1250);
-  const a = await p.locator(".constellation-art").evaluate((el) => getComputedStyle(el).transform);
+  await expect(hero).toHaveAttribute("aria-pressed", "true");
   await p.mouse.move(20, 800);
-  await p.waitForTimeout(500);
-  const c = await p.locator(".constellation-art").evaluate((el) => getComputedStyle(el).transform);
-  assert.equal(a, c, "pointer leave must never rotate or undo a clicked turn");
+  await expect(hero).toHaveAttribute("aria-pressed", "true");
+  await expect(p.locator(".constellation-art")).toHaveCSS("transform", "none");
   await hero.hover();
-  await p.waitForTimeout(500);
-  assert.equal(
-    await p.locator(".constellation-art").evaluate((el) => getComputedStyle(el).transform),
-    a,
-  );
-  await expect(hero).toHaveCSS("transform", "none");
+  await expect(p.locator(".constellation-art")).toHaveCSS("transform", "none");
   await hero.focus();
   await p.keyboard.press("Enter");
-  await expect(hero).toHaveAttribute("data-turn", "2");
+  await expect(hero).toHaveAttribute("aria-pressed", "true");
+  const connectors = await p
+    .locator(".idea-thread")
+    .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("d")));
+  assert.ok(
+    connectors.every((path) => path.includes("C")),
+    "every connector must be curved",
+  );
   await p.getByRole("button", { name: "Code", exact: true }).click();
   await expect(p.getByRole("button", { name: "Code", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -119,7 +117,7 @@ try {
   await p.screenshot({ path: "test-results/motion-mobile.png" });
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: curved liquid reveal in both directions, animation cleanup, blended glyph, stable click-only hero rotation on hover/leave and keyboard, logo, reduced motion, no-API fallback, mobile bounds.",
+    "PASS: curved liquid reveal in both directions, animation cleanup, blended glyph, stationary hero with clickable glowing icons and curved connectors, logo, reduced motion, no-API fallback, mobile bounds.",
   );
 } finally {
   await b.close();

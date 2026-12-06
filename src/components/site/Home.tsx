@@ -1,3 +1,4 @@
+import { IdeaConstellation } from "./IdeaConstellation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -23,6 +24,7 @@ import {
   MousePointer2,
   Command,
   ChevronRight,
+  X,
   ExternalLink,
 } from "lucide-react";
 import { LogoMark } from "./LogoMark";
@@ -147,13 +149,21 @@ export function Home() {
   const [live, setLive] = useState(false),
     [demoKey, setDemoKey] = useState(0),
     [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs">("canvas");
-  const [orbit, setOrbit] = useState(0),
-    [faq, setFaq] = useState<number | null>(0);
+  const [faq, setFaq] = useState<number | null>(0);
   const lightbox = useRef<HTMLDialogElement>(null);
+  const shotTrigger = useRef<HTMLImageElement>(null);
   const [step, setStep] = useState(0);
+  const shotOrder = ["canvas", "notes", "graphs"] as const;
+  const changeShot = (direction: number) =>
+    setActiveShot((current) => shotOrder[(shotOrder.indexOf(current) + direction + 3) % 3]!);
+  const openGallery = () => {
+    lightbox.current?.showModal();
+    document.documentElement.classList.add("gallery-open");
+  };
   const iframe = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     document.title = "Vellum — A little room for big ideas";
+    return () => document.documentElement.classList.remove("gallery-open");
   }, []);
   const shots = {
     canvas: {
@@ -226,164 +236,7 @@ export function Home() {
               No account. No noise. Just your next idea.
             </p>
           </div>
-          <div className="hero-art">
-            <div className="art-coordinate">01 / A SMALL UNIVERSE OF IDEAS</div>
-            <div className="orbit-guide orbit-one" />
-            <div className="orbit-guide orbit-two" />
-            <button
-              className="idea-orbit"
-              onClick={() => setOrbit((value) => value + 1)}
-              aria-label="Rearrange the idea constellation"
-              style={{ "--turn": `${orbit * 90}deg` } as React.CSSProperties}
-              data-turn={orbit}
-            >
-              <svg className="constellation-art" viewBox="0 0 500 460" aria-hidden="true">
-                <defs>
-                  <linearGradient id="ideaGradient" x2="1" y2="1">
-                    <stop stopColor="#e5f2e7" />
-                    <stop offset="1" stopColor="#acd8cc" />
-                  </linearGradient>
-                  <filter id="ideaShadow">
-                    <feDropShadow
-                      dy="12"
-                      stdDeviation="12"
-                      floodColor="#176c5e"
-                      floodOpacity=".12"
-                    />
-                  </filter>
-                </defs>
-                <path
-                  d="M250 215 99 122M250 215 391 105M250 215 405 323M250 215 129 354"
-                  stroke="#91b9ad"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 6"
-                />
-                <g filter="url(#ideaShadow)">
-                  <rect
-                    x="174"
-                    y="143"
-                    width="156"
-                    height="156"
-                    rx="39"
-                    fill="url(#ideaGradient)"
-                    stroke="#fff"
-                    strokeWidth="2"
-                    transform="rotate(-11 250 220)"
-                  />
-                  <g transform="translate(207 172) scale(1.35)">
-                    <path className="mark-leaf left" d="m14 17 12 2 12 27-10 4Z" fill="#226c5c" />
-                    <path
-                      className="mark-leaf right"
-                      d="m32 48-7-15 12-18 15-2-15 34Z"
-                      fill="#438e73"
-                    />
-                    <path d="m32 48 5-1 15-34-11 8Z" fill="#85bfa1" />
-                  </g>
-                  <circle cx="288" cy="258" r="8" fill="#c98457" />
-                </g>
-                <g className="orbit-nodes">
-                  <rect
-                    x="54"
-                    y="76"
-                    width="93"
-                    height="93"
-                    rx="23"
-                    fill="#fffdf8"
-                    stroke="#dfdfd2"
-                    transform="rotate(9 100 122)"
-                  />
-                  <path
-                    d="M78 106h42m-42 11h34m-34 11h38m-38 11h22"
-                    stroke="#b58a60"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <rect
-                    x="347"
-                    y="59"
-                    width="90"
-                    height="90"
-                    rx="22"
-                    fill="#f2f8f0"
-                    stroke="#d4e3d5"
-                    transform="rotate(-8 392 104)"
-                  />
-                  <path
-                    d="m370 115 14-20 14 12 15-23"
-                    fill="none"
-                    stroke="#4c947e"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <rect
-                    x="360"
-                    y="281"
-                    width="91"
-                    height="91"
-                    rx="23"
-                    fill="#fff1e6"
-                    stroke="#ead9c6"
-                    transform="rotate(10 405 326)"
-                  />
-                  <path
-                    d="m384 324 13 13 24-29"
-                    fill="none"
-                    stroke="#bb784b"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <rect
-                    x="82"
-                    y="310"
-                    width="92"
-                    height="92"
-                    rx="23"
-                    fill="#edf4f4"
-                    stroke="#d2e1e0"
-                    transform="rotate(-10 128 355)"
-                  />
-                  <path
-                    d="m111 339-11 14 11 12m33-26 11 14-11 12m-11-30-10 40"
-                    fill="none"
-                    stroke="#518b8d"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                </g>
-                <circle cx="276" cy="52" r="4" fill="#d49c73" />
-                <circle cx="62" cy="254" r="4" fill="#82ae9b" />
-                <circle cx="309" cy="390" r="3" fill="#a2cabb" />
-              </svg>
-            </button>
-            <span className="art-label label-note">a note worth keeping</span>
-            <span className="art-label label-data">a pattern to explore</span>
-            <span className="art-label label-link">everything, connected.</span>
-            <p className="art-bottom">
-              <MousePointer2 size={12} />
-              click to follow a different thought
-            </p>
-            <div className="thought-selector" role="group" aria-label="Explore an idea">
-              {["Notes", "Data", "Tasks", "Code"].map((label, i) => (
-                <button
-                  key={label}
-                  aria-pressed={orbit % 4 === i}
-                  onClick={() => setOrbit((current) => current + ((i - (current % 4) + 4) % 4))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="thought-caption" aria-live="polite">
-              {
-                [
-                  "Catch a passing thought. Give it a home.",
-                  "A small observation. A pattern worth following.",
-                  "One little step closer to something good.",
-                  "An idea you can take apart and make your own.",
-                ][orbit % 4]
-              }
-            </p>
-          </div>
+          <IdeaConstellation />
           <a className="hero-scroll" href="#explore">
             SCROLL TO UNFOLD <ArrowDown size={13} />
           </a>
@@ -443,14 +296,15 @@ export function Home() {
             </div>
             <img
               key={activeShot}
-              onClick={() => lightbox.current?.showModal()}
+              ref={shotTrigger}
+              onClick={openGallery}
               role="button"
               tabIndex={0}
               aria-label="Enlarge app screenshot"
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  lightbox.current?.showModal();
+                  openGallery();
                 }
               }}
               src={shots[activeShot].src}
@@ -827,22 +681,71 @@ export function Home() {
         <dialog
           className="screenshot-lightbox"
           ref={lightbox}
+          aria-label="Vellum screenshot gallery"
+          onClose={() => {
+            document.documentElement.classList.remove("gallery-open");
+            shotTrigger.current?.focus({ preventScroll: true });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              e.stopPropagation();
+              changeShot(e.key === "ArrowRight" ? 1 : -1);
+            }
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget) lightbox.current?.close();
           }}
         >
-          <button
-            autoFocus
-            onClick={() => lightbox.current?.close()}
-            aria-label="Close enlarged screenshot"
-          >
-            Close <Minus size={17} />
-          </button>
-          <img
-            src={shots[activeShot].src}
-            alt={`Enlarged actual Vellum app: ${shots[activeShot].label}`}
-          />
-          <p>Actual Vellum app · {shots[activeShot].label}</p>
+          <header className="gallery-header">
+            <div>
+              <span className="site-eyebrow">A CLOSER LOOK</span>
+              <strong>{shots[activeShot].label}</strong>
+            </div>
+            <div className="gallery-actions">
+              <button onClick={() => changeShot(-1)} aria-label="Previous screenshot">
+                <ArrowRight className="arrow-previous" size={18} />
+              </button>
+              <span className="gallery-count">{shotOrder.indexOf(activeShot) + 1} / 3</span>
+              <button onClick={() => changeShot(1)} aria-label="Next screenshot">
+                <ArrowRight size={18} />
+              </button>
+              <button
+                autoFocus
+                onClick={() => lightbox.current?.close()}
+                aria-label="Close enlarged screenshot"
+              >
+                <X size={19} />
+              </button>
+            </div>
+          </header>
+          <div className="gallery-stage">
+            <img
+              src={shots[activeShot].src}
+              width="1440"
+              height="900"
+              alt={`Enlarged actual Vellum app: ${shots[activeShot].label}`}
+            />
+          </div>
+          <footer className="gallery-footer">
+            <p aria-live="polite">
+              {shots[activeShot].caption}
+              <span>Actual app capture · Use ← → to explore</span>
+            </p>
+            <div className="gallery-thumbnails" role="group" aria-label="Choose a screenshot">
+              {shotOrder.map((key, i) => (
+                <button
+                  key={key}
+                  aria-label={`View ${key} screenshot`}
+                  aria-pressed={activeShot === key}
+                  onClick={() => setActiveShot(key)}
+                >
+                  <img src={shots[key].src} alt="" width="72" height="45" />
+                  <span>0{i + 1}</span>
+                </button>
+              ))}
+            </div>
+          </footer>
         </dialog>
       </main>
     </SiteShell>

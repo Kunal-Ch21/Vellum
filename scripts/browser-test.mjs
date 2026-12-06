@@ -16,8 +16,12 @@ await mkdir("test-results", { recursive: true });
 try {
   await page.goto(root);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Big ideas.A little room.");
-  await page.getByRole("button", { name: "Rearrange the idea constellation" }).click();
-  await expect(page.locator(".idea-orbit")).toHaveAttribute("style", /90deg/);
+  await page.getByRole("button", { name: "Illuminate Notes icon" }).click();
+  await expect(page.getByRole("button", { name: "Illuminate Notes icon" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".constellation-art")).toHaveCSS("transform", "none");
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-site-theme", "dark");
   await page.reload();

@@ -1,3 +1,11 @@
+# Gallery placement & glowing constellation update
+
+- Explicitly centered the screenshot dialog in the viewport. The image has a bounded, centered `object-fit: contain` stage; fixed percentage-grid intrinsic image overflow that could push the image beneath the footer.
+- Viewer height now follows the capture aspect ratio on tall/mobile screens, while remaining bounded on short/landscape screens. Added previous/next controls, live slide count, thumbnails and arrow-key navigation. Escape restores focus even after the opener image has remounted, and scrolling unlocks on close.
+- Removed hero constellation rotation entirely. Each of the five actual icons is a keyboard-accessible button with a persistent selected glow. Satellite selections light only the matching curved connector; selecting Vellum illuminates all four.
+- Connections now use cubic Bézier curves, with subtle flowing highlights and a still reduced-motion state. No orbit or layout rotation occurs on click, hover or pointer exit.
+- Added `npm run test:gallery` for exact viewer centering, bounded images and reachable controls across seven screen sizes, plus gallery controls/focus and every icon's glow.
+
 # Website motion update
 
 - Organic light/dark transition enters from the upper-right and pours down the viewport with a curved edge. Native View Transitions are used in direct tabs; embedded previews and browsers without that API use an isolated static old-theme sheet with the same liquid geometry. This avoids an observed Chromium cross-origin iframe capture crash without disabling the preview animation.
