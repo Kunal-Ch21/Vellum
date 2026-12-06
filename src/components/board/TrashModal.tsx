@@ -7,6 +7,7 @@ import { priorityBadgeClass } from "@/lib/board-helpers";
 
 interface TrashModalProps {
   tasks: Task[];
+  allNotes?: Task[];
   folders?: Folder[];
   onRestoreFolder?: (id: string) => void;
   onRestore: (ids: string[]) => void;
@@ -18,6 +19,7 @@ const label = (status: string) => COLUMNS.find((c) => c.key === status)?.label ?
 
 export const TrashModal = ({
   tasks,
+  allNotes = [],
   folders = [],
   onRestoreFolder,
   onRestore,
@@ -74,7 +76,22 @@ export const TrashModal = ({
               key={f.id}
               className="flex items-center justify-between gap-2 rounded-xl border border-border p-3"
             >
-              <span>{f.name}</span>
+              <details>
+                <summary>{f.name}</summary>
+                <div className="folder-tree">
+                  {allNotes
+                    .filter((t) => t.previousFolderId === f.id && !t.folderId)
+                    .map((t) => (
+                      <span key={t.id}>
+                        ↳ {t.title}
+                        {t.deleted ? " · in Trash" : " · kept in Unfiled"}
+                      </span>
+                    ))}
+                  {!allNotes.some((t) => t.previousFolderId === f.id && !t.folderId) && (
+                    <span>No remaining linked notes</span>
+                  )}
+                </div>
+              </details>
               <button className="btn-ghost" onClick={() => onRestoreFolder?.(f.id)}>
                 <RotateCcw size={15} />
                 Restore folder

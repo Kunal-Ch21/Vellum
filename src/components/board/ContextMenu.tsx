@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 export interface MenuItem {
@@ -54,25 +55,27 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
             : e.key === "End"
               ? buttons.length - 1
               : (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        e.stopPropagation();
         buttons[next]?.focus();
+        buttons[next]?.scrollIntoView({ block: "nearest" });
       }
     };
     const t = window.setTimeout(() => {
       document.addEventListener("mousedown", close);
       document.addEventListener("touchstart", close);
-      window.addEventListener("scroll", onClose, true);
+      window.addEventListener("scroll", close, true);
     }, 0);
     document.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(t);
       document.removeEventListener("mousedown", close);
       document.removeEventListener("touchstart", close);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", close, true);
       document.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="menu"
@@ -84,7 +87,7 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
         maxWidth: "calc(100vw - 16px)",
         overflowY: "auto",
       }}
-      className="fixed z-[60] min-w-44 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float animate-slide-down"
+      className="fixed z-[160] min-w-44 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-float"
     >
       {heading ? (
         <p className="px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-wider text-muted-foreground">
@@ -110,6 +113,7 @@ export const ContextMenu = ({ x, y, heading, items, onClose }: ContextMenuProps)
           {item.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 };

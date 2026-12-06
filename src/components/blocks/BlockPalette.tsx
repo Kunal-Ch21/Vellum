@@ -38,6 +38,9 @@ export const BlockPalette = ({ onPick, onClose }: Props) => {
 
   return (
     <div
+      role="dialog"
+      aria-label="Slash commands"
+      aria-modal="true"
       className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-4 pt-[18vh]"
       onClick={onClose}
     >
@@ -61,6 +64,7 @@ export const BlockPalette = ({ onPick, onClose }: Props) => {
               const pick = items[active];
               if (pick) onPick(pick.type);
             } else if (e.key === "Escape") {
+              e.stopPropagation();
               onClose();
             }
           }}

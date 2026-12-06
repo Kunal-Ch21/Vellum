@@ -19,9 +19,9 @@ export async function saveExport(blob: Blob, fileName: string) {
       recursive: true,
     });
     await Share.share({
-      title: "Save your Vellum backup",
+      title: "Save your Vellum file",
       url: result.uri,
-      dialogTitle: "Save or share your Vellum backup",
+      dialogTitle: "Save or share your Vellum file",
     });
   } else {
     const url = URL.createObjectURL(blob);

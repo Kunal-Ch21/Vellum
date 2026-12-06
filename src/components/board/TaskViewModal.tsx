@@ -1,3 +1,4 @@
+import { ExportNotes } from "./ExportNotes";
 import { printDocument } from "@/lib/platform";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Pencil, Printer, Search, Tag as TagIcon } from "lucide-react";
@@ -59,6 +60,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
           <button className="btn-ghost" aria-pressed={raw} onClick={() => setRaw((v) => !v)}>
             {raw ? "Formatted" : "Raw"}
           </button>
+          {!demo && <ExportNotes tasks={[task]} />}
           <TaskFind rootRef={contentRef} />
         </>
       }

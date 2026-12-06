@@ -2,8 +2,8 @@ import type { Block, Task } from "@/types/board";
 
 /**
  * Board search: every word of the query must be found somewhere in the task.
- * Every query token must match a complete word. No fuzzy or letter-sequence
- * matches are used, so unrelated terms cannot appear as search results.
+ * Tokens match contiguous partial words in titles, tags or content. Exact word
+ * matches rank higher; unrelated noncontiguous letter sequences do not match.
  */
 
 export interface SearchField {
@@ -45,31 +45,34 @@ const blockText = (b: Block): string => {
   }
 };
 
-export const taskFields = (t: Task): SearchField[] => [
-  { label: "Title", text: t.title, weight: 4 },
-  { label: "Tag", text: t.tags.map((x) => x.name).join(" "), weight: 3 },
-  ...t.blocks.map((b) => ({
-    label: b.type[0]!.toUpperCase() + b.type.slice(1),
-    text: blockText(b),
-    weight: b.type === "heading" ? 2 : 1,
-  })),
-];
+const fieldCache = new WeakMap<Task, SearchField[]>();
+export const taskFields = (t: Task): SearchField[] => {
+  const cached = fieldCache.get(t);
+  if (cached) return cached;
+  const fields: SearchField[] = [
+    { label: "Title", text: t.title, weight: 4 },
+    { label: "Tag", text: t.tags.map((x) => x.name).join(" "), weight: 3 },
+    ...t.blocks.map((b) => ({
+      label: b.type[0]!.toUpperCase() + b.type.slice(1),
+      text: blockText(b),
+      weight: b.type === "heading" ? 2 : 1,
+    })),
+  ];
+  fieldCache.set(t, fields);
+  return fields;
+};
 
 const tokenize = (q: string) => q.toLowerCase().trim().split(/\s+/).filter(Boolean);
 
 /** Score one exact whole-word token; returns [score, start, end] or null. */
 const matchToken = (tok: string, hay: string): [number, number, number] | null => {
   const h = hay.toLowerCase();
-  let idx = h.indexOf(tok);
-  while (idx >= 0) {
-    const before = idx === 0 ? "" : (h[idx - 1] ?? "");
-    const after = h[idx + tok.length] ?? "";
-    const beginsWord = !before || !/[\p{L}\p{N}_]/u.test(before);
-    const endsWord = !after || !/[\p{L}\p{N}_]/u.test(after);
-    if (beginsWord && endsWord) return [10, idx, idx + tok.length];
-    idx = h.indexOf(tok, idx + 1);
-  }
-  return null;
+  const idx = h.indexOf(tok);
+  if (idx < 0) return null;
+  const whole =
+    (!idx || !/[\p{L}\p{N}_]/u.test(h[idx - 1]!)) &&
+    (!h[idx + tok.length] || !/[\p{L}\p{N}_]/u.test(h[idx + tok.length]!));
+  return [whole ? 10 : 7, idx, idx + tok.length];
 };
 
 const makeSnippet = (text: string, start: number, end: number) => {

@@ -1,3 +1,41 @@
+# Updated 2.1.0 files — no version bump
+
+These files replace the earlier 2.1.0 EXE/APK. Their filenames, application versions and Android versionCode remain unchanged. **Back up your notes before installing.** The supplied Android APK retains the original preview signing certificate; independent local debug builds may not. Target-device updates remain untested.
+
+## New controls
+
+- **Settings → Mode:** Light or Dark only. **Color theme:** 16 palettes in a 4×4 dropdown grid, each with a named four-part color circle. Use arrow keys to move around the grid and Enter to select. The old green notebook is now the optional **Forest** palette, not forced styling.
+- **Settings → Sounds:** interaction and save/delete/restore/error sounds. No typing sounds. Storage information is at the **bottom** of Settings. A declined persistence request does not mean notes failed to save: IndexedDB still saves locally, while the browser has declined extra eviction protection.
+- Windows retains only the logo/title in the **upper custom title bar**. The duplicate inside the toolbar is hidden.
+- Use the top **Show / hide folders** control below the Notes/Canvas tabs. The bottom duplicate is removed. There is now only one search field, at the top; partial words work across titles, tags and content.
+- Each folder contains the **same notes in its list and its own Canvas**. Positions/connections and the folder's camera are retained. Switch folder from the Canvas folder dropdown. Folders are flat, never nested. **All notes** is an aggregate view; deleting a folder retains its notes in Unfiled, and its Trash entry expands to show associated notes.
+- Use list checkboxes, Ctrl/Cmd-click or Shift-range selection for multiple notes. Bulk actions include Move, Delete and Export. Choose manual, newest-created, oldest-created, last-edited or title order beside the note count. Drag reorder uses Manual order.
+- In Canvas, hold Shift and drag a selection rectangle. The selected-items action bar offers Delete, Move, Export and Clear; Delete/Backspace works too. Group dragging persists all selected positions. Connections can also be selected/deleted separately. Deleting notes retains hidden incident connections for Trash restoration.
+- Press Enter after naming a folder to create it. Rename and Delete dialogs still require their explicit buttons, avoiding accidental destructive confirmation.
+
+## Write and mention
+
+Paragraphs are borderless, autosizing text surfaces. Type **/** at the beginning of an empty paragraph or line for text, heading, code, images, table, chart or graph commands; continue typing to filter the command list. The underlying typed blocks and their advanced editors remain available. Ctrl/Cmd+Enter still opens commands.
+
+Type **@**, then part of another note's title. Choose it with Up/Down and Enter or click. The stored Markdown link uses the target note's id, so it still opens after a rename or folder move. Mention links also work in the expanded reader. A deleted/missing target gives an explanatory message. Full-backup merge remaps links when imported ids collide.
+
+## Export a note or selection
+
+Use **Export** in the selected note's footer, expanded reader or multi-selection action bar.
+
+- **PDF:** open PDF preview, then **Print / Save as PDF** and choose the system's PDF destination. This is a print-based export, not a silent background PDF download. It preserves rendered tables, charts and graphs.
+- **Word (.docx):** real modern OOXML with headings, text/code, tables and embedded PNG/JPEG images. Markdown text syntax is retained; visual charts/graphs are represented by their source data/formulas, not editable Word charts. Unsupported image codecs have a placeholder; use PDF/HTML or JSON for the original content.
+- **Markdown / Plain text / HTML:** portable reading/source formats. HTML includes embedded uploaded images and tables; chart visuals are available in PDF instead.
+- **JSON (original data):** selected-note objects preserve all typed block data. This selected-note format is **not** a full-workspace backup/import file; use the toolbar's Download board data for a restorable v6 backup with folders/connections.
+
+Android exports use the native share/save sheet. Windows/browser files download normally.
+
+## Replace the assets in your existing release
+
+Keep your existing **v2.1.0-preview.1** release. Delete/replace its old EXE and APK assets with these refreshed files using their unchanged filenames, then replace the website's public/downloads/releases.json with the supplied updated deployment/releases.json. Byte sizes and SHA-256 hashes have changed even though the version has not. Redeploy the website so it receives the matching manifest and updated UI. This workspace has not pushed or uploaded anything to GitHub/Vercel.
+
+---
+
 # Vellum 2.1.0 — install, organize, and publish
 
 ## Install the updated applications

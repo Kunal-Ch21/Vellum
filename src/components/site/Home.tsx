@@ -591,7 +591,7 @@ export function Home() {
               </span>
               <span>
                 <Check size={15} />
-                Light, dark & midnight themes
+                Light & dark · 16 color palettes
               </span>
             </div>
             <p className="honest-note">

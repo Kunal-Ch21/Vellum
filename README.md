@@ -1,3 +1,5 @@
+> **Same-version 2.1.0 refresh:** 16 palettes × Light/Dark; folder-specific canvases; slash commands and note mentions; multi-selection actions; partial-word search and sorting; PDF/Word/Markdown/text/HTML/JSON note exports; Settings sound controls and corrected menus. Version remains 2.1.0. See [UPDATE-2.1.md](UPDATE-2.1.md).
+
 > **2.1.0 update:** the default workspace is now folders → notes → editor, with Canvas as an optional view. Includes custom desktop chrome, Android system/keyboard insets, folder/note organization, read/edit + formatted/raw modes and IndexedDB migration. See [UPDATE-2.1.md](UPDATE-2.1.md) for installation, shortcuts and deployment.
 
 > **2.0.1 update:** see [CHANGELOG.md](CHANGELOG.md) for the guided playground, non-nesting iframe, animated identity, site-wide hover tiles, interactive website, and installer compression changes.

@@ -1,3 +1,5 @@
+import { Dropdown } from "@/components/common/Dropdown";
+import { ExportNotes } from "./ExportNotes";
 import { comboFromEvent } from "@/lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -44,10 +46,22 @@ interface Props {
   onTrash: () => void;
 }
 export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata, onTrash }: Props) {
-  const [folder, setFolder] = useState("all");
+  const folder = store.config.activeFolder ?? "all";
+  const setFolder = (activeFolder: string) => store.setPreferences({ activeFolder });
+  const [multi, setMulti] = useState<string[]>([]);
+  const sort = store.config.noteSort ?? "manual";
+  const anchor = useRef<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<"folders" | "list" | "editor">("list");
   const [sidebar, setSidebar] = useState(true);
+  useEffect(() => {
+    const toggle = () => {
+      if (window.innerWidth < 768) setPage((p) => (p === "folders" ? "list" : "folders"));
+      else setSidebar((v) => !v);
+    };
+    window.addEventListener("vellum:toggle-folders", toggle);
+    return () => window.removeEventListener("vellum:toggle-folders", toggle);
+  }, []);
   const [editing, setEditing] = useState(false);
   const [source, setSource] = useState(false);
   const [menu, setMenu] = useState<{
@@ -73,13 +87,22 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         : (folders.find((f) => f.id === folder)?.name ?? "All notes");
   const visible = useMemo(() => {
     const ids = new Map(tasks.map((t) => [t.id, t]));
-    return notebookOrder(store.board).flatMap((id) => {
+    const result = notebookOrder(store.board).flatMap((id) => {
       const t = ids.get(id);
       return t && (folder === "all" || (folder === "unfiled" ? !t.folderId : t.folderId === folder))
         ? [t]
         : [];
     });
-  }, [store.board, tasks, folder]);
+    if (sort === "title") result.sort((a, b) => a.title.localeCompare(b.title));
+    if (sort === "created") result.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    if (sort === "edited") result.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+    if (sort === "oldest") result.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+    return result;
+  }, [store.board, tasks, folder, sort]);
+  useEffect(
+    () => setMulti((ids) => ids.filter((id) => visible.some((t) => t.id === id))),
+    [visible],
+  );
   const task = selected ? store.board.tasks[selected] : null;
   useEffect(() => {
     if (selected && (!task || task.deleted || !visible.some((t) => t.id === selected)))
@@ -207,7 +230,8 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   function showMenu(e: React.MouseEvent, heading: string, items: MenuItem[]) {
     e.preventDefault();
     e.stopPropagation();
-    setMenu({ x: e.clientX, y: e.clientY, heading, items });
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenu({ x: e.clientX || rect.left, y: e.clientY || rect.bottom, heading, items });
   }
   function folderMenu(id: string): MenuItem[] {
     return [
@@ -261,7 +285,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
       const handlers: Record<string, () => void> = {
         notebookSearch: () => {
           setPage("list");
-          document.getElementById("notebook-search")?.focus();
+          document.getElementById("board-search")?.focus();
         },
         newNote: newNote,
         newFolder: () => {
@@ -311,6 +335,12 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           e.preventDefault();
           choose(next.id);
         }
+      }
+      if (e.key === "Delete" && multi.length) {
+        e.preventDefault();
+        store.deleteNotes(multi);
+        setMulti([]);
+        return;
       }
       if (e.key === "Delete" && selected && !(e.target as HTMLElement)?.closest(".nb-sidebar")) {
         e.preventDefault();
@@ -389,7 +419,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             <div
               key={f.id}
               className="nb-folder-row"
-              draggable
+              draggable={sort === "manual"}
               onDragStart={(e) => {
                 drag.current = { kind: "folder", id: f.id };
                 e.dataTransfer.setData("text/plain", f.id);
@@ -455,31 +485,69 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             <Plus size={20} />
           </button>
         </header>
-        <label className="nb-search">
-          <Search size={16} />
-          <input
-            id="notebook-search"
-            placeholder="Search your notes…"
-            aria-label="Search notes"
-            value={search}
-            onChange={(e) => onSearch(e.target.value)}
-          />
-          <kbd>⌘ K</kbd>
-        </label>
         <div className="nb-list-caption">
           <span>
             {visible.length} {visible.length === 1 ? "note" : "notes"}
           </span>
-          <span>
-            <GripVertical size={12} /> Manual order
-          </span>
+          <div className="nb-sort">
+            <Dropdown
+              compact
+              label="Sort notes"
+              value={sort}
+              options={[
+                { value: "manual", label: "Manual order" },
+                { value: "created", label: "Created · newest" },
+                { value: "edited", label: "Last edited" },
+                { value: "oldest", label: "Created · oldest" },
+                { value: "title", label: "Title A–Z" },
+              ]}
+              onChange={(noteSort) => store.setPreferences({ noteSort })}
+            />
+          </div>
+        </div>
+        <div className="nb-bulk">
+          <button
+            onClick={() =>
+              setMulti(multi.length === visible.length ? [] : visible.map((t) => t.id))
+            }
+          >
+            {multi.length ? "Clear selection" : "Select all"}
+          </button>
+          {multi.length > 0 && (
+            <>
+              <strong>{multi.length} selected</strong>
+              <button
+                onClick={() => {
+                  store.deleteNotes(multi);
+                  setMulti([]);
+                }}
+              >
+                Delete selected
+              </button>
+              <Dropdown
+                compact
+                label="Move selected notes"
+                value=""
+                options={[
+                  { value: "unfiled", label: "Unfiled" },
+                  ...folders.map((f) => ({ value: f.id, label: f.name })),
+                ]}
+                placeholder="Move to…"
+                onChange={(id) => {
+                  store.moveNotes(multi, id === "unfiled" ? null : id);
+                  setMulti([]);
+                }}
+              />
+              <ExportNotes tasks={multi.map((id) => store.board.tasks[id]!).filter(Boolean)} />
+            </>
+          )}
         </div>
         <div className="nb-note-list">
           {visible.map((t) => (
             <article
               key={t.id}
-              className={`nb-note ${selected === t.id ? "is-selected" : ""}`}
-              draggable
+              className={`nb-note ${selected === t.id ? "is-selected" : ""} ${multi.includes(t.id) ? "is-multi-selected" : ""}`}
+              draggable={sort === "manual"}
               onDragStart={(e) => {
                 drag.current = { kind: "note", id: t.id };
                 e.dataTransfer.setData("text/plain", t.id);
@@ -493,12 +561,50 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 if (drag.current?.kind === "note") store.reorderNote(drag.current.id, t.id);
                 drag.current = null;
               }}
-              onContextMenu={(e) => showMenu(e, t.title, noteMenu(t))}
+              onContextMenu={(e) =>
+                showMenu(
+                  e,
+                  multi.includes(t.id) && multi.length > 1
+                    ? `${multi.length} notes selected`
+                    : t.title,
+                  multi.includes(t.id) && multi.length > 1
+                    ? [
+                        {
+                          key: "delete-many",
+                          label: "Delete selected notes",
+                          danger: true,
+                          onSelect: () => {
+                            store.deleteNotes(multi);
+                            setMulti([]);
+                          },
+                        },
+                      ]
+                    : noteMenu(t),
+                )
+              }
             >
               <button
                 className="nb-note-open"
                 aria-current={selected === t.id ? "true" : undefined}
-                onClick={() => choose(t.id)}
+                onClick={(e) => {
+                  if (e.shiftKey) {
+                    const a = visible.findIndex((x) => x.id === anchor.current),
+                      b = visible.findIndex((x) => x.id === t.id);
+                    setMulti(
+                      visible
+                        .slice(Math.min(a < 0 ? b : a, b), Math.max(a, b) + 1)
+                        .map((x) => x.id),
+                    );
+                  } else if (e.ctrlKey || e.metaKey) {
+                    setMulti((ids) =>
+                      ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id],
+                    );
+                    anchor.current = t.id;
+                  } else {
+                    anchor.current = t.id;
+                    choose(t.id);
+                  }
+                }}
               >
                 <div className="nb-note-title">
                   <FileText size={15} />
@@ -524,6 +630,18 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   <span>{folders.find((f) => f.id === t.folderId)?.name ?? "Unfiled"}</span>
                 </div>
               </button>
+              <input
+                type="checkbox"
+                className="nb-note-check"
+                aria-label={`Select note ${t.title}`}
+                checked={multi.includes(t.id)}
+                onChange={() => {
+                  anchor.current = t.id;
+                  setMulti((ids) =>
+                    ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id],
+                  );
+                }}
+              />
               <div className="nb-note-actions">
                 <button
                   title="Note actions"
@@ -554,9 +672,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           </div>
         )}
         <footer className="nb-list-footer">
-          <button onClick={() => setSidebar((v) => !v)}>
-            <PanelLeft size={15} /> {sidebar ? "Hide" : "Show"} folders
-          </button>
           <button onClick={() => store.setLayout("canvas")}>
             <LayoutGrid size={15} /> Canvas view
           </button>
@@ -706,6 +821,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 )}{" "}
                 characters
               </span>
+              <ExportNotes tasks={[task]} />
               <TaskFind rootRef={root} />
             </footer>
           </>
@@ -814,6 +930,20 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    dialog.kind === "create" &&
+                    e.key === "Enter" &&
+                    !e.nativeEvent.isComposing &&
+                    name.trim()
+                  ) {
+                    e.preventDefault();
+                    const id = store.addFolder(name);
+                    setFolder(id);
+                    setDialog(null);
+                    setPage("list");
+                  }
+                }}
               />
             </label>
           )}

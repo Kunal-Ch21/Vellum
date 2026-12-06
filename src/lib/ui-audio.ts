@@ -1,5 +1,16 @@
 import { useSyncExternalStore } from "react";
-export type SoundKind = "tap" | "tab" | "glow" | "open" | "close" | "theme" | "signal";
+export type SoundKind =
+  | "tap"
+  | "tab"
+  | "glow"
+  | "open"
+  | "close"
+  | "theme"
+  | "signal"
+  | "save"
+  | "delete"
+  | "restore"
+  | "error";
 let context: AudioContext | null = null;
 let enabled = true;
 try {
@@ -71,7 +82,18 @@ export function playUISound(kind: SoundKind = "tap") {
       gain.disconnect();
     };
   };
-  if (kind === "theme") {
+  if (kind === "error") {
+    tone(220, 0, 0.14, 0.035);
+    tone(174, 0.12, 0.2, 0.025);
+  } else if (kind === "save") {
+    tone(660, 0, 0.08, 0.018);
+    tone(880, 0.05, 0.12, 0.014);
+  } else if (kind === "delete") {
+    tone(330, 0, 0.15, 0.024, 165);
+  } else if (kind === "restore") {
+    tone(330, 0, 0.12, 0.025);
+    tone(660, 0.07, 0.17, 0.02);
+  } else if (kind === "theme") {
     const duration = 0.32,
       buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate),
       data = buffer.getChannelData(0);
@@ -157,11 +179,28 @@ export function installUISounds() {
     if (event.key === "Escape" && document.querySelector('dialog[open],[role="dialog"]'))
       playUISound("close");
   };
+  const resume = () => {
+    if (enabled) unlockAudio();
+  };
+  document.addEventListener("pointerdown", resume, true);
+  let lastSave = -Infinity;
+  const save = () => {
+    if (performance.now() - lastSave > 15000) {
+      lastSave = performance.now();
+      playUISound("save");
+    }
+  };
+  const error = () => playUISound("error");
+  window.addEventListener("vellum:storage-saved", save);
+  window.addEventListener("vellum:storage-error", error);
   document.addEventListener("click", interaction, true);
   document.addEventListener("keydown", keyboard, true);
   window.addEventListener("storage", sync);
   document.addEventListener("visibilitychange", visibility);
   return () => {
+    document.removeEventListener("pointerdown", resume, true);
+    window.removeEventListener("vellum:storage-saved", save);
+    window.removeEventListener("vellum:storage-error", error);
     document.removeEventListener("click", interaction, true);
     document.removeEventListener("keydown", keyboard, true);
     window.removeEventListener("storage", sync);

@@ -80,6 +80,7 @@ try {
   await page.goto("http://localhost:3100/app");
   await expect(page.locator(".notebook")).toBeVisible();
   await expect(page.locator("audio")).toHaveCount(0);
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
   await expect(page.getByRole("button", { name: "Enable UI sounds", exact: true })).toBeVisible();
   const result = await page.request.get("http://localhost:3100/some-lost-page");
   assert.equal(result.status(), 404);

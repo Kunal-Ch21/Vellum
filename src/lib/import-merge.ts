@@ -98,6 +98,28 @@ export const mergeImportedTasks = (
     if (!task.deleted) columns[task.status].push(targetId);
   });
 
+  // Mentions use stable ids. Remap imported links after the complete id map exists.
+  for (const targetId of idMap.values()) {
+    const task = tasks[targetId]!;
+    tasks[targetId] = {
+      ...task,
+      blocks: task.blocks.map((block) =>
+        block.type === "text"
+          ? {
+              ...block,
+              text: block.text.replace(/\(#note=([^\s)]+)\)/g, (match, encoded: string) => {
+                try {
+                  const id = idMap.get(decodeURIComponent(encoded));
+                  return id ? `(#note=${encodeURIComponent(id)})` : match;
+                } catch {
+                  return match;
+                }
+              }),
+            }
+          : block,
+      ),
+    };
+  }
   // Remap saved connections onto the renamed ids and drop any that dangle.
   const remappedEdges = (importedBoard.edges ?? []).flatMap((edge) => {
     const source = idMap.get(edge.source);

@@ -120,11 +120,7 @@ export const parseMarkdown = (text: string): string => {
   result = result.replace(
     /(?<!`)```\{(#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?|#[0-9A-Fa-f]{4}(?:[0-9A-Fa-f]{4})?|[a-zA-Z]+)\}\n?([\s\S]*?)```(?!`)/g,
     (_m, color: string, content: string) =>
-      stash(
-        `<span style="color:${color}">${escapeHtml(
-          content.trim(),
-        )}</span>`,
-      ),
+      stash(`<span style="color:${color}">${escapeHtml(content.trim())}</span>`),
   );
 
   // Keep multi-backtick delimiters literal; single-backtick code must not
@@ -139,10 +135,11 @@ export const parseMarkdown = (text: string): string => {
   result = escapeHtml(result);
 
   // Links
-  result = result.replace(
-    /\[([^\]]+)\]\(([^)\s]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
-  );
+  result = result.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, url: string) => {
+    if (url.startsWith("#note=")) return `<a href="${url}" class="note-link">↗ ${label}</a>`;
+    if (!/^(https?:|mailto:|tel:|#|\/(?!\/)|\.\.?\/)/i.test(url)) return label;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  });
 
   // Bold, italic, strike
   result = result.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");

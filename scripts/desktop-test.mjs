@@ -16,6 +16,11 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await expect(page.locator(".desktop-titlebar")).toBeVisible();
   await expect(page.locator(".notebook")).toBeVisible();
+  await expect(page.locator(".workspace-topbar [data-app-brand]")).toBeHidden();
+  await page.evaluate(() => {
+    window.__uiEvents = [];
+    window.addEventListener("vellum:ui-sound", (e) => window.__uiEvents.push(e.detail.kind));
+  });
   assert.equal(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()), null);
   assert.deepEqual(
     await app.evaluate(({ BrowserWindow }) => {
@@ -60,6 +65,30 @@ try {
       }
     })
     .toBe("v6");
+  assert.ok(
+    (await page.evaluate(() => window.__uiEvents)).length > 0,
+    "native UI synthesizes interaction/event earcons",
+  );
+  const wordPath = path.join(dir, "native-note.docx");
+  await app.evaluate(({ session }, file) => {
+    session.defaultSession.once("will-download", (_event, item) => item.setSavePath(file));
+  }, wordPath);
+  await page.getByRole("button", { name: "Export notes", exact: true }).click();
+  await page.getByRole("button", { name: "Word (.docx)", exact: true }).click();
+  await expect
+    .poll(async () => {
+      try {
+        return (await readFile(wordPath)).subarray(0, 2).toString();
+      } catch {
+        return "";
+      }
+    })
+    .toBe("PK");
+  await page
+    .getByRole("dialog", { name: "Export notes" })
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
   await page.screenshot({ path: "test-results/native-desktop-custom-chrome.png" });
   // Real renderer close button exercises save-before-close IPC rather than killing the process.
   const exited = app.waitForEvent("close");

@@ -1,5 +1,13 @@
+import { applyPalette } from "@/lib/palettes";
+import { playUISound } from "@/lib/ui-audio";
 import { isDemo as isDemoStorage } from "@/lib/demo-board";
-import { deleteFolder as changeFolder, moveNote, notebookOrder, shiftItem } from "@/lib/notebook";
+import {
+  deleteFolder as changeFolder,
+  moveNote,
+  notebookOrder,
+  nextNotePosition,
+  shiftItem,
+} from "@/lib/notebook";
 import { saveExport } from "@/lib/platform";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Board, BoardEdge, ColumnKey, Config, Tag, Task, ThemeName } from "@/types/board";
@@ -75,14 +83,8 @@ export const useBoardStore = () => {
   /* ---------- theme ---------- */
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    root.classList.add("theme-anim");
-    root.classList.remove("dark", "midnight");
-    if (config.theme === "dark") root.classList.add("dark");
-    else if (config.theme === "midnight") root.classList.add("midnight");
-    const t = window.setTimeout(() => root.classList.remove("theme-anim"), 400);
-    return () => window.clearTimeout(t);
-  }, [config.theme]);
+    return applyPalette(config.theme, config.colorTheme);
+  }, [config.theme, config.colorTheme]);
 
   /* ---------- background image ---------- */
   useEffect(() => {
@@ -136,6 +138,7 @@ export const useBoardStore = () => {
           ...b.tasks,
           [id]: {
             ...data,
+            pos: data.pos ?? nextNotePosition(b),
             id,
             createdAt: Date.now(),
             updatedAt: Date.now(),
@@ -179,6 +182,7 @@ export const useBoardStore = () => {
 
   const deleteTask = useCallback(
     (taskId: string) => {
+      playUISound("delete");
       updateBoard((b) => {
         const existing = b.tasks[taskId];
         if (!existing) return b;
@@ -198,6 +202,7 @@ export const useBoardStore = () => {
 
   const restoreTasks = useCallback(
     (ids: string[]) => {
+      playUISound("restore");
       updateBoard((b) => {
         const tasks = { ...b.tasks };
         const columns = { ...b.columns };
@@ -484,6 +489,7 @@ export const useBoardStore = () => {
   const moveToFolder = (id: string, folderId: string | null) =>
     updateBoard((b) => {
       const next = moveNote(b, id, folderId);
+      if (next === b) return b;
       return {
         ...next,
         tasks: { ...next.tasks, [id]: { ...next.tasks[id]!, previousFolderId: undefined } },
@@ -491,7 +497,41 @@ export const useBoardStore = () => {
     });
   const reorderNote = (id: string, target: string) =>
     updateBoard((b) => ({ ...b, noteOrder: shiftItem(notebookOrder(b), id, target) }));
+  const deleteNotes = (ids: string[]) => {
+    playUISound("delete");
+    const selected = new Set(ids);
+    updateBoard((b) => ({
+      ...b,
+      tasks: Object.fromEntries(
+        Object.entries(b.tasks).map(([id, t]) => [
+          id,
+          selected.has(id) ? { ...t, deleted: true, deletedAt: Date.now() } : t,
+        ]),
+      ),
+      columns: Object.fromEntries(
+        COL_KEYS.map((k) => [k, b.columns[k].filter((id) => !selected.has(id))]),
+      ) as Board["columns"],
+    }));
+  };
+  const moveNotes = (ids: string[], folderId: string | null) =>
+    updateBoard((b) => ids.reduce((next, id) => moveNote(next, id, folderId), b));
+  const setPreferences = (patch: Partial<Config>) => saveConfig({ ...configRef.current, ...patch });
   return {
+    setPreferences,
+    deleteNotes,
+    moveNotes,
+    setPositions: (positions: { id: string; position: { x: number; y: number } }[]) =>
+      updateBoard((b) => ({
+        ...b,
+        tasks: {
+          ...b.tasks,
+          ...Object.fromEntries(
+            positions
+              .filter((n) => b.tasks[n.id])
+              .map((n) => [n.id, { ...b.tasks[n.id]!, pos: n.position }]),
+          ),
+        },
+      })),
     setLayout,
     addFolder,
     renameFolder,

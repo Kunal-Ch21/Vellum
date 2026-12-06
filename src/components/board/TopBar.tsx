@@ -1,7 +1,7 @@
 import { SoundToggle } from "@/components/site/SoundToggle";
 import { isDemo } from "@/lib/demo-board";
 import { LogoMark } from "@/components/site/LogoMark";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useDeferredValue, useRef, useState } from "react";
 import {
   Check,
   BookOpen,
@@ -104,7 +104,30 @@ function Dropdown({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onKeyDown={(e) => {
+        if (!open) return;
+        const buttons = [
+          ...ref.current!.querySelectorAll<HTMLButtonElement>(
+            "button:not([aria-expanded]):not(:disabled)",
+          ),
+        ];
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const n = (i + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+          buttons[n]?.focus();
+          buttons[n]?.scrollIntoView({ block: "nearest" });
+        }
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setOpen(false);
+          ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+        }
+      }}
+    >
       <button
         aria-label={label}
         aria-expanded={open}
@@ -163,7 +186,8 @@ export const TopBar = ({
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
-  const hits = search.trim() ? searchTasks(tasks, search) : [];
+  const query = useDeferredValue(search);
+  const hits = useMemo(() => (query.trim() ? searchTasks(tasks, query) : []), [tasks, query]);
   const showResults = focused && hits.length > 0;
   const open = (t: Task) => {
     setFocused(false);
@@ -188,7 +212,12 @@ export const TopBar = ({
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
         {/* Row 1 — brand, new task, search, settings, help */}
         <div className="flex items-center gap-2">
-          <a href="/" title="Vellum home" className="flex shrink-0 items-center gap-2 mr-1">
+          <a
+            data-app-brand
+            href="/"
+            title="Vellum home"
+            className="flex shrink-0 items-center gap-2 mr-1"
+          >
             <LogoMark />
             <span className="hidden lg:inline font-display text-lg font-semibold tracking-tight">
               vellum.
@@ -282,7 +311,6 @@ export const TopBar = ({
             ) : null}
           </div>
 
-          <SoundToggle className="icon-button shrink-0" />
           <button onClick={onSettings} className="icon-button shrink-0" title="Settings">
             <Settings size={17} />
           </button>

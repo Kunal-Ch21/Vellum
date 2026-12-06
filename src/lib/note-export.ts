@@ -1,0 +1,198 @@
+import { stripMarkdown } from "./board-helpers";
+import type { Task } from "@/types/board";
+import { saveExport } from "./platform";
+import { parseMarkdown } from "./markdown";
+export type NoteFormat = "docx" | "md" | "txt" | "html" | "json";
+export const noteMarkdown = (t: Task) =>
+  `# ${t.title}\n\n` +
+  t.blocks
+    .map((b) => {
+      switch (b.type) {
+        case "text":
+          return b.text;
+        case "heading":
+          return "## " + b.text;
+        case "code":
+          return "```" + b.language + "\n" + b.code + "\n```";
+        case "image":
+          return b.images.map((i) => `![${i.caption}](${i.src})`).join("\n\n");
+        case "table":
+          return [
+            b.columns.map((c) => c.name),
+            b.columns.map(() => "---"),
+            ...b.rows.map((r) => b.columns.map((c) => r.cells[c.id] ?? "")),
+          ]
+            .map(
+              (row) =>
+                "| " +
+                row.map((v) => v.replaceAll("|", "\\|").replaceAll("\n", " ")).join(" | ") +
+                " |",
+            )
+            .join("\n");
+        case "chart":
+          return `### ${b.title || "Chart"}\n\nChart type: ${b.kind}. Source table: ${t.blocks.find((x) => x.id === b.tableId && x.type === "table")?.id ?? "none"}. See the source table in this document for data.`;
+        case "graph":
+          return (
+            `### ${b.title || "Graph"}\n\n` +
+            b.series.map((s) => `${s.expr}${s.visible ? "" : " (hidden)"}`).join("\n\n")
+          );
+      }
+    })
+    .join("\n\n");
+const esc = (v: string) =>
+  v
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+export const noteHTML = (t: Task) =>
+  `<article><h1>${esc(t.title)}</h1>` +
+  t.blocks
+    .map((b) => {
+      if (b.type === "text") return parseMarkdown(b.text);
+      if (b.type === "heading") return `<h2>${esc(b.text)}</h2>`;
+      if (b.type === "code") return `<pre><code>${esc(b.code)}</code></pre>`;
+      if (b.type === "image")
+        return b.images
+          .filter((i) => /^data:image\//.test(i.src))
+          .map(
+            (i) =>
+              `<figure><img src="${esc(i.src)}" alt="${esc(i.caption)}"><figcaption>${esc(i.caption)}</figcaption></figure>`,
+          )
+          .join("");
+      if (b.type === "table")
+        return `<h3>${esc(b.name)}</h3><table><thead><tr>${b.columns.map((c) => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => "<tr>" + b.columns.map((c) => `<td>${esc(r.cells[c.id] ?? "")}</td>`).join("") + "</tr>").join("")}</tbody></table>`;
+      return `<pre>${esc(b.type === "graph" ? b.title + "\n" + b.series.map((s) => s.expr).join("\n") : `${b.title} (${b.kind}) — see source table data`)}</pre>`;
+    })
+    .join("") +
+  "</article>";
+export async function exportNotes(tasks: Task[], format: NoteFormat) {
+  const name =
+    (tasks.length === 1 ? tasks[0]!.title : "Vellum notes")
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+      .slice(0, 90) || "Vellum notes";
+  let blob: Blob;
+  if (format === "docx") {
+    const {
+      Document,
+      Packer,
+      Paragraph,
+      TextRun,
+      HeadingLevel,
+      Table,
+      TableRow,
+      TableCell,
+      ImageRun,
+    } = await import("docx");
+    const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [];
+    for (const [idx, t] of tasks.entries()) {
+      children.push(
+        new Paragraph({ text: t.title, heading: HeadingLevel.TITLE, pageBreakBefore: idx > 0 }),
+      );
+      for (const b of t.blocks) {
+        if (b.type === "table") {
+          children.push(new Paragraph({ text: b.name, heading: HeadingLevel.HEADING_2 }));
+          children.push(
+            new Table({
+              rows: [
+                new TableRow({
+                  children: b.columns.map(
+                    (c) =>
+                      new TableCell({
+                        children: [
+                          new Paragraph({ children: [new TextRun({ text: c.name, bold: true })] }),
+                        ],
+                      }),
+                  ),
+                }),
+                ...b.rows.map(
+                  (r) =>
+                    new TableRow({
+                      children: b.columns.map(
+                        (c) => new TableCell({ children: [new Paragraph(r.cells[c.id] ?? "")] }),
+                      ),
+                    }),
+                ),
+              ],
+            }),
+          );
+        } else if (b.type === "image") {
+          for (const image of b.images) {
+            try {
+              if (!/^data:image\/(png|jpeg|jpg);base64,/.test(image.src))
+                throw Error("Unsupported image");
+              const bytes = Uint8Array.from(atob(image.src.split(",")[1]!), (c) => c.charCodeAt(0));
+              const bitmap = await createImageBitmap(new Blob([bytes]));
+              const width = Math.min(550, bitmap.width);
+              children.push(
+                new Paragraph({
+                  children: [
+                    new ImageRun({
+                      type: image.src.includes("image/png") ? "png" : "jpg",
+                      data: bytes,
+                      transformation: { width, height: (width * bitmap.height) / bitmap.width },
+                    }),
+                  ],
+                }),
+              );
+              bitmap.close();
+            } catch {
+              children.push(
+                new Paragraph("[Image — use PDF/HTML or JSON backup for the original image]"),
+              );
+            }
+            if (image.caption) children.push(new Paragraph(image.caption));
+          }
+        } else if (b.type === "heading")
+          children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
+        else {
+          const text =
+            b.type === "text"
+              ? b.text
+              : b.type === "code"
+                ? b.code
+                : b.type === "graph"
+                  ? b.title + "\n" + b.series.map((s) => s.expr).join("\n")
+                  : `${b.title} (${b.kind}) — chart data is preserved in the source table; use PDF for the visual chart.`;
+          for (const line of text.split("\n"))
+            children.push(
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: line,
+                    ...(b.type === "code" ? { font: "Courier New" } : {}),
+                  }),
+                ],
+              }),
+            );
+        }
+      }
+    }
+    blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
+  } else if (format === "json")
+    blob = new Blob(
+      [JSON.stringify({ format: "vellum-note-selection", version: 1, notes: tasks }, null, 2)],
+      { type: "application/json" },
+    );
+  else if (format === "html")
+    blob = new Blob(
+      [
+        '<!doctype html><html><head><meta charset="utf-8"><title>' +
+          esc(name) +
+          "</title><style>body{max-width:850px;margin:40px auto;padding:24px;font:16px/1.7 system-ui;color:#20242a}article+article{break-before:page;border-top:1px solid #ccc}img{max-width:100%}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:15px}a{color:#254ca0}</style></head><body>" +
+          tasks.map(noteHTML).join("\n") +
+          "</body></html>",
+      ],
+      { type: "text/html" },
+    );
+  else
+    blob = new Blob(
+      [
+        tasks
+          .map((t) => (format === "txt" ? stripMarkdown(noteMarkdown(t)) : noteMarkdown(t)))
+          .join("\n\n---\n\n"),
+      ],
+      { type: format === "md" ? "text/markdown" : "text/plain" },
+    );
+  await saveExport(blob, name + "." + format);
+}

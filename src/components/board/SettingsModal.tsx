@@ -1,3 +1,5 @@
+import { SoundToggle } from "@/components/site/SoundToggle";
+import { PalettePicker } from "./PalettePicker";
 import { StorageUsage } from "./StorageUsage";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Keyboard, Trash2 } from "lucide-react";
@@ -16,6 +18,7 @@ import { Dropdown } from "@/components/common/Dropdown";
 interface SettingsModalProps {
   config: Config;
   onTheme: (theme: ThemeName) => void;
+  onColorTheme: (id: string) => void;
   onColumnColor: (col: ColumnKey, color: string) => void;
   onTagColors: (name: string, color: string, textColor: string) => void;
   onBackground: (dataUrl: string | null) => void;
@@ -99,60 +102,10 @@ function TagEditor({
   );
 }
 
-function ThemeDropdown({ config, onTheme }: { config: Config; onTheme: (t: ThemeName) => void }) {
-  const [open, setOpen] = useState(false);
-  const all = BUILTIN_THEMES;
-  const current = all.find((t) => t.id === config.theme) ?? all[0]!;
-
-  return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-elevated px-3 py-2 text-left transition-colors hover:bg-accent hover:text-accent-foreground"
-      >
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-bold">{current.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{current.description}</span>
-        </span>
-        <ChevronDown
-          size={16}
-          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-
-      {open ? (
-        <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-float animate-slide-down">
-          {all.map((t) => (
-            <div
-              key={t.id}
-              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
-                t.id === config.theme
-                  ? "bg-primary-soft text-primary"
-                  : "hover:bg-accent hover:text-accent-foreground"
-              }`}
-            >
-              <button
-                onClick={() => {
-                  onTheme(t.id);
-                  setOpen(false);
-                }}
-                className="flex min-w-0 flex-1 flex-col text-left"
-              >
-                <span className="truncate text-sm font-bold">{t.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{t.description}</span>
-              </button>
-              {t.id === config.theme ? <Check size={14} className="shrink-0" /> : null}
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export const SettingsModal = ({
   config,
   onTheme,
+  onColorTheme,
   onColumnColor,
   onTagColors,
   onBackground,
@@ -175,12 +128,31 @@ export const SettingsModal = ({
         }
       >
         <div className="flex flex-col gap-6">
-          <StorageUsage />
           <section className="flex flex-col gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Theme
             </h3>
-            <ThemeDropdown config={config} onTheme={onTheme} />
+            <Dropdown
+              label="Mode"
+              value={config.theme}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+              onChange={onTheme}
+            />
+            <PalettePicker value={config.colorTheme ?? "slate"} onChange={onColorTheme} />
+          </section>
+          <section className="flex flex-col gap-2">
+            <h3 className="font-bold">Sounds</h3>
+            <div className="flex items-center gap-3">
+              <SoundToggle className="icon-button" />
+              <span>Interaction & event sounds</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Quiet original sounds for controls, saves, deleting, restoring and errors. No typing
+              sounds.
+            </p>
           </section>
 
           <section className="flex flex-col gap-2">
@@ -240,6 +212,7 @@ export const SettingsModal = ({
             </h3>
             <TagEditor config={config} onTagColors={onTagColors} />
           </section>
+          <StorageUsage />
         </div>
       </Modal>
 

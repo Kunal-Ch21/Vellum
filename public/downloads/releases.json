@@ -6,16 +6,16 @@
       "file": "/downloads/Vellum-2.1.0-Windows-x64-Setup.exe",
       "label": "Windows x64 installer",
       "notice": "Unsigned preview installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
-      "bytes": 105354492,
-      "sha256": "4750e269f883176107a20b484bf284228a97dc357e59e8ea3b5314b8d0aed593"
+      "bytes": 105450005,
+      "sha256": "2301590e6f3bb752ce53ab6068b31bee3cb34b081c49b18f97081ec9e0cf9a0a"
     },
     {
       "platform": "android",
       "file": "/downloads/Vellum-2.1.0-Android-preview.apk",
       "label": "Android preview APK",
       "notice": "Development-signed preview APK. Allow installation from this source. Not yet tested on a physical Android device.",
-      "bytes": 5562431,
-      "sha256": "96e1188a653c3896de3285dacc78edd46d80d4841d81ac76a024650ce197e0e6"
+      "bytes": 5652626,
+      "sha256": "a96b907e07219744b37302b9b8d9eb739f35a57806ff8686ee3fabbaea47baa4"
     }
   ]
 }

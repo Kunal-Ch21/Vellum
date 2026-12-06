@@ -262,13 +262,41 @@ export const normalizeBoard = (raw: unknown): Board => {
   };
 };
 
+const normalizeCanvasViews = (raw: Config["canvasViews"]) =>
+  Object.fromEntries(
+    Object.entries(raw ?? {})
+      .slice(0, 1000)
+      .filter(
+        ([, v]) =>
+          v &&
+          Number.isFinite(v.x) &&
+          Number.isFinite(v.y) &&
+          Number.isFinite(v.zoom) &&
+          v.zoom >= 0.15 &&
+          v.zoom <= 2.5,
+      ),
+  );
 export const normalizeConfig = (raw: unknown): Config => {
   const c = raw as Partial<Config> | null;
   if (!c || typeof c !== "object") return DEFAULT_CONFIG;
   const ids = ["light", "dark", "midnight"];
-  const theme = typeof c.theme === "string" && ids.includes(c.theme) ? c.theme : "light";
+  const theme =
+    c.theme === "midnight"
+      ? "dark"
+      : typeof c.theme === "string" && ids.includes(c.theme)
+        ? c.theme
+        : "light";
   return {
     theme,
+    canvasViews: normalizeCanvasViews(c.canvasViews),
+    colorTheme:
+      typeof c.colorTheme === "string"
+        ? c.colorTheme
+        : c.theme === "midnight"
+          ? "midnight-blue"
+          : "slate",
+    activeFolder: typeof c.activeFolder === "string" ? c.activeFolder : "all",
+    noteSort: typeof c.noteSort === "string" ? c.noteSort : "manual",
     layout: c.layout === "canvas" ? "canvas" : "notes",
     colColors: { ...DEFAULT_CONFIG.colColors, ...(c.colColors ?? {}) },
     tagColors: c.tagColors ?? {},

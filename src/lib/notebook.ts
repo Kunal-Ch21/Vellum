@@ -18,7 +18,10 @@ export function moveNote(board: Board, id: string, folderId: string | null): Boa
     (folderId && !(board.folders ?? []).some((f) => f.id === folderId && !f.deleted))
   )
     return board;
-  return { ...board, tasks: { ...board.tasks, [id]: { ...board.tasks[id]!, folderId } } };
+  return {
+    ...board,
+    tasks: { ...board.tasks, [id]: { ...board.tasks[id]!, folderId, previousFolderId: undefined } },
+  };
 }
 export function deleteFolder(board: Board, id: string, deleted = true): Board {
   // Notes are retained; deleting a folder moves its notes to Unfiled. Restore rehomes notes
@@ -63,4 +66,24 @@ export function normalizeNotebook(raw: Partial<Board>, tasks: Record<string, Tas
     ]),
   ].filter((id) => !!tasks[id]);
   return { folders, noteOrder };
+}
+
+/** Find a free initial slot immediately; Notes-created cards must not stack at the origin. */
+export function nextNotePosition(board: Board) {
+  const tasks = Object.values(board.tasks).filter((t) => !t.deleted && t.pos);
+  for (let i = 0; i < 10000; i++) {
+    const x = 120 + (i % 4) * 430,
+      y = 120 + Math.floor(i / 4) * 410;
+    if (
+      !tasks.some(
+        (t) =>
+          x < t.pos!.x + (t.width ?? 360) + 30 &&
+          x + 390 > t.pos!.x &&
+          y < t.pos!.y + (t.height ?? 320) + 30 &&
+          y + 360 > t.pos!.y,
+      )
+    )
+      return { x, y };
+  }
+  return { x: 120, y: Math.max(120, ...tasks.map((t) => t.pos!.y + (t.height ?? 320))) + 80 };
 }

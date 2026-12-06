@@ -1,35 +1,15 @@
-/* Vellum notebook: quiet paper surfaces, a green library rail and responsive three-pane navigation. */
+/* Notebook consumes the same palette tokens as Canvas, menus and editors. */
 .notes-layout {
-  --primary: #196b58;
-  --primary-foreground: #fff;
-  --primary-soft: #e4f0e9;
-  --color-primary: #196b58;
-  --color-primary-soft: #e4f0e9;
-  --color-primary-foreground: #fff;
-  --nb-green: #1b6554;
-  --nb-paper: #fdfdf9;
-  --nb-rail: #f1f4ee;
-  --nb-text: #293c35;
-  --nb-muted: #718078;
-  --nb-line: #dfe5dc;
-  --nb-active: #e3ede2;
-  --nb-list: #f8faf5;
+  --nb-green: var(--primary);
+  --nb-paper: var(--background);
+  --nb-rail: var(--card);
+  --nb-text: var(--foreground);
+  --nb-muted: var(--muted-foreground);
+  --nb-line: var(--border);
+  --nb-active: var(--primary-soft);
+  --nb-list: var(--elevated);
   background: var(--nb-paper);
   color: var(--nb-text);
-}
-.dark .notes-layout,
-.midnight .notes-layout {
-  --nb-green: #9ccfb5;
-  --nb-paper: #18221e;
-  --nb-rail: #131d18;
-  --nb-text: #e0e8de;
-  --nb-muted: #99aca0;
-  --nb-line: #2d3c32;
-  --nb-active: #2b4436;
-  --nb-list: #1b2820;
-  --color-primary: #9ccfb5;
-  --color-primary-soft: #2b4436;
-  --color-primary-foreground: #13251b;
 }
 .board-shell {
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
@@ -1274,4 +1254,282 @@ html[data-desktop] .board-shell > .fixed.inset-0 {
 }
 .notes-layout .workspace-topbar a[title="Vellum home"] {
   color: var(--nb-text);
+}
+/* Unified palettes across both views and their floating controls. */
+html[data-app-palette] .board-shell {
+  --nb-green: var(--primary);
+  --nb-paper: var(--background);
+  --nb-rail: var(--card);
+  --nb-text: var(--foreground);
+  --nb-muted: var(--muted-foreground);
+  --nb-line: var(--border);
+  --nb-active: var(--primary-soft);
+  --nb-list: var(--elevated);
+}
+html.desktop-app .workspace-topbar [data-app-brand] {
+  display: none !important;
+}
+.palette-picker {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--popover);
+}
+.palette-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 2px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.palette-grid button:hover,
+.palette-grid button:focus-visible,
+.palette-grid button[aria-selected="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  outline: none;
+}
+.palette-grid i {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
+  color: white;
+}
+.nb-note {
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 5px #0000000a;
+  margin: 5px 0 10px;
+  background: var(--card);
+}
+.nb-note.is-selected {
+  border-color: var(--primary) !important;
+  box-shadow: inset 3px 0 var(--primary);
+}
+.nb-note.is-multi-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary) !important;
+}
+.nb-sort {
+  max-width: 165px;
+}
+.nb-bulk {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px;
+  border-block: 1px solid var(--border);
+  background: var(--primary-soft);
+}
+.nb-bulk button {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  background: var(--card);
+}
+.nb-note-check {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  z-index: 2;
+}
+.nb-top-folders {
+  align-self: flex-start;
+  margin: 0 0 5px 12px;
+  padding: 5px 10px;
+  font-size: 11px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.folder-tree {
+  margin: 8px 0 0 14px;
+  border-left: 1px solid var(--border);
+  padding-left: 14px;
+  display: grid;
+  gap: 8px;
+}
+html[data-desktop="true"] .workspace-topbar [data-app-brand] {
+  display: none !important;
+}
+.note-text-field {
+  position: relative;
+}
+.note-mention-menu {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 55;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-float-value);
+  padding: 6px;
+  max-height: 250px;
+  overflow: auto;
+  min-width: 200px;
+  max-width: 100%;
+}
+.note-mention-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  border-radius: 7px;
+}
+.note-mention-menu button[aria-selected="true"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.notes-layout .note-flow-editor [data-block-type="text"],
+.notes-layout .note-flow-editor [data-block-type="heading"] {
+  border: 0 !important;
+  background: transparent;
+  box-shadow: none;
+  padding: 5px 0;
+  position: relative;
+}
+.notes-layout .note-flow-editor [data-block-type="text"] > div:first-child,
+.notes-layout .note-flow-editor [data-block-type="heading"] > div:first-child {
+  opacity: 0;
+  height: 22px;
+  margin-bottom: 0;
+  transition: opacity 0.15s;
+}
+.notes-layout .note-flow-editor [data-block-row]:hover > div:first-child,
+.notes-layout .note-flow-editor [data-block-row]:focus-within > div:first-child {
+  opacity: 1;
+}
+.notes-layout .note-flow-editor [data-block-type="text"] textarea {
+  border: 0;
+  background: transparent;
+  padding: 5px 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  box-shadow: none;
+  min-height: 90px;
+}
+.notes-layout .note-flow-editor [data-insert-gap] {
+  height: 6px;
+}
+.export-print-sheet {
+  background: white;
+  color: #17202a;
+  padding: 25px;
+  border-radius: 10px;
+  margin-top: 20px;
+  --foreground: #17202a;
+  --background: #fff;
+  --card: #fff;
+  --border: #c9cdd2;
+  --elevated: #f3f4f6;
+  --muted-foreground: #505b65;
+}
+.export-note {
+  padding: 20px 0;
+}
+.export-note h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 25px;
+}
+@media (hover: none) {
+  .notes-layout .note-flow-editor [data-block-type="text"] > div:first-child,
+  .notes-layout .note-flow-editor [data-block-type="heading"] > div:first-child {
+    opacity: 1;
+  }
+}
+@media print {
+  body:has(.export-print-sheet) .board-shell > * {
+    display: none !important;
+  }
+  body:has(.export-print-sheet) [role="dialog"] .export-controls,
+  body:has(.export-print-sheet) [role="dialog"] > header,
+  body:has(.export-print-sheet) [role="dialog"] > footer {
+    display: none !important;
+  }
+  body:has(.export-print-sheet) [role="dialog"],
+  body:has(.export-print-sheet) [role="dialog"] > div {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    transform: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body:has(.export-print-sheet) .export-print-sheet {
+    display: block !important;
+    padding: 0;
+    margin: 0;
+  }
+  body:has(.export-print-sheet) .export-note + .export-note {
+    break-before: page;
+  }
+}
+.note-link {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 5px;
+  padding: 1px 5px;
+  text-decoration: none !important;
+  font-weight: 600;
+}
+@media print {
+  body:has(.export-print-sheet) > :not(:has(.export-print-sheet)) {
+    display: none !important;
+  }
+  body:has(.export-print-sheet) .fixed:has(.export-print-sheet) {
+    position: static !important;
+    display: block !important;
+    padding: 0 !important;
+    background: white !important;
+    backdrop-filter: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  body:has(.export-print-sheet) * {
+    visibility: hidden !important;
+  }
+  body:has(.export-print-sheet) .export-print-sheet,
+  body:has(.export-print-sheet) .export-print-sheet * {
+    visibility: visible !important;
+  }
+  body:has(.export-print-sheet) .export-print-sheet .animate-pulse {
+    display: none;
+  }
+}
+.canvas-layout > .nb-bulk > button[aria-haspopup="listbox"] {
+  width: 220px;
+  max-width: 70vw;
+}
+.nb-note-list {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 500px;
+}
+.notes-layout .note-flow-editor [data-block-type="text"] textarea {
+  min-height: 42px;
+  resize: none;
 }

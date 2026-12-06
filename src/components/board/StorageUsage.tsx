@@ -72,7 +72,7 @@ export function StorageUsage() {
           setMessage(
             granted
               ? "Persistent storage granted. Keep backups too."
-              : "Your browser did not grant persistence. Data still saves locally; keep exported backups.",
+              : "Your notes are still saving locally. This browser did not enable extra protection against automatic cleanup. This is not a save error. Keep exported backups.",
           );
           setStats(await storage.stats());
         }}

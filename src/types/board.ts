@@ -6,7 +6,6 @@ export type ThemeName = string;
 export const BUILTIN_THEMES: { id: string; name: string; description: string }[] = [
   { id: "light", name: "Light", description: "Bright and airy" },
   { id: "dark", name: "Dark", description: "Soft slate greys" },
-  { id: "midnight", name: "Midnight", description: "Deep blue-black" },
 ];
 
 export interface Tag {
@@ -206,6 +205,10 @@ export interface Board {
 }
 
 export interface Config {
+  canvasViews?: Record<string, { x: number; y: number; zoom: number }>;
+  colorTheme?: string;
+  activeFolder?: string;
+  noteSort?: string;
   layout?: "notes" | "canvas";
   theme: ThemeName;
   colColors: Record<ColumnKey, string>;

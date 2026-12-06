@@ -120,7 +120,7 @@ const DATA_BLOCK_TIPS = [
 ];
 
 const SETTINGS_TIPS = [
-  ["Themes", "Switch between Light, Dark and Midnight"],
+  ["Themes", "Choose Light or Dark mode and one of 16 color palettes in Settings"],
   ["Background", "Remove an existing board background image in Settings"],
   ["Column colors", "Choose a color for each column or restore the defaults"],
   ["Tag colors", "Change a tag and text color across every task using it"],

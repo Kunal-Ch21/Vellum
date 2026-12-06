@@ -1,10 +1,13 @@
+import { NoteLinksContext } from "@/components/blocks/NoteTextField";
+import { Dropdown as ChoiceDropdown } from "@/components/common/Dropdown";
+import { ExportNotes } from "./ExportNotes";
 import { Notebook } from "./Notebook";
 import { DesktopTitleBar } from "./DesktopTitleBar";
 import { isDemo } from "@/lib/demo-board";
 import { DemoNoteEditor } from "./DemoNoteEditor";
 import { storage } from "@/lib/storage";
 import { printDocument } from "@/lib/platform";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -142,15 +145,34 @@ const BoardInner = () => {
     }
   }, []);
 
+  const deferredSearch = useDeferredValue(search);
   const filters = useMemo(
-    () => ({ search, priority, tags: tagFilter, status: statusFilter }),
-    [search, priority, tagFilter, statusFilter],
+    () => ({ search: deferredSearch, priority, tags: tagFilter, status: statusFilter }),
+    [deferredSearch, priority, tagFilter, statusFilter],
   );
   const hasFilters = !!(search || priority || statusFilter || tagFilter.length);
 
+  const activeFolder = store.config.activeFolder ?? "all";
+  useEffect(() => {
+    if (
+      store.isLoaded &&
+      activeFolder !== "all" &&
+      activeFolder !== "unfiled" &&
+      !(store.board.folders ?? []).some((f) => f.id === activeFolder && !f.deleted)
+    )
+      store.setPreferences({ activeFolder: "all" });
+  }, [activeFolder, store.board.folders, store.isLoaded]);
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
+  const selectedNodeIds = nodes.filter((n) => n.selected).map((n) => n.id);
   const visibleTasks = useMemo(
-    () => Object.values(store.board.tasks).filter((t) => taskMatches(t, filters)),
-    [store.board.tasks, filters],
+    () =>
+      Object.values(store.board.tasks).filter(
+        (t) =>
+          taskMatches(t, filters) &&
+          (activeFolder === "all" ||
+            (activeFolder === "unfiled" ? !t.folderId : t.folderId === activeFolder)),
+      ),
+    [store.board.tasks, filters, activeFolder],
   );
 
   const openTaskView = useCallback((task: Task) => {
@@ -216,7 +238,16 @@ const BoardInner = () => {
   /* Frame the whole board once the first nodes are measured. */
   const didFit = useRef(false);
   useEffect(() => {
-    if (didFit.current || !nodes.length) return;
+    didFit.current = false;
+    setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+    setSelectedEdgeIds([]);
+  }, [activeFolder, notesLayout]);
+  useEffect(() => {
+    if (notesLayout || didFit.current || !nodes.length) return;
+    if (!demo && store.config.canvasViews?.[activeFolder]) {
+      didFit.current = true;
+      return;
+    }
     const timer = window.setTimeout(() => {
       didFit.current = true;
       fitView({
@@ -226,14 +257,46 @@ const BoardInner = () => {
       });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [nodes.length, fitView]);
+  }, [nodes.length, fitView, activeFolder, notesLayout]);
 
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        demo ||
+        notesLayout ||
+        document.querySelector('[role="dialog"],[role="menu"]') ||
+        (e.target as HTMLElement)?.closest("input,textarea,select,[contenteditable=true]")
+      )
+        return;
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        (selectedNodeIds.length || selectedEdgeIds.length)
+      ) {
+        e.preventDefault();
+        store.deleteNotes(selectedNodeIds);
+        selectedEdgeIds.forEach((id) => {
+          const edge = storeRef.current.board.edges?.find((e) => e.id === id);
+          if (
+            edge &&
+            !selectedNodeIds.includes(edge.source) &&
+            !selectedNodeIds.includes(edge.target)
+          )
+            storeRef.current.disconnectEdge(id);
+        });
+        setSelectedEdgeIds([]);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [selectedNodeIds.join(), selectedEdgeIds.join(), notesLayout, demo]);
   const onNodesChange = useCallback((changes: NodeChange<TaskFlowNode>[]) => {
     setNodes((ns) => applyNodeChanges(changes, ns));
   }, []);
 
-  const onNodeDragStop = useCallback((_: unknown, node: TaskFlowNode) => {
-    storeRef.current.setPosition(node.id, node.position);
+  const onNodeDragStop = useCallback((_: unknown, node: TaskFlowNode, dragged: TaskFlowNode[]) => {
+    storeRef.current.setPositions(
+      (dragged?.length ? dragged : [node]).map((n) => ({ id: n.id, position: n.position })),
+    );
   }, []);
 
   const onConnect = useCallback((c: Connection) => {
@@ -260,22 +323,29 @@ const BoardInner = () => {
 
   const edges = useMemo<Edge[]>(
     () =>
-      (store.board.edges ?? []).map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
-        ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}),
-        type: "smoothstep" as const,
-        style: { stroke: "var(--canvas-edge)", strokeWidth: 2 },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: edgeColor,
-          width: 16,
-          height: 16,
-        },
-      })),
-    [store.board.edges, edgeColor],
+      (store.board.edges ?? [])
+        .filter(
+          (e) =>
+            visibleTasks.some((t) => t.id === e.source) &&
+            visibleTasks.some((t) => t.id === e.target),
+        )
+        .map((e) => ({
+          selected: selectedEdgeIds.includes(e.id),
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+          ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}),
+          type: "smoothstep" as const,
+          style: { stroke: "var(--canvas-edge)", strokeWidth: 2 },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: edgeColor,
+            width: 16,
+            height: 16,
+          },
+        })),
+    [store.board.edges, edgeColor, visibleTasks, selectedEdgeIds],
   );
 
   /** Flow coordinate for the center of the canvas — where new tasks land. */
@@ -547,341 +617,492 @@ const BoardInner = () => {
   );
 
   return (
-    <div
-      className={`board-shell flex flex-col bg-background text-foreground ${notesLayout ? "notes-layout" : "canvas-layout"} h-dvh overflow-hidden`}
-    >
-      <DesktopTitleBar />
-      {!store.isLoaded ? (
-        <div className="nb-loading" role="status">
-          Opening your notebook…
-        </div>
-      ) : (
-        <>
-          <TopBar
-            layout={notesLayout ? "notes" : "canvas"}
-            onLayout={store.setLayout}
-            search={search}
-            onSearch={setSearch}
-            priority={priority}
-            onPriority={setPriority}
-            status={statusFilter}
-            onStatus={setStatusFilter}
-            tagFilter={tagFilter}
-            onTagFilter={setTagFilter}
-            allTags={store.allTags}
-            onAddTask={openAdd}
-            onSettings={() => setModal({ kind: "settings" })}
-            onTrash={() => setModal({ kind: "trash" })}
-            onHelp={() => setModal({ kind: "help" })}
-            onExport={handleExport}
-            onImport={handleImport}
-            trashCount={trashed.length}
-            tasks={Object.values(store.board.tasks)}
-            onOpenTask={openTaskView}
-          />
-
-          {notesLayout ? (
-            <Notebook
-              store={store}
-              tasks={visibleTasks}
+    <NoteLinksContext.Provider value={Object.values(store.board.tasks)}>
+      <div
+        onClickCapture={(e) => {
+          const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#note="]');
+          if (!link) return;
+          e.preventDefault();
+          e.stopPropagation();
+          let id: string;
+          try {
+            id = decodeURIComponent(link.getAttribute("href")!.slice(6));
+          } catch {
+            toast.error("Invalid note link");
+            return;
+          }
+          const target = store.board.tasks[id];
+          if (!target || target.deleted) {
+            toast.error("This note is in Trash or no longer exists");
+            return;
+          }
+          setModal({ kind: "view", task: target });
+        }}
+        className={`board-shell flex flex-col bg-background text-foreground ${notesLayout ? "notes-layout" : "canvas-layout"} h-dvh overflow-hidden`}
+      >
+        <DesktopTitleBar />
+        {!store.isLoaded ? (
+          <div className="nb-loading" role="status">
+            Opening your notebook…
+          </div>
+        ) : (
+          <>
+            <TopBar
+              layout={notesLayout ? "notes" : "canvas"}
+              onLayout={store.setLayout}
               search={search}
               onSearch={setSearch}
-              onExpand={openTaskView}
-              onMetadata={openTaskEdit}
+              priority={priority}
+              onPriority={setPriority}
+              status={statusFilter}
+              onStatus={setStatusFilter}
+              tagFilter={tagFilter}
+              onTagFilter={setTagFilter}
+              allTags={store.allTags}
+              onAddTask={openAdd}
+              onSettings={() => setModal({ kind: "settings" })}
               onTrash={() => setModal({ kind: "trash" })}
+              onHelp={() => setModal({ kind: "help" })}
+              onExport={handleExport}
+              onImport={handleImport}
+              trashCount={trashed.length}
+              tasks={Object.values(store.board.tasks)}
+              onOpenTask={openTaskView}
             />
-          ) : (
-            <main className="flex min-h-0 flex-1 flex-col">
-              {hasFilters ? (
-                <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-xs text-muted-foreground sm:px-8">
-                  <span>
-                    {visibleCount} task{visibleCount === 1 ? "" : "s"} match your filters
-                  </span>
-                  <button
-                    onClick={() => {
-                      setSearch("");
-                      setPriority("");
-                      setStatusFilter("");
-                      setTagFilter([]);
-                    }}
-                    className="font-bold text-primary"
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              ) : null}
 
-              <div ref={flowRef} className="canvas-flow min-h-0 flex-1">
-                <ReactFlow
-                  nodes={nodes}
-                  edges={edges}
-                  nodeTypes={nodeTypes}
-                  onNodesChange={onNodesChange}
-                  onNodeDragStop={onNodeDragStop}
-                  onEdgeContextMenu={(event, edge) => {
-                    if (demo) {
-                      event.preventDefault();
-                      return;
+            {notesLayout && (
+              <button
+                className="nb-top-folders"
+                onClick={() => window.dispatchEvent(new Event("vellum:toggle-folders"))}
+              >
+                Show / hide folders
+              </button>
+            )}
+            {!notesLayout && !demo && (
+              <div className="nb-bulk">
+                <span>Folder canvas</span>
+                <ChoiceDropdown
+                  compact
+                  label="Canvas folder"
+                  value={activeFolder}
+                  options={[
+                    { value: "all", label: "All notes" },
+                    { value: "unfiled", label: "Unfiled" },
+                    ...(store.board.folders ?? [])
+                      .filter((f) => !f.deleted)
+                      .map((f) => ({ value: f.id, label: f.name })),
+                  ]}
+                  onChange={(activeFolder) => store.setPreferences({ activeFolder })}
+                />
+                {(selectedNodeIds.length > 0 || selectedEdgeIds.length > 0) && (
+                  <>
+                    <strong>
+                      {selectedNodeIds.length} notes · {selectedEdgeIds.length} connections selected
+                    </strong>
+                    <button
+                      onClick={() => {
+                        store.deleteNotes(selectedNodeIds);
+                        selectedEdgeIds.forEach((id) => {
+                          const edge = storeRef.current.board.edges?.find((e) => e.id === id);
+                          if (
+                            edge &&
+                            !selectedNodeIds.includes(edge.source) &&
+                            !selectedNodeIds.includes(edge.target)
+                          )
+                            storeRef.current.disconnectEdge(id);
+                        });
+                        setSelectedEdgeIds([]);
+                      }}
+                    >
+                      Delete selected
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+                        setSelectedEdgeIds([]);
+                      }}
+                    >
+                      Clear selection
+                    </button>
+                    {selectedNodeIds.length > 0 && (
+                      <ChoiceDropdown
+                        compact
+                        label="Move selected canvas notes"
+                        value=""
+                        placeholder="Move to folder…"
+                        options={[
+                          { value: "unfiled", label: "Unfiled" },
+                          ...(store.board.folders ?? [])
+                            .filter((f) => !f.deleted)
+                            .map((f) => ({ value: f.id, label: f.name })),
+                        ]}
+                        onChange={(id) =>
+                          store.moveNotes(selectedNodeIds, id === "unfiled" ? null : id)
+                        }
+                      />
+                    )}
+                    {selectedNodeIds.length > 0 && (
+                      <ExportNotes
+                        tasks={selectedNodeIds.map((id) => store.board.tasks[id]!).filter(Boolean)}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {notesLayout ? (
+              <Notebook
+                store={store}
+                tasks={visibleTasks}
+                search={search}
+                onSearch={setSearch}
+                onExpand={openTaskView}
+                onMetadata={openTaskEdit}
+                onTrash={() => setModal({ kind: "trash" })}
+              />
+            ) : (
+              <main className="flex min-h-0 flex-1 flex-col">
+                {hasFilters ? (
+                  <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-xs text-muted-foreground sm:px-8">
+                    <span>
+                      {visibleCount} task{visibleCount === 1 ? "" : "s"} match your filters
+                    </span>
+                    <button
+                      onClick={() => {
+                        setSearch("");
+                        setPriority("");
+                        setStatusFilter("");
+                        setTagFilter([]);
+                      }}
+                      className="font-bold text-primary"
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                ) : null}
+
+                <div ref={flowRef} className="canvas-flow min-h-0 flex-1">
+                  <ReactFlow
+                    key={activeFolder}
+                    defaultViewport={
+                      store.config.canvasViews?.[activeFolder] ?? { x: 0, y: 0, zoom: 1 }
                     }
-                    event.preventDefault();
-                    setMenu({ kind: "edge", edgeId: edge.id, x: event.clientX, y: event.clientY });
-                  }}
-                  onPaneContextMenu={(event) => {
-                    event.preventDefault();
-                    if (!demo)
+                    onMoveEnd={(_, viewport) => {
+                      if (!demo)
+                        storeRef.current.setPreferences({
+                          canvasViews: {
+                            ...storeRef.current.config.canvasViews,
+                            [activeFolder]: viewport,
+                          },
+                        });
+                    }}
+                    nodes={nodes}
+                    edges={edges}
+                    nodeTypes={nodeTypes}
+                    onNodesChange={onNodesChange}
+                    onNodeDragStop={onNodeDragStop}
+                    onEdgeContextMenu={(event, edge) => {
+                      if (demo) {
+                        event.preventDefault();
+                        return;
+                      }
+                      event.preventDefault();
                       setMenu({
-                        kind: "pane",
+                        kind: "edge",
+                        edgeId: edge.id,
                         x: event.clientX,
                         y: event.clientY,
-                        at: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
                       });
-                  }}
-                  onConnect={onConnect}
-                  onReconnect={onReconnect}
-                  edgesReconnectable
-                  deleteKeyCode={null}
-                  zoomOnDoubleClick={false}
-                  panOnScroll
-                  panOnScrollMode={PanOnScrollMode.Vertical}
-                  selectionOnDrag={false}
-                  minZoom={0.15}
-                  maxZoom={2.5}
-                  connectionRadius={32}
-                  onDoubleClick={onPaneDoubleClick}
-                  defaultEdgeOptions={{ type: "smoothstep" }}
-                >
-                  <Background
-                    variant={BackgroundVariant.Dots}
-                    gap={26}
-                    size={1.8}
-                    color={dotColor}
-                  />
-                  <Controls position="bottom-right" showInteractive={false} />
-                  <Panel position="top-right">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        className="icon-button"
-                        aria-label="Go to start coordinates"
-                        title="Go to start coordinates"
-                        onClick={goToStartCoordinates}
-                      >
-                        <Crosshair size={17} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label="Find nearest task"
-                        title="Find nearest task"
-                        onClick={findNearestTask}
-                      >
-                        <LocateFixed size={17} />
-                      </button>
-                    </div>
-                  </Panel>
-                  {!visibleTasks.length ? (
-                    <Panel position="top-center">
-                      <div className="surface-panel animate-fade-in px-4 py-3 text-sm text-muted-foreground">
-                        Double-click the canvas (or use New task) to add your first card
+                    }}
+                    onPaneContextMenu={(event) => {
+                      event.preventDefault();
+                      if (!demo)
+                        setMenu({
+                          kind: "pane",
+                          x: event.clientX,
+                          y: event.clientY,
+                          at: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+                        });
+                    }}
+                    onConnect={onConnect}
+                    onReconnect={onReconnect}
+                    edgesReconnectable
+                    deleteKeyCode={null}
+                    zoomOnDoubleClick={false}
+                    panOnScroll
+                    panOnScrollMode={PanOnScrollMode.Vertical}
+                    multiSelectionKeyCode={["Shift", "Control", "Meta"]}
+                    selectionOnDrag={false}
+                    onEdgesChange={(changes) =>
+                      setSelectedEdgeIds((ids) => {
+                        const selected = new Set(ids);
+                        for (const change of changes) {
+                          if (change.type === "select") {
+                            if (change.selected) selected.add(change.id);
+                            else selected.delete(change.id);
+                          }
+                          if (change.type === "remove") selected.delete(change.id);
+                        }
+                        return [...selected];
+                      })
+                    }
+                    minZoom={0.15}
+                    maxZoom={2.5}
+                    connectionRadius={32}
+                    onDoubleClick={onPaneDoubleClick}
+                    defaultEdgeOptions={{ type: "smoothstep" }}
+                  >
+                    <Background
+                      variant={BackgroundVariant.Dots}
+                      gap={26}
+                      size={1.8}
+                      color={dotColor}
+                    />
+                    <Controls position="bottom-right" showInteractive={false} />
+                    <Panel position="top-right">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          className="icon-button"
+                          aria-label="Go to start coordinates"
+                          title="Go to start coordinates"
+                          onClick={goToStartCoordinates}
+                        >
+                          <Crosshair size={17} />
+                        </button>
+                        <button
+                          className="icon-button"
+                          aria-label="Find nearest task"
+                          title="Find nearest task"
+                          onClick={findNearestTask}
+                        >
+                          <LocateFixed size={17} />
+                        </button>
                       </div>
                     </Panel>
-                  ) : null}
-                </ReactFlow>
-              </div>
-            </main>
-          )}
+                    {!visibleTasks.length ? (
+                      <Panel position="top-center">
+                        <div className="surface-panel animate-fade-in px-4 py-3 text-sm text-muted-foreground">
+                          Double-click the canvas (or use New task) to add your first card
+                        </div>
+                      </Panel>
+                    ) : null}
+                  </ReactFlow>
+                </div>
+              </main>
+            )}
 
-          {menu?.kind === "pane" && !demo && (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              heading="Your canvas"
-              onClose={() => setMenu(null)}
-              items={[
-                {
-                  key: "new",
-                  label: "New note here",
-                  icon: <Pencil size={15} />,
-                  onSelect: () =>
-                    setModal({ kind: "task", task: null, status: "todo", at: menu.at }),
-                },
-                {
-                  key: "fit",
-                  label: "Fit all notes",
-                  icon: <Maximize2 size={15} />,
-                  onSelect: () => {
-                    void fitView({ padding: 0.25, duration: 300 });
+            {menu?.kind === "pane" && !demo && (
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                heading="Your canvas"
+                onClose={() => setMenu(null)}
+                items={[
+                  {
+                    key: "new",
+                    label: "New note here",
+                    icon: <Pencil size={15} />,
+                    onSelect: () =>
+                      setModal({ kind: "task", task: null, status: "todo", at: menu.at }),
                   },
-                },
-                {
-                  key: "origin",
-                  label: "Go to origin",
-                  icon: <Crosshair size={15} />,
-                  onSelect: goToStartCoordinates,
-                },
-                {
-                  key: "nearest",
-                  label: "Find nearest note",
-                  icon: <LocateFixed size={15} />,
-                  onSelect: findNearestTask,
-                },
-                {
-                  key: "notes",
-                  label: "Switch to notes layout",
-                  onSelect: () => store.setLayout("notes"),
-                },
-                {
-                  key: "settings",
-                  label: "Settings",
-                  onSelect: () => setModal({ kind: "settings" }),
-                },
-              ]}
-            />
-          )}
-          {menu?.kind === "task" ? (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              heading={menu.task.title}
-              items={taskMenuItems(menu.task)}
-              onClose={() => setMenu(null)}
-            />
-          ) : null}
-
-          {menu?.kind === "status" ? (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              heading="Status"
-              items={statusMenuItems(menu.task)}
-              onClose={() => setMenu(null)}
-            />
-          ) : null}
-
-          {menu?.kind === "tag" ? (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              heading={menu.tag.name}
-              items={tagMenuItems(menu.task, menu.tag)}
-              onClose={() => setMenu(null)}
-            />
-          ) : null}
-
-          {!demo && menu?.kind === "edge" ? (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              heading="Connection"
-              items={[
-                {
-                  key: "remove",
-                  label: "Remove connection",
-                  icon: <Unlink size={14} />,
-                  danger: true,
-                  onSelect: () => storeRef.current.disconnectEdge(menu.edgeId),
-                },
-              ]}
-              onClose={() => setMenu(null)}
-            />
-          ) : null}
-
-          {demo && modal?.kind === "task" && modal.task?.id === "welcome" ? (
-            <DemoNoteEditor
-              task={store.board.tasks["welcome"]!}
-              onSave={(text) =>
-                store.editTask("welcome", {
-                  blocks: store.board.tasks["welcome"]!.blocks.map((block) =>
-                    block.type === "text" ? { ...block, text } : block,
-                  ),
-                })
-              }
-              onClose={() => setModal(null)}
-            />
-          ) : null}
-
-          {!demo && modal?.kind === "task" ? (
-            <TaskModal
-              task={modal.task}
-              defaultStatus={modal.status}
-              allTags={store.allTags}
-              onAddTag={store.addTag}
-              onSave={(data) => {
-                if (modal.task) {
-                  store.editTask(modal.task.id, data);
-                } else {
-                  const pos = modal.at ?? centerPos();
-                  store.createTask({ ...data, ...(pos ? { pos } : {}) });
+                  {
+                    key: "fit",
+                    label: "Fit all notes",
+                    icon: <Maximize2 size={15} />,
+                    onSelect: () => {
+                      void fitView({ padding: 0.25, duration: 300 });
+                    },
+                  },
+                  {
+                    key: "origin",
+                    label: "Go to origin",
+                    icon: <Crosshair size={15} />,
+                    onSelect: goToStartCoordinates,
+                  },
+                  {
+                    key: "nearest",
+                    label: "Find nearest note",
+                    icon: <LocateFixed size={15} />,
+                    onSelect: findNearestTask,
+                  },
+                  {
+                    key: "notes",
+                    label: "Switch to notes layout",
+                    onSelect: () => store.setLayout("notes"),
+                  },
+                  {
+                    key: "settings",
+                    label: "Settings",
+                    onSelect: () => setModal({ kind: "settings" }),
+                  },
+                ]}
+              />
+            )}
+            {menu?.kind === "task" ? (
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                heading={menu.task.title}
+                items={
+                  selectedNodeIds.includes(menu.task.id) && selectedNodeIds.length > 1
+                    ? [
+                        {
+                          key: "delete-selected",
+                          label: `Delete ${selectedNodeIds.length} selected notes`,
+                          danger: true,
+                          onSelect: () => store.deleteNotes(selectedNodeIds),
+                        },
+                      ]
+                    : taskMenuItems(menu.task)
                 }
-              }}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+                onClose={() => setMenu(null)}
+              />
+            ) : null}
 
-          {modal?.kind === "view" ? (
-            <TaskViewModal
-              demo={demo}
-              task={store.board.tasks[modal.task.id] ?? modal.task}
-              onEdit={(task) => {
-                if (!demo || task.id === "welcome")
-                  setModal({ kind: "task", task, status: task.status });
-              }}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+            {menu?.kind === "status" ? (
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                heading="Status"
+                items={statusMenuItems(menu.task)}
+                onClose={() => setMenu(null)}
+              />
+            ) : null}
 
-          {!demo && modal?.kind === "tag" ? (
-            <TagEditModal
-              tag={store.allTags.find((t) => t.name === modal.tag.name) ?? modal.tag}
-              onSave={store.updateTagColors}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+            {menu?.kind === "tag" ? (
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                heading={menu.tag.name}
+                items={tagMenuItems(menu.task, menu.tag)}
+                onClose={() => setMenu(null)}
+              />
+            ) : null}
 
-          {!demo && modal?.kind === "settings" ? (
-            <SettingsModal
-              config={store.config}
-              onTheme={store.setTheme}
-              onColumnColor={store.setColumnColor}
-              onTagColors={store.updateTagColors}
-              onBackground={store.setBackground}
-              onShortcuts={store.setShortcuts}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+            {!demo && menu?.kind === "edge" ? (
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                heading="Connection"
+                items={[
+                  {
+                    key: "remove",
+                    label: "Remove connection",
+                    icon: <Unlink size={14} />,
+                    danger: true,
+                    onSelect: () => storeRef.current.disconnectEdge(menu.edgeId),
+                  },
+                ]}
+                onClose={() => setMenu(null)}
+              />
+            ) : null}
 
-          {!demo && modal?.kind === "trash" ? (
-            <TrashModal
-              tasks={trashed}
-              folders={(store.board.folders ?? []).filter((f) => f.deleted)}
-              onRestoreFolder={store.restoreFolder}
-              onRestore={(ids) => {
-                store.restoreTasks(ids);
-                toast.success(`Restored ${ids.length} task${ids.length === 1 ? "" : "s"}`);
-              }}
-              onPurge={(ids) => {
-                store.purgeTasks(ids);
-                toast.success(
-                  `Deleted ${ids.length} task${ids.length === 1 ? "" : "s"} permanently`,
-                );
-              }}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+            {demo && modal?.kind === "task" && modal.task?.id === "welcome" ? (
+              <DemoNoteEditor
+                task={store.board.tasks["welcome"]!}
+                onSave={(text) =>
+                  store.editTask("welcome", {
+                    blocks: store.board.tasks["welcome"]!.blocks.map((block) =>
+                      block.type === "text" ? { ...block, text } : block,
+                    ),
+                  })
+                }
+                onClose={() => setModal(null)}
+              />
+            ) : null}
 
-          {!demo && modal?.kind === "import" ? (
-            <ImportErrorModal
-              fileName={modal.fileName}
-              ok={modal.ok}
-              issues={modal.issues}
-              onClose={() => setModal(null)}
-            />
-          ) : null}
+            {!demo && modal?.kind === "task" ? (
+              <TaskModal
+                task={modal.task}
+                defaultStatus={modal.status}
+                allTags={store.allTags}
+                onAddTag={store.addTag}
+                onSave={(data) => {
+                  if (modal.task) {
+                    store.editTask(modal.task.id, data);
+                  } else {
+                    const pos = modal.at ?? centerPos();
+                    store.createTask({
+                      ...data,
+                      folderId:
+                        activeFolder === "all" || activeFolder === "unfiled" ? null : activeFolder,
+                      ...(pos ? { pos } : {}),
+                    });
+                  }
+                }}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
 
-          {!demo && modal?.kind === "help" ? (
-            <HelpModal config={store.config} onClose={() => setModal(null)} />
-          ) : null}
-        </>
-      )}
-    </div>
+            {modal?.kind === "view" ? (
+              <TaskViewModal
+                demo={demo}
+                task={store.board.tasks[modal.task.id] ?? modal.task}
+                onEdit={(task) => {
+                  if (!demo || task.id === "welcome")
+                    setModal({ kind: "task", task, status: task.status });
+                }}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
+
+            {!demo && modal?.kind === "tag" ? (
+              <TagEditModal
+                tag={store.allTags.find((t) => t.name === modal.tag.name) ?? modal.tag}
+                onSave={store.updateTagColors}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
+
+            {!demo && modal?.kind === "settings" ? (
+              <SettingsModal
+                config={store.config}
+                onTheme={store.setTheme}
+                onColorTheme={(colorTheme) => store.setPreferences({ colorTheme })}
+                onColumnColor={store.setColumnColor}
+                onTagColors={store.updateTagColors}
+                onBackground={store.setBackground}
+                onShortcuts={store.setShortcuts}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
+
+            {!demo && modal?.kind === "trash" ? (
+              <TrashModal
+                tasks={trashed}
+                allNotes={Object.values(store.board.tasks)}
+                folders={(store.board.folders ?? []).filter((f) => f.deleted)}
+                onRestoreFolder={store.restoreFolder}
+                onRestore={(ids) => {
+                  store.restoreTasks(ids);
+                  toast.success(`Restored ${ids.length} task${ids.length === 1 ? "" : "s"}`);
+                }}
+                onPurge={(ids) => {
+                  store.purgeTasks(ids);
+                  toast.success(
+                    `Deleted ${ids.length} task${ids.length === 1 ? "" : "s"} permanently`,
+                  );
+                }}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
+
+            {!demo && modal?.kind === "import" ? (
+              <ImportErrorModal
+                fileName={modal.fileName}
+                ok={modal.ok}
+                issues={modal.issues}
+                onClose={() => setModal(null)}
+              />
+            ) : null}
+
+            {!demo && modal?.kind === "help" ? (
+              <HelpModal config={store.config} onClose={() => setModal(null)} />
+            ) : null}
+          </>
+        )}
+      </div>
+    </NoteLinksContext.Provider>
   );
 };
 

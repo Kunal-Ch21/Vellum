@@ -1,3 +1,4 @@
+import { NoteTextField } from "./NoteTextField";
 import { Suspense, lazy, memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Code2, GripVertical, Plus, Trash2 } from "lucide-react";
@@ -117,6 +118,7 @@ const BlockRow = memo(
   ({ block, blocks, index, dragging, onChange, onGrab, onRemove }: RowProps) => (
     <div
       data-block-row
+      data-block-type={block.type}
       data-block-index={index}
       className={`rounded-xl border bg-card p-3 transition-[border-color,box-shadow] ${
         dragging ? "pointer-events-none invisible border-primary" : "border-border"
@@ -155,13 +157,7 @@ const BlockRow = memo(
           className="w-full bg-transparent text-base font-bold outline-none"
         />
       ) : block.type === "text" ? (
-        <textarea
-          value={block.text}
-          onChange={(e) => onChange({ ...block, text: e.target.value })}
-          rows={4}
-          placeholder="Write here — markdown works. Ctrl+Enter adds another block."
-          className="field resize-y whitespace-pre-wrap font-mono text-xs leading-relaxed"
-        />
+        <NoteTextField value={block.text} onChange={(text) => onChange({ ...block, text })} />
       ) : block.type === "code" ? (
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -253,6 +249,7 @@ const InsertGap = ({
 
 export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
   const [palette, setPalette] = useState(false);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const [visibleInsertAt, setVisibleInsertAt] = useState<number | null>(null);
   const [drag, setDrag] = useState<BlockDrag | null>(null);
@@ -275,12 +272,24 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
   const add = useCallback(
     (type: BlockType) => {
       const next = [...blocks];
-      next.splice(insertAt ?? next.length, 0, makeBlock(type));
+      const replacement = makeBlock(type);
+      const replaceIndex = replaceId ? next.findIndex((b) => b.id === replaceId) : -1;
+      if (replaceIndex >= 0) next.splice(replaceIndex, 1, replacement);
+      else next.splice(insertAt ?? next.length, 0, replacement);
+      setReplaceId(null);
       onChange(next);
       setPalette(false);
       setInsertAt(null);
+      const index = replaceIndex >= 0 ? replaceIndex : (insertAt ?? next.length - 1);
+      requestAnimationFrame(() =>
+        listRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-block-index="${index}"] input,[data-block-index="${index}"] textarea`,
+          )
+          ?.focus(),
+      );
     },
-    [blocks, onChange, insertAt],
+    [blocks, onChange, insertAt, replaceId],
   );
 
   const update = useCallback(
@@ -380,7 +389,22 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
   return (
     <div
       ref={listRef}
-      className="flex flex-col gap-3"
+      className="note-flow-editor flex flex-col gap-3"
+      onKeyDownCapture={(e) => {
+        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+        const el = e.target as HTMLTextAreaElement;
+        if (el.tagName !== "TEXTAREA") return;
+        const row = el.closest<HTMLElement>("[data-block-index]");
+        if (!row || row.dataset["blockType"] !== "text") return;
+        const index = Number(row.dataset["blockIndex"]);
+        const line = el.value.slice(0, el.selectionStart).split("\n").at(-1);
+        if (line?.trim()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setInsertAt(index + 1);
+        if (!el.value.trim()) setReplaceId(blocks[index]!.id);
+        setPalette(true);
+      }}
       onPointerDownCapture={(event) => {
         if (event.pointerType === "mouse") return;
         const target = event.target as HTMLElement;
@@ -447,6 +471,7 @@ export const BlockStackEditor = ({ blocks, onChange }: StackProps) => {
           onClose={() => {
             setPalette(false);
             setInsertAt(null);
+            setReplaceId(null);
           }}
         />
       ) : null}

@@ -111,7 +111,9 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Delete" || e.key === "Backspace") {
+          if (document.querySelectorAll(".react-flow__node.selected").length > 1) return;
           e.preventDefault();
+          e.stopPropagation();
           callbacks.onDelete(task.id);
         }
       }}
