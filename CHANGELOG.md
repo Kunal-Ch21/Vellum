@@ -1,3 +1,10 @@
+# Website Forest-green device previews (2.1.0)
+
+- Recaptured the actual app in the Forest-green palette for desktop and mobile-responsive layouts.
+- Added a Desktop / Mobile choice above the screenshots and in the enlarged gallery; all three feature tabs and gallery thumbnails follow the selected device.
+- Mobile captures show the real 390×844 responsive UI; desktop captures remain 1440×900. No native installer changes.
+- Production build, device-preview tests and website/gallery/interaction/motion/spacing regressions pass.
+
 # Website spacing correction (2.1.0, no native rebuild)
 
 - Hide the website page scrollbar without disabling wheel, touch or keyboard scrolling; app/popup scrollbar styling is unchanged.

@@ -1,4 +1,4 @@
-import { writeWorkspace } from "./workspace-test-helpers.mjs";
+import { readWorkspace, writeWorkspace } from "./workspace-test-helpers.mjs";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -28,7 +28,14 @@ try {
       ]),
     ),
   });
+  await writeWorkspace(
+    page,
+    { layout: "notes", theme: "light", colorTheme: "forest", reduceMotion: true },
+    "kanban:cfg:v2",
+  );
   await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-app-palette", "forest");
+  await page.getByRole("button", { name: "Dismiss folder reminder" }).click();
   await expect(page.locator(".nb-note")).toHaveCount(5);
   await page
     .locator(".nb-note")
@@ -48,10 +55,64 @@ try {
   await page.screenshot({ path: "public/screenshots/notes.png" });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "What does curiosity look like?", exact: true }).click();
-  await expect(page.locator(".task-print-sheet svg").first()).toBeVisible();
+  const desktopGraph = page
+    .getByRole("dialog")
+    .locator("figure")
+    .filter({ hasText: "Waves of curiosity" });
+  await expect(desktopGraph.locator("svg").first()).toBeVisible();
+  await desktopGraph.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(300);
   await page.screenshot({ path: "public/screenshots/graphs.png" });
-  console.log("Captured three actual app screenshots using the isolated sample board.");
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    serviceWorkers: "block",
+    reducedMotion: "reduce",
+    isMobile: true,
+    hasTouch: true,
+  });
+  await mobile.goto(root + "/app");
+  await expect(mobile.locator(".notebook")).toBeVisible();
+  await writeWorkspace(mobile, await readWorkspace(page));
+  await writeWorkspace(
+    mobile,
+    { layout: "notes", theme: "light", colorTheme: "forest", reduceMotion: true },
+    "kanban:cfg:v2",
+  );
+  await mobile.reload();
+  await expect(mobile.locator("html")).toHaveAttribute("data-app-palette", "forest");
+  await mobile.getByRole("button", { name: "Dismiss folder reminder" }).click();
+  await expect(mobile.locator(".nb-note")).toHaveCount(5);
+  await mobile.screenshot({ path: "public/screenshots/notebook-mobile.png" });
+  await mobile
+    .locator(".nb-note")
+    .filter({ hasText: "Notes from the reading corner" })
+    .locator(".nb-note-open")
+    .click();
+  await expect(mobile.locator(".nb-editor")).toBeVisible();
+  await expect(mobile.locator(".nb-content table").first()).toBeVisible();
+  await mobile
+    .locator(".nb-content table")
+    .first()
+    .evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await mobile.waitForTimeout(250);
+  await mobile.screenshot({ path: "public/screenshots/notes-mobile.png" });
+  await mobile.locator(".nb-editor-toolbar .nb-mobile-back").click();
+  await mobile
+    .locator(".nb-note")
+    .filter({ hasText: "What does curiosity look like?" })
+    .locator(".nb-note-open")
+    .click();
+  const mobileGraph = mobile
+    .locator(".nb-content figure")
+    .filter({ hasText: "Waves of curiosity" });
+  await expect(mobileGraph.locator("svg").first()).toBeVisible();
+  await mobileGraph.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await mobile.waitForTimeout(250);
+  await mobile.screenshot({ path: "public/screenshots/graphs-mobile.png" });
+  console.log(
+    "Captured actual Forest-green desktop (1440×900) and mobile-responsive (390×844) screenshots using isolated sample data.",
+  );
 } finally {
   await browser.close();
 }

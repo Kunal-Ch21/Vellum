@@ -145,10 +145,35 @@ const features = [
     n: "04",
   },
 ];
+type PreviewDevice = "desktop" | "mobile";
+function DeviceSwitch({
+  device,
+  onChange,
+}: {
+  device: PreviewDevice;
+  onChange: (device: PreviewDevice) => void;
+}) {
+  return (
+    <div className="preview-device-switch" role="group" aria-label="Preview device">
+      {(["desktop", "mobile"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={device === value}
+          onClick={() => onChange(value)}
+        >
+          {value === "desktop" ? <Monitor size={15} /> : <Smartphone size={15} />}
+          <span>{value === "desktop" ? "Desktop" : "Mobile"}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 export function Home() {
   const [live, setLive] = useState(false),
     [demoKey, setDemoKey] = useState(0),
     [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs">("canvas");
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [faq, setFaq] = useState<number | null>(0);
   const lightbox = useRef<HTMLDialogElement>(null);
   const shotTrigger = useRef<HTMLImageElement>(null);
@@ -167,17 +192,17 @@ export function Home() {
   }, []);
   const shots = {
     canvas: {
-      src: "/screenshots/notebook.png",
+      src: device === "mobile" ? "/screenshots/notebook-mobile.png" : "/screenshots/notebook.png",
       label: "YOUR NOTES, BEAUTIFULLY ORGANIZED",
       caption: "Your thoughts, with a little more breathing room.",
     },
     notes: {
-      src: "/screenshots/notes.png",
+      src: device === "mobile" ? "/screenshots/notes-mobile.png" : "/screenshots/notes.png",
       label: "RICH NOTES & TABLES",
       caption: "Go from a passing thought to the whole story.",
     },
     graphs: {
-      src: "/screenshots/graphs.png",
+      src: device === "mobile" ? "/screenshots/graphs-mobile.png" : "/screenshots/graphs.png",
       label: "THE FUNCTION PLOTTER",
       caption: "Play with an idea. See what changes.",
     },
@@ -282,20 +307,32 @@ export function Home() {
               See where the connections take you.
             </p>
           </div>
-          <div className="product-window">
+          <div className="preview-device-bar">
+            <p>
+              <span />
+              Forest green · actual app captures
+            </p>
+            <DeviceSwitch device={device} onChange={setDevice} />
+          </div>
+          <div
+            className={`product-window ${device === "mobile" ? "is-mobile" : ""}`}
+            data-preview-device={device}
+          >
             <div className="product-chrome">
               <div>
                 <i />
                 <i />
                 <i />
               </div>
-              <span>vellum / your space to think</span>
+              <span>
+                vellum / {device === "mobile" ? "a little room, on the go" : "your space to think"}
+              </span>
               <a href="/app">
                 Open your notebook <ArrowUpRight size={13} />
               </a>
             </div>
             <img
-              key={activeShot}
+              key={device + activeShot}
               ref={shotTrigger}
               onClick={openGallery}
               role="button"
@@ -308,10 +345,10 @@ export function Home() {
                 }
               }}
               src={shots[activeShot].src}
-              width="1440"
-              height="900"
+              width={device === "mobile" ? 390 : 1440}
+              height={device === "mobile" ? 844 : 900}
               loading="lazy"
-              alt={`Actual Vellum app screenshot: ${shots[activeShot].label.toLowerCase()}`}
+              alt={`Actual Vellum ${device} app screenshot in Forest green: ${shots[activeShot].label.toLowerCase()}`}
             />
             <div className="screenshot-caption">
               <span>
@@ -319,7 +356,7 @@ export function Home() {
                 {shots[activeShot].label}
               </span>
               <p>{shots[activeShot].caption}</p>
-              <small>Actual app capture</small>
+              <small>{device === "mobile" ? "Mobile" : "Desktop"} · Forest</small>
             </div>
           </div>
           <div className="screenshot-tabs" role="tablist" aria-label="Explore the app">
@@ -679,7 +716,7 @@ export function Home() {
           </a>
         </section>
         <dialog
-          className="screenshot-lightbox"
+          className={`screenshot-lightbox ${device === "mobile" ? "is-mobile" : ""}`}
           ref={lightbox}
           aria-label="Vellum screenshot gallery"
           onClose={() => {
@@ -702,6 +739,7 @@ export function Home() {
               <span className="site-eyebrow">A CLOSER LOOK</span>
               <strong>{shots[activeShot].label}</strong>
             </div>
+            <DeviceSwitch device={device} onChange={setDevice} />
             <div className="gallery-actions">
               <button onClick={() => changeShot(-1)} aria-label="Previous screenshot">
                 <ArrowRight className="arrow-previous" size={18} />
@@ -722,15 +760,17 @@ export function Home() {
           <div className="gallery-stage">
             <img
               src={shots[activeShot].src}
-              width="1440"
-              height="900"
-              alt={`Enlarged actual Vellum app: ${shots[activeShot].label}`}
+              width={device === "mobile" ? 390 : 1440}
+              height={device === "mobile" ? 844 : 900}
+              alt={`Enlarged actual Vellum ${device} app in Forest green: ${shots[activeShot].label}`}
             />
           </div>
           <footer className="gallery-footer">
             <p aria-live="polite">
               {shots[activeShot].caption}
-              <span>Actual app capture · Use ← → to explore</span>
+              <span>
+                {device === "mobile" ? "Mobile" : "Desktop"} · Forest green · Use ← → to explore
+              </span>
             </p>
             <div className="gallery-thumbnails" role="group" aria-label="Choose a screenshot">
               {shotOrder.map((key, i) => (
