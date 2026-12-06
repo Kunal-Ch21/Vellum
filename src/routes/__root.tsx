@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { installUISounds } from "@/lib/ui-audio";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -12,6 +14,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorPage,
 });
 function Root() {
+  useEffect(() => installUISounds(), []);
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>

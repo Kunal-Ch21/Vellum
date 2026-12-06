@@ -1,0 +1,26 @@
+Vellum — Between the Margins
+SPDX-License-Identifier: CC0-1.0
+
+This original instrumental composition, its synthesized master recordings
+(between-the-margins.ogg and between-the-margins.mp3), and the synthesis recipe
+in scripts/compose-music.py are made available under CC0 1.0 Universal,
+to the extent any copyright or related rights apply.
+
+You may copy, modify, distribute, and use this material, including commercially,
+without requesting permission or providing attribution.
+
+CC0 dedication and legal terms:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Provenance: created specifically for Vellum with additive sine-wave synthesis,
+a newly specified chord/melodic arrangement and deterministic stereo delays.
+No third-party audio recordings, sampled instruments, or reference-site music
+were used. UI earcons are also original oscillator/noise synthesis (ui-audio.ts).
+
+Track: Between the Margins
+Tempo: 72 BPM
+Length: approximately 26.667 seconds, looping instrumental
+Formats: stereo Ogg Vorbis and MP3, 32 kHz
+
+No warranties are provided. A CC0 dedication is not a guarantee against
+erroneous automated Content ID matches or rights asserted by unrelated parties.

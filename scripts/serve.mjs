@@ -13,6 +13,8 @@ const root = path.resolve("dist"),
     ".ico": "image/x-icon",
     ".woff2": "font/woff2",
     ".json": "application/json",
+    ".ogg": "audio/ogg",
+    ".mp3": "audio/mpeg",
     ".webmanifest": "application/manifest+json",
     ".apk": "application/vnd.android.package-archive",
     ".exe": "application/vnd.microsoft.portable-executable",
@@ -51,16 +53,39 @@ http
         }
       }
       const info = await stat(file);
-      res.writeHead(status, {
+      const media = [".ogg", ".mp3"].includes(path.extname(file));
+      let start = 0,
+        end = info.size - 1;
+      const headers = {
         "Content-Type": types[path.extname(file)] || "application/octet-stream",
         "Content-Length": info.size,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": name.startsWith("/assets/")
           ? "public,max-age=31536000,immutable"
           : "no-cache",
-      });
+        ...(media ? { "Accept-Ranges": "bytes" } : {}),
+      };
+      if (media && req.headers.range) {
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        if (!range || (!range[1] && !range[2])) {
+          res.writeHead(416, { "Content-Range": `bytes */${info.size}` });
+          res.end();
+          return;
+        }
+        start = range[1] ? Number(range[1]) : Math.max(0, info.size - Number(range[2]));
+        end = range[1] && range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
+        if (start >= info.size || end < start) {
+          res.writeHead(416, { "Content-Range": `bytes */${info.size}` });
+          res.end();
+          return;
+        }
+        headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
+        headers["Content-Length"] = end - start + 1;
+        status = 206;
+      }
+      res.writeHead(status, headers);
       if (req.method === "HEAD") res.end();
-      else createReadStream(file).pipe(res);
+      else createReadStream(file, { start, end }).pipe(res);
     } catch {
       res.writeHead(400);
       res.end("Bad request");

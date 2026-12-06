@@ -37,6 +37,8 @@ app.whenReady().then(() => {
         ".png": "image/png",
         ".woff2": "font/woff2",
         ".json": "application/json",
+        ".ogg": "audio/ogg",
+        ".mp3": "audio/mpeg",
       };
       res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
       res.setHeader("X-Content-Type-Options", "nosniff");

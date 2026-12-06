@@ -54,3 +54,12 @@ The original full browser regression and 49 unit tests still pass. Native instal
 ## Screenshot placement and glowing hero follow-up
 
 `npm run test:gallery` passed at 1440×900, 1366×768, 1024×768, 768×1024, 390×844, 844×390 and 360×640. Checks compare dialog center to viewport center within two pixels, bound the image inside its stage, verify that close/navigation controls remain on-screen, switch slides with buttons/thumbnails/arrow keys, and verify Escape/focus restoration and scroll unlocking. Actual desktop/mobile screenshots were visually reviewed; the phone viewer fits its image rather than stretching to a mostly empty full-screen panel. All five icon buttons retain their selected glow after pointer exit, and the constellation SVG transform stays `none`. Existing motion regression was updated to the new no-rotation specification and asserts cubic curves for every connector.
+
+## Interaction audio / musical 404 follow-up
+
+- `npm run build`, all **49** unit tests, `test:audio`, `test:browser`, `test:interactions`, `test:gallery`, and `test:motion` (direct plus cross-origin embedded preview) passed after the audio update. Existing installer integrity assertions still pass; installer binaries were not changed.
+- Audio browser test checks no autoplay, user-initiated UI synthesis, persistent UI mute, independently controlled soundtrack, actual Ogg decoding/progress and 26.667-second duration, looping flag, play/pause, volume/mute, spark/signal feedback, reduced motion, five responsive widths, route cleanup, real HTTP404 and CC0 license. No page errors.
+- Additional real service-worker check: after first successful precache, switched the browser context fully offline. A request for audio bytes 0–99 returned206 with the correct100 bytes/Content-Range, and the cached soundtrack played with advancing currentTime. Server byte-range check also returned206 correctly.
+- Visually reviewed desktop/mobile light mode and desktop dark mode. Gallery remains centered and homepage hero remains stationary; rotation is confined to the404 artwork.
+- Track provenance/license: `public/audio/LICENSE.txt`; regeneration: install Python `numpy` and `soundfile` (with a libsndfile build supporting MP3), then run `python scripts/compose-music.py` from the project root. No source-site audio or third-party sample recordings are used.
+- Native boundary: updated source includes app-toolbar UI mute and desktop audio MIME types, but existing2.0.1 EXE/APK assets predate this change. Rebuild/retest those targets to ship the new audio in installed applications.

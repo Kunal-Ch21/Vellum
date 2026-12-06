@@ -1,3 +1,4 @@
+import { SoundToggle } from "./SoundToggle";
 import { useLiquidTheme } from "./useLiquidTheme";
 import { ThemeGlyph } from "./ThemeGlyph";
 import { LogoMark } from "./LogoMark";
@@ -98,6 +99,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </a>
         </nav>
         <div className="site-nav-actions">
+          <SoundToggle />
           <button
             className="site-theme"
             aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}

@@ -26,7 +26,8 @@
     "test:desktop": "node scripts/desktop-test.mjs",
     "test:interactions": "node scripts/interaction-test.mjs",
     "test:motion": "node scripts/motion-test.mjs && node scripts/preview-motion-test.mjs",
-    "test:gallery": "node scripts/gallery-test.mjs"
+    "test:gallery": "node scripts/gallery-test.mjs",
+    "test:audio": "node scripts/audio-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

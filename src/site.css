@@ -3459,3 +3459,642 @@ html.gallery-open {
     height: min(calc(62.5vw + 160px), calc(100dvh - 32px));
   }
 }
+/* Quiet, user-initiated UI earcons. The persistent control never mutes music by surprise. */
+.site-sound {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  border: 1px solid var(--s-line);
+  border-radius: 10px;
+  background: var(--s-soft);
+  color: var(--s-accent);
+  transition:
+    background 0.25s,
+    box-shadow 0.25s;
+}
+.site-sound:hover {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--s-accent) 8%, transparent);
+}
+.site-sound[aria-pressed="false"] {
+  color: var(--s-muted);
+  background: transparent;
+}
+/* 404 / a small listening room between the margins. */
+.lost-frequency {
+  padding-top: 34px;
+  min-height: 1050px;
+  background: radial-gradient(ellipse at 50% 28%, #b8d9c23b, transparent 49%);
+}
+.lost-frequency .error-badge {
+  margin-top: 30px;
+  background: var(--s-glass);
+  box-shadow: 0 4px 20px #163d2e08;
+}
+.frequency-scene {
+  height: 355px;
+  margin: 10px auto 0;
+  max-width: 1080px;
+  gap: clamp(12px, 3vw, 45px);
+  isolation: isolate;
+}
+.lost-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.lost-sky path {
+  stroke: #8bb9a53d;
+  stroke-width: 1;
+  stroke-dasharray: 4 7;
+}
+.lost-sky circle {
+  fill: var(--s-copper);
+  opacity: 0.6;
+}
+.lost-frequency .error-four {
+  font-size: clamp(140px, 20vw, 262px);
+  letter-spacing: -0.07em;
+  background-image: linear-gradient(150deg, #b4d3b9 0%, #669c81 43%, #205f50 90%);
+  text-shadow: none;
+  filter: drop-shadow(0 10px 30px #3974580a);
+}
+.lost-frequency .error-four.first {
+  animation: four-levitate 9s ease-in-out infinite;
+  transform: rotate(-9deg);
+}
+.lost-frequency .error-four.last {
+  animation: four-levitate 9s ease-in-out -4.5s infinite;
+  transform: rotate(9deg);
+}
+.portal-system {
+  position: relative;
+  width: clamp(180px, 24vw, 278px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.music-portal {
+  height: 100%;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none !important;
+  color: #e0f3d9;
+  isolation: isolate;
+  transition: filter 0.35s;
+}
+.music-portal:before,
+.music-portal:after {
+  display: none;
+}
+.music-portal:hover {
+  filter: drop-shadow(0 0 14px #70bc9c66);
+}
+.music-portal:focus-visible {
+  outline: 2px solid var(--s-copper);
+  outline-offset: 12px;
+}
+.portal-vinyl {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  border: 1px solid #7db095;
+  overflow: hidden;
+  background: conic-gradient(
+    from 30deg,
+    #153a2e,
+    #2e5e4a 17%,
+    #12382e 30%,
+    #447c5e 43%,
+    #153a2e 60%,
+    #2e5e4a 75%,
+    #163e31
+  );
+  box-shadow:
+    inset 0 0 0 7px #c5e5bd10,
+    inset 0 0 35px #041d1a80,
+    0 0 0 8px #6fae890b,
+    0 0 0 16px #6fae8907,
+    0 14px 50px #1e654933;
+  animation: vinyl-turn 26s linear infinite;
+  transition: box-shadow 0.8s;
+}
+.vinyl-grooves {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle at center,
+    transparent 0,
+    transparent 4px,
+    #b6daba1a 5px,
+    transparent 6px
+  );
+}
+.vinyl-etch {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: 1px dashed #b6daba50;
+}
+.vinyl-mark {
+  position: absolute;
+  top: 10%;
+  left: calc(50% - 4px);
+  color: #d5bc8d;
+  letter-spacing: 2px;
+  font:
+    12px "Space Grotesk",
+    sans-serif;
+}
+.music-portal .vinyl-star {
+  position: absolute;
+  top: 50%;
+  left: 6%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e3b481;
+  box-shadow: 0 0 7px #e3b481;
+}
+.portal-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32%;
+  height: 32%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #44755a, #1b4838);
+  border: 1px solid #9ac9a75e;
+  box-shadow:
+    0 0 0 5px #b1d7a40a,
+    0 0 22px #041d1a3b;
+  transition:
+    background 0.4s,
+    box-shadow 0.4s;
+  z-index: 1;
+}
+.portal-core > svg {
+  width: 30%;
+  height: 30%;
+  margin-left: 2px;
+}
+.portal-play-label {
+  position: absolute;
+  bottom: -24px;
+  color: var(--s-muted);
+  font:
+    7px "JetBrains Mono",
+    monospace;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.portal-orbital {
+  position: absolute;
+  border: 1px solid #81ad914a;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.orbital-wide {
+  inset: 15% -18%;
+  animation: orbital-precess 35s linear infinite;
+}
+.orbital-tall {
+  inset: -12% 19%;
+  border-color: #bf966050;
+  animation: orbital-precess 46s linear reverse infinite;
+}
+.portal-orbital i {
+  position: absolute;
+  top: 12%;
+  left: 9%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--s-copper);
+  box-shadow: 0 0 10px #b6825b55;
+}
+.orbital-tall i {
+  background: #7eab92;
+  top: 83%;
+  left: 78%;
+  width: 4px;
+  height: 4px;
+}
+.lost-spark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  color: var(--s-copper);
+  border: 0;
+  background: transparent;
+  transition:
+    filter 0.3s,
+    scale 0.3s;
+}
+.lost-spark:hover {
+  filter: drop-shadow(0 0 5px currentColor);
+  scale: 1.2;
+}
+.spark-north {
+  top: 6%;
+  left: 25%;
+}
+.spark-east {
+  top: 21%;
+  right: 13%;
+}
+.spark-south {
+  bottom: 2%;
+  right: 27%;
+}
+.spark-west {
+  bottom: 11%;
+  left: 14%;
+}
+.lost-frequency .coordinate-one {
+  left: 0;
+  top: 40%;
+  font-size: 7px;
+}
+.lost-frequency .coordinate-two {
+  right: 0;
+  top: 41%;
+  font-size: 7px;
+}
+.is-playing .portal-vinyl {
+  box-shadow:
+    inset 0 0 0 7px #c5e5bd15,
+    inset 0 0 35px #041d1a80,
+    0 0 0 10px #6fae8915,
+    0 0 0 21px #6fae8909,
+    0 0 60px #55a17d66;
+}
+.is-playing .portal-core {
+  box-shadow:
+    0 0 0 5px #b1d7a415,
+    0 0 27px #9cd3a02b;
+}
+.is-playing .lost-sky path {
+  stroke: #8bb9a57a;
+}
+.signal-wave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 200px;
+  height: 200px;
+  border: 1px solid var(--s-copper);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: signal-expand 1.4s ease-out both;
+}
+.lost-frequency > .site-eyebrow {
+  margin-top: 18px !important;
+  margin-bottom: 17px !important;
+}
+.lost-frequency h1 {
+  font-size: clamp(36px, 4vw, 54px);
+}
+.lost-frequency .error-description {
+  margin-top: 16px !important;
+}
+.frequency-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 490px;
+  margin: 24px auto 0;
+  padding: 14px 16px;
+  border: 1px solid var(--s-line);
+  border-radius: 14px;
+  background: var(--s-glass);
+  box-shadow: 0 8px 32px #15473308;
+  text-align: left;
+}
+.track-identity {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.track-identity strong {
+  display: block;
+  font:
+    13px "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+.track-identity div > span {
+  display: block;
+  font:
+    6px "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.7px;
+  color: var(--s-muted);
+  margin-top: 6px;
+  white-space: nowrap;
+}
+.track-bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 34px;
+  height: 34px;
+  background: var(--s-soft);
+  border: 1px solid var(--s-line);
+  border-radius: 9px;
+}
+.track-bars i {
+  width: 2px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--s-accent);
+}
+.track-bars i:nth-child(2) {
+  height: 14px;
+}
+.track-bars i:nth-child(3) {
+  height: 10px;
+}
+.track-bars i:nth-child(4) {
+  height: 7px;
+}
+.track-bars.playing i {
+  animation: track-level 0.9s ease-in-out infinite alternate;
+}
+.track-bars.playing i:nth-child(2) {
+  animation-delay: -0.4s;
+}
+.track-bars.playing i:nth-child(3) {
+  animation-delay: -0.7s;
+}
+.track-bars.playing i:nth-child(4) {
+  animation-delay: -0.2s;
+}
+.track-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.track-controls button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  width: 28px;
+  height: 30px;
+  background: transparent;
+  color: var(--s-accent);
+  padding: 0;
+}
+.track-controls button:hover {
+  background: var(--s-soft);
+}
+.track-controls input {
+  width: 58px;
+  accent-color: var(--s-accent);
+  height: 3px;
+  cursor: pointer;
+}
+.music-status {
+  font-size: 10px;
+  color: var(--s-muted);
+  line-height: 1.7;
+  min-height: 36px;
+  margin-top: 10px !important;
+}
+.music-status > span {
+  display: block;
+  font-size: 9px;
+}
+.music-status a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.music-status a:hover {
+  color: var(--s-accent);
+}
+.lost-frequency .error-actions {
+  margin-top: 19px;
+}
+.lost-frequency .signal-response {
+  margin-top: 17px !important;
+}
+.lost-frequency .error-bottom {
+  margin-top: 20px;
+  padding-bottom: 10px;
+}
+@keyframes vinyl-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orbital-precess {
+  from {
+    transform: rotate(20deg);
+  }
+  to {
+    transform: rotate(380deg);
+  }
+}
+@keyframes four-levitate {
+  50% {
+    translate: 0 -8px;
+  }
+}
+@keyframes signal-expand {
+  from {
+    scale: 0.7;
+    opacity: 0.6;
+  }
+  to {
+    scale: 2.6;
+    opacity: 0;
+  }
+}
+@keyframes track-level {
+  from {
+    scale: 1 0.35;
+  }
+  to {
+    scale: 1 1.2;
+  }
+}
+[data-site-theme="dark"] .lost-frequency {
+  background: radial-gradient(ellipse at 50% 25%, #426a473b, transparent 52%);
+}
+[data-site-theme="dark"] .lost-frequency .error-four {
+  background-image: linear-gradient(150deg, #dddbb8, #8db99a 48%, #488771);
+}
+@media (max-width: 800px) {
+  .frequency-scene {
+    height: 310px;
+  }
+  .lost-frequency .error-coordinate {
+    font-size: 6px;
+  }
+  .frequency-player {
+    gap: 12px;
+  }
+  .track-controls {
+    gap: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .site-sound {
+    width: 30px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .site-nav-actions .site-nav-download {
+    gap: 5px;
+    padding-inline: 9px;
+    font-size: 10px;
+  }
+  .site-header {
+    padding-left: 12px !important;
+  }
+  .lost-frequency {
+    min-height: 920px;
+    padding-top: 25px;
+  }
+  .lost-frequency .not-found-top {
+    font-size: 6px;
+    letter-spacing: 0.5px;
+  }
+  .lost-frequency .not-found-top span:last-child {
+    gap: 6px;
+  }
+  .lost-frequency .error-badge {
+    font-size: 7px;
+    gap: 8px;
+    margin-top: 30px;
+  }
+  .frequency-scene {
+    height: 270px;
+    margin-top: 12px;
+    gap: 6px;
+  }
+  .portal-system {
+    width: clamp(128px, 37vw, 190px);
+  }
+  .lost-frequency .error-four {
+    font-size: clamp(100px, 26vw, 148px);
+  }
+  .lost-frequency .error-coordinate {
+    display: none;
+  }
+  .portal-play-label {
+    font-size: 5px;
+    letter-spacing: 0.9px;
+    bottom: -25px;
+  }
+  .spark-north {
+    left: 14%;
+    top: 15%;
+  }
+  .spark-east {
+    right: 3%;
+    top: 18%;
+  }
+  .spark-south {
+    right: 11%;
+    bottom: 12%;
+  }
+  .spark-west {
+    left: 2%;
+    bottom: 13%;
+  }
+  .lost-frequency > .site-eyebrow {
+    font-size: 6px;
+    margin-top: 3px !important;
+    letter-spacing: 1px;
+  }
+  .lost-frequency h1 {
+    font-size: 34px;
+    letter-spacing: -1.7px;
+  }
+  .lost-frequency .error-description {
+    font-size: 11px;
+    margin-top: 13px !important;
+  }
+  .frequency-player {
+    gap: 10px;
+    padding: 12px 10px;
+    margin-top: 21px;
+  }
+  .track-identity {
+    gap: 8px;
+  }
+  .track-identity strong {
+    font-size: 11px;
+  }
+  .track-identity div > span {
+    font-size: 5px;
+    letter-spacing: 0.35px;
+  }
+  .track-bars {
+    width: 27px;
+    height: 30px;
+    gap: 2px;
+  }
+  .track-controls input {
+    width: 36px;
+  }
+  .track-controls {
+    gap: 0;
+  }
+  .track-controls button {
+    width: 25px;
+  }
+  .music-status {
+    font-size: 9px;
+  }
+  .music-status > span {
+    font-size: 8px;
+  }
+  .lost-frequency .error-actions {
+    gap: 9px;
+  }
+  .lost-frequency .error-actions .site-button {
+    font-size: 10px;
+    padding: 10px 12px;
+  }
+  .lost-frequency .error-bottom {
+    gap: 16px;
+  }
+  .lost-frequency .error-bottom code {
+    max-width: 110px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-vinyl,
+  .portal-orbital,
+  .lost-frequency .error-four,
+  .track-bars.playing i,
+  .signal-wave {
+    animation: none !important;
+  }
+  .signal-wave {
+    display: none;
+  }
+  .lost-spark:hover {
+    scale: none;
+  }
+}

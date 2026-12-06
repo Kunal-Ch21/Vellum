@@ -1,3 +1,4 @@
+import { SoundToggle } from "@/components/site/SoundToggle";
 import { isDemo } from "@/lib/demo-board";
 import { LogoMark } from "@/components/site/LogoMark";
 import { useEffect, useRef, useState } from "react";
@@ -273,6 +274,7 @@ export const TopBar = ({
             ) : null}
           </div>
 
+          <SoundToggle className="icon-button shrink-0" />
           <button onClick={onSettings} className="icon-button shrink-0" title="Settings">
             <Settings size={17} />
           </button>

@@ -1,3 +1,13 @@
+# Interaction audio & Between the Margins 404
+
+- Added quiet, original Web Audio click/selection/open/close/theme earcons across the website and browser app. No hover or typing sounds. Website header and app toolbar offer a persistent UI-sound mute control; keyboard activation is supported.
+- Rebuilt the 404 as a rotating vinyl portal with orbit rings, drifting numerals, interactive constellation sparks, signal responses, and home/canvas recovery links. The homepage hero remains stationary.
+- Clicking the portal starts/pauses “Between the Margins,” a newly synthesized 72 BPM instrumental loop. No autoplay; independent music volume/mute controls. Music pauses when the page is hidden or left. Reduced-motion preferences stop decorative rotation.
+- Included original Ogg/MP3 recordings, deterministic synthesis recipe and CC0 dedication in `public/audio/LICENSE.txt`. No reference-site music, recordings or sampled instruments were copied. CC0 is not a guarantee against erroneous automated Content ID claims.
+- Added audio MIME/byte-range support to the static server and cached-track byte-range support to the service worker. Music works offline after the first successful precache.
+- Added `npm run test:audio`. Production build, all 49 unit tests, audio, browser, interactions, gallery and direct/embedded motion suites pass.
+- Updated browser/website source and live preview. Existing EXE/APK downloads have NOT been rebuilt for this audio update and do not contain these new changes.
+
 # Gallery placement & glowing constellation update
 
 - Explicitly centered the screenshot dialog in the viewport. The image has a bounded, centered `object-fit: contain` stage; fixed percentage-grid intrinsic image overflow that could push the image beneath the footer.
