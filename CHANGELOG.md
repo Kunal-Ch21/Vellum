@@ -1,3 +1,9 @@
+# Website spacing correction (2.1.0, no native rebuild)
+
+- Hide the website page scrollbar without disabling wheel, touch or keyboard scrolling; app/popup scrollbar styling is unchanged.
+- Contain the floating header margin to remove the unpainted 22px strip above the site.
+- Checked Light/Dark at phone, tablet and desktop widths; browser and theme-motion regressions pass.
+
 # Same-version 2.1.0 · build 2026120502
 
 - Chosen primary workspace folder on Electron, compatible browsers and Android SAF; recovery cache, backups, reconnect prompt and preservation file before switching into a populated folder.

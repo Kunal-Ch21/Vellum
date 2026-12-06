@@ -34,9 +34,24 @@ html {
   color: var(--s-ink);
   font-family: "DM Sans", sans-serif;
   min-height: 100vh;
+  /* Contain the floating header's top margin so the site background reaches y=0. */
+  display: flow-root;
   overflow: clip;
   font-size: 15px;
   line-height: 1.7;
+}
+/* Hide only the website's page scrollbar, not app panes or popup scrollbars.
+   Wheel, touch, keyboard and anchor scrolling remain enabled. */
+html:has(.vellum-site),
+body:has(.vellum-site) {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html:has(.vellum-site)::-webkit-scrollbar,
+body:has(.vellum-site)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .vellum-site * {
   box-sizing: border-box;
