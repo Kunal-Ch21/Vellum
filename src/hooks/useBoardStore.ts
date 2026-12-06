@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { boardHistory, applyHistory, type BoardHistoryEntry } from "@/lib/board-history";
 import { applyPalette } from "@/lib/palettes";
 import { playUISound } from "@/lib/ui-audio";
-import { isDemo as isDemoStorage } from "@/lib/demo-board";
+import { websiteDemoTheme, isDemo as isDemoStorage } from "@/lib/demo-board";
 import {
   deleteFolder as changeFolder,
   moveNote,
@@ -40,7 +40,10 @@ export const useBoardStore = () => {
     const load = () => {
       if (!alive) return;
       const b = layoutCanvasPositions(storage.loadBoard() ?? DEFAULT_BOARD),
-        c = storage.loadConfig() ?? DEFAULT_CONFIG;
+        saved = storage.loadConfig() ?? DEFAULT_CONFIG,
+        c = isDemoStorage()
+          ? { ...saved, theme: websiteDemoTheme(), colorTheme: "forest", background: null }
+          : saved;
       boardRef.current = b;
       configRef.current = c;
       setBoard(b);
@@ -80,6 +83,33 @@ export const useBoardStore = () => {
     setConfig(next);
     storage.saveConfig(next);
   }, []);
+
+  useEffect(() => {
+    if (!isDemoStorage()) return;
+    const sync = (theme: "light" | "dark") => {
+      if (configRef.current.theme === theme && configRef.current.colorTheme === "forest") return;
+      saveConfig({ ...configRef.current, theme, colorTheme: "forest", background: null });
+    };
+    const message = (event: MessageEvent) => {
+      if (
+        event.origin !== location.origin ||
+        event.source !== window.parent ||
+        event.data?.type !== "vellum:demo-theme" ||
+        !["light", "dark"].includes(event.data.theme)
+      )
+        return;
+      sync(event.data.theme);
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key === "vellum-site-theme") sync(websiteDemoTheme());
+    };
+    window.addEventListener("message", message);
+    window.addEventListener("storage", changed);
+    return () => {
+      window.removeEventListener("message", message);
+      window.removeEventListener("storage", changed);
+    };
+  }, [saveConfig]);
 
   const updateBoard = useCallback(
     (fn: (b: Board) => Board) => saveBoard(fn(boardRef.current)),

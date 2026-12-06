@@ -215,3 +215,12 @@ export const DEMO_BOARD: Board = {
   ],
 };
 export const isDemo = () => typeof window !== "undefined" && window.location.pathname === "/demo";
+
+/** The showcase follows website theme, never the private app's preference. */
+export function websiteDemoTheme(): "light" | "dark" {
+  try {
+    return localStorage.getItem("vellum-site-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}

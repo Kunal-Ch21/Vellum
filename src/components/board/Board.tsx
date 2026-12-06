@@ -797,6 +797,26 @@ const BoardInner = () => {
         className={`board-shell flex flex-col bg-background text-foreground ${notesLayout ? "notes-layout" : "canvas-layout"} h-dvh overflow-hidden`}
       >
         <DesktopTitleBar />
+        {demo && (
+          <div className="guided-demo-strip" data-demo-theme={store.config.theme}>
+            <div>
+              <strong>Vellum playground</strong>
+              <span>Current app · sample workspace</span>
+            </div>
+            <ol aria-label="Playground guide">
+              <li>
+                <b>1</b>Move a card
+              </li>
+              <li>
+                <b>2</b>Connect ideas
+              </li>
+              <li>
+                <b>3</b>Open & edit
+              </li>
+            </ol>
+            <small>Forest · {store.config.theme === "dark" ? "Dark" : "Light"}</small>
+          </div>
+        )}
         {!!associated && (
           <div className="associated-prompt" role="dialog" aria-label="Open Vellum workspace">
             <h2>Open this .vlm workspace?</h2>

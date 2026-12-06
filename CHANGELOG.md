@@ -1,3 +1,10 @@
+# Website-theme screenshots and refreshed guided demo (2.1.0)
+
+- Added actual Dark Forest captures alongside Light for desktop/mobile and the Canvas demo cover. The active website theme selects the images; no simulated darkening filter.
+- Website theme is shared through the site shell; the live sample iframe receives origin/source-checked theme updates without reloading or losing edits. Standalone demo/reset/reload also follow the website setting, never the private app setting.
+- Refreshed the sample playground with current Forest styling and a compact movement/connection/editing guide; advanced features remain in the private app.
+- Production build, 78 unit tests, theme/demo isolation test and browser, gallery, interactions, motion, device-preview and spacing checks pass. Native installer files are unchanged by this website/demo-only update.
+
 # Website Forest-green device previews (2.1.0)
 
 - Recaptured the actual app in the Forest-green palette for desktop and mobile-responsive layouts.

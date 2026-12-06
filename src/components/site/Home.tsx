@@ -1,5 +1,5 @@
 import { IdeaConstellation } from "./IdeaConstellation";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDown,
@@ -28,7 +28,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { LogoMark } from "./LogoMark";
-import { SiteShell } from "./SiteShell";
+import { SiteShell, SiteThemeContext } from "./SiteShell";
 type Release = {
   platform: string;
   file: string;
@@ -170,6 +170,16 @@ function DeviceSwitch({
   );
 }
 export function Home() {
+  return (
+    <SiteShell>
+      <HomeContent />
+    </SiteShell>
+  );
+}
+function HomeContent() {
+  const siteTheme = useContext(SiteThemeContext);
+  const screenshot = (name: string) =>
+    `/screenshots/${name}${siteTheme === "dark" ? "-dark" : ""}.png`;
   const [live, setLive] = useState(false),
     [demoKey, setDemoKey] = useState(0),
     [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs">("canvas");
@@ -186,23 +196,31 @@ export function Home() {
     document.documentElement.classList.add("gallery-open");
   };
   const iframe = useRef<HTMLIFrameElement>(null);
+  const syncDemoTheme = () =>
+    iframe.current?.contentWindow?.postMessage(
+      { type: "vellum:demo-theme", theme: siteTheme },
+      window.location.origin,
+    );
+  useEffect(() => {
+    syncDemoTheme();
+  }, [siteTheme, live, demoKey]);
   useEffect(() => {
     document.title = "Vellum — A little room for big ideas";
     return () => document.documentElement.classList.remove("gallery-open");
   }, []);
   const shots = {
     canvas: {
-      src: device === "mobile" ? "/screenshots/notebook-mobile.png" : "/screenshots/notebook.png",
+      src: device === "mobile" ? screenshot("notebook-mobile") : screenshot("notebook"),
       label: "YOUR NOTES, BEAUTIFULLY ORGANIZED",
       caption: "Your thoughts, with a little more breathing room.",
     },
     notes: {
-      src: device === "mobile" ? "/screenshots/notes-mobile.png" : "/screenshots/notes.png",
+      src: device === "mobile" ? screenshot("notes-mobile") : screenshot("notes"),
       label: "RICH NOTES & TABLES",
       caption: "Go from a passing thought to the whole story.",
     },
     graphs: {
-      src: device === "mobile" ? "/screenshots/graphs-mobile.png" : "/screenshots/graphs.png",
+      src: device === "mobile" ? screenshot("graphs-mobile") : screenshot("graphs"),
       label: "THE FUNCTION PLOTTER",
       caption: "Play with an idea. See what changes.",
     },
@@ -230,7 +248,7 @@ export function Home() {
     ],
   ];
   return (
-    <SiteShell>
+    <>
       <main id="main-content">
         <section className="site-hero">
           <div className="hero-copy">
@@ -310,7 +328,7 @@ export function Home() {
           <div className="preview-device-bar">
             <p>
               <span />
-              Forest green · actual app captures
+              Forest green · {siteTheme === "dark" ? "Dark" : "Light"} · actual app captures
             </p>
             <DeviceSwitch device={device} onChange={setDevice} />
           </div>
@@ -332,7 +350,7 @@ export function Home() {
               </a>
             </div>
             <img
-              key={device + activeShot}
+              key={siteTheme + device + activeShot}
               ref={shotTrigger}
               onClick={openGallery}
               role="button"
@@ -540,6 +558,7 @@ export function Home() {
                   ref={iframe}
                   key={demoKey}
                   src={demoKey ? `/demo?reset=${demoKey}` : "/demo"}
+                  onLoad={syncDemoTheme}
                   title="Interactive Vellum demo"
                   sandbox="allow-scripts allow-same-origin"
                   referrerPolicy="same-origin"
@@ -547,7 +566,7 @@ export function Home() {
               ) : (
                 <div className="demo-cover">
                   <img
-                    src="/screenshots/canvas.png"
+                    src={screenshot("canvas")}
                     loading="lazy"
                     alt="Preview of the actual Vellum sample canvas"
                   />
@@ -769,7 +788,8 @@ export function Home() {
             <p aria-live="polite">
               {shots[activeShot].caption}
               <span>
-                {device === "mobile" ? "Mobile" : "Desktop"} · Forest green · Use ← → to explore
+                {device === "mobile" ? "Mobile" : "Desktop"} · Forest green ·{" "}
+                {siteTheme === "dark" ? "Dark" : "Light"} · Use ← → to explore
               </span>
             </p>
             <div className="gallery-thumbnails" role="group" aria-label="Choose a screenshot">
@@ -788,6 +808,6 @@ export function Home() {
           </footer>
         </dialog>
       </main>
-    </SiteShell>
+    </>
   );
 }

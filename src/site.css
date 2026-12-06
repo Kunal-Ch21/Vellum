@@ -705,7 +705,7 @@ body:has(.vellum-site)::-webkit-scrollbar {
   height: 650px;
   border: 0;
   display: block;
-  background: #f5f7fa;
+  background: var(--s-bg);
 }
 .demo-cover {
   height: 580px;
@@ -1370,9 +1370,7 @@ body:has(.vellum-site)::-webkit-scrollbar {
 [data-site-theme="dark"] .site-hero:before {
   opacity: 0.16;
 }
-[data-site-theme="dark"] .product-window img {
-  filter: brightness(0.9);
-}
+/* Theme-matched real screenshots need no darkening filter. */
 [data-site-theme="dark"] .not-found {
   background: radial-gradient(ellipse at 50% 35%, #37563e50, transparent 57%);
 }
