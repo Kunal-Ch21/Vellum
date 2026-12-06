@@ -1,0 +1,445 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  HelpCircle,
+  ListFilter,
+  Plus,
+  Search,
+  Settings,
+  Tags,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { COLUMNS, type Tag, type Task } from "@/types/board";
+import { searchTasks, type SearchHit } from "@/lib/search";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+interface TopBarProps {
+  search: string;
+  onSearch: (v: string) => void;
+  priority: string;
+  onPriority: (v: string) => void;
+  status: string;
+  onStatus: (v: string) => void;
+  tagFilter: string[];
+  onTagFilter: (v: string[]) => void;
+  allTags: Tag[];
+  onAddTask: () => void;
+  onSettings: () => void;
+  onTrash: () => void;
+  onHelp: () => void;
+  onExport: () => void;
+  onImport: (file: File, mode: "replace" | "merge") => void;
+  trashCount: number;
+  tasks: Task[];
+  onOpenTask: (task: Task) => void;
+}
+
+const Highlight = ({ hit }: { hit: SearchHit }) => {
+  const out: React.ReactNode[] = [];
+  let pos = 0;
+  hit.marks.forEach(([a, b], i) => {
+    if (a < pos) return;
+    out.push(hit.snippet.slice(pos, a));
+    out.push(
+      <mark key={i} className="rounded bg-primary-soft px-0.5 text-primary">
+        {hit.snippet.slice(a, b)}
+      </mark>,
+    );
+    pos = b;
+  });
+  out.push(hit.snippet.slice(pos));
+  return <>{out}</>;
+};
+
+const PRIORITIES = [
+  { value: "", label: "All priorities" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
+
+function Dropdown({
+  label,
+  icon,
+  active,
+  align = "left",
+  children,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  active: boolean;
+  align?: "left" | "right";
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex h-[2.375rem] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+          active
+            ? "border-primary bg-primary-soft text-primary"
+            : "border-border bg-elevated text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        }`}
+      >
+        {icon}
+        <span className="hidden sm:inline">{label}</span>
+        <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div
+          className={`absolute z-50 mt-2 max-h-72 w-56 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-float animate-slide-down ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          {children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const menuItemClass = (selected: boolean) =>
+  `flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+    selected ? "bg-primary-soft text-primary" : "hover:bg-accent hover:text-accent-foreground"
+  }`;
+
+export const TopBar = ({
+  search,
+  onSearch,
+  priority,
+  onPriority,
+  status,
+  onStatus,
+  tagFilter,
+  onTagFilter,
+  allTags,
+  onAddTask,
+  onSettings,
+  onTrash,
+  onHelp,
+  onExport,
+  onImport,
+  trashCount,
+  tasks,
+  onOpenTask,
+}: TopBarProps) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [active, setActive] = useState(0);
+  const hits = search.trim() ? searchTasks(tasks, search) : [];
+  const showResults = focused && hits.length > 0;
+  const open = (t: Task) => {
+    setFocused(false);
+    (document.activeElement as HTMLElement | null)?.blur();
+    onOpenTask(t);
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+        {/* Row 1 — brand, new task, search, settings, help */}
+        <div className="flex items-center gap-2">
+          <a href="/" title="Vellum home" className="flex shrink-0 items-center gap-2 mr-1">
+            <img src="/mark.svg" width="30" height="30" alt="Vellum" />
+            <span className="hidden lg:inline font-display text-lg font-semibold tracking-tight">
+              vellum.
+            </span>
+          </a>
+          <button
+            onClick={onAddTask}
+            className="btn-primary h-[2.375rem] shrink-0 px-3 shadow-card"
+            title="Add new task"
+          >
+            <Plus size={18} strokeWidth={2.6} />
+            <span className="hidden md:inline">New task</span>
+          </button>
+
+          <div className="relative min-w-0 flex-1">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              id="board-search"
+              value={search}
+              onChange={(e) => {
+                onSearch(e.target.value);
+                setActive(0);
+              }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setTimeout(() => setFocused(false), 150)}
+              onKeyDown={(e) => {
+                if (!hits.length) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setActive((a) => (a + 1) % hits.length);
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setActive((a) => (a - 1 + hits.length) % hits.length);
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  const selectedHit = hits[active] ?? hits[0];
+                  if (selectedHit) open(selectedHit.task);
+                } else if (e.key === "Escape") {
+                  setFocused(false);
+                }
+              }}
+              placeholder="Search tasks, tags, notes…"
+              className="field h-[2.375rem] pl-9 pr-9"
+              aria-label="Search tasks"
+            />
+            {search ? (
+              <button
+                onClick={() => onSearch("")}
+                className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-accent"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+            {showResults ? (
+              <div className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-xl border border-border bg-popover shadow-float animate-slide-down">
+                <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-wide text-muted-foreground">
+                  <span>
+                    {hits.length} best match{hits.length === 1 ? "" : "es"}
+                  </span>
+                  <span className="hidden sm:inline">↑↓ to move · Enter to open</span>
+                </div>
+                <ul className="max-h-80 overflow-y-auto p-1">
+                  {hits.map((h, i) => (
+                    <li key={h.task.id}>
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActive(i)}
+                        onClick={() => open(h.task)}
+                        className={`flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors ${
+                          i === active ? "bg-accent text-accent-foreground" : ""
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm font-semibold">{h.task.title}</span>
+                          <span className="ml-auto shrink-0 rounded-full border border-border px-1.5 text-[0.6rem] font-bold uppercase text-muted-foreground">
+                            {h.field}
+                          </span>
+                        </span>
+                        <span className="line-clamp-2 text-xs text-muted-foreground">
+                          <Highlight hit={h} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
+          <button onClick={onSettings} className="icon-button shrink-0" title="Settings">
+            <Settings size={17} />
+          </button>
+          <button onClick={onHelp} className="icon-button shrink-0" title="Help & formatting">
+            <HelpCircle size={17} />
+          </button>
+        </div>
+
+        {/* Row 2 — filters and data actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Dropdown label="Priority" icon={<ListFilter size={16} />} active={!!priority}>
+            {(close) =>
+              PRIORITIES.map((p) => (
+                <button
+                  key={p.value || "all"}
+                  className={menuItemClass(priority === p.value)}
+                  onClick={() => {
+                    onPriority(p.value);
+                    close();
+                  }}
+                >
+                  {p.label}
+                </button>
+              ))
+            }
+          </Dropdown>
+
+          <Dropdown label="Status" icon={<ListFilter size={16} />} active={!!status}>
+            {(close) =>
+              [{ key: "", label: "All statuses" }, ...COLUMNS].map((item) => (
+                <button
+                  key={item.key || "all"}
+                  className={menuItemClass(status === item.key)}
+                  onClick={() => {
+                    onStatus(item.key);
+                    close();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))
+            }
+          </Dropdown>
+
+          <Dropdown label="Tags" icon={<Tags size={16} />} active={tagFilter.length > 0}>
+            {() => (
+              <>
+                <button
+                  className={menuItemClass(!tagFilter.length)}
+                  onClick={() => onTagFilter([])}
+                >
+                  All tags
+                </button>
+                {allTags.length ? (
+                  allTags.map((t) => {
+                    const selected = tagFilter.includes(t.name);
+                    return (
+                      <button
+                        key={t.name}
+                        className={menuItemClass(selected)}
+                        onClick={() =>
+                          onTagFilter(
+                            selected
+                              ? tagFilter.filter((n) => n !== t.name)
+                              : [...tagFilter, t.name],
+                          )
+                        }
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="grid size-4 shrink-0 place-items-center rounded border border-border">
+                            {selected ? <Check size={12} /> : null}
+                          </span>
+                          <span className="truncate">{t.name}</span>
+                        </span>
+                        <span
+                          className="size-3.5 shrink-0 rounded-full border border-border"
+                          style={{ backgroundColor: t.color }}
+                        />
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">No tags yet</p>
+                )}
+              </>
+            )}
+          </Dropdown>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <button onClick={onTrash} className="icon-button relative" title="Trash">
+              <Trash2 size={17} />
+              {trashCount ? (
+                <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[0.6rem] font-bold text-destructive-foreground">
+                  {trashCount}
+                </span>
+              ) : null}
+            </button>
+            <button onClick={onExport} className="icon-button" title="Download board data">
+              <Download size={17} />
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="icon-button"
+              title="Upload board data"
+            >
+              <Upload size={17} />
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setPendingFile(file);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        </div>
+
+        <AlertDialog open={!!pendingFile} onOpenChange={(o) => !o && setPendingFile(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Import tasks</AlertDialogTitle>
+              <AlertDialogDescription>
+                Choose whether to add these tasks to your board or replace its task list. Your
+                current settings stay unchanged; tags with matching names are reused.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <button className="btn-ghost" onClick={onExport}>
+                <Download size={14} /> Backup first
+              </button>
+              <button
+                className="btn-ghost"
+                onClick={() => {
+                  if (pendingFile) onImport(pendingFile, "merge");
+                  setPendingFile(null);
+                }}
+              >
+                Merge tasks
+              </button>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (pendingFile) onImport(pendingFile, "replace");
+                  setPendingFile(null);
+                }}
+              >
+                Replace tasks
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {tagFilter.length ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {tagFilter.map((name) => {
+              const tag = allTags.find((t) => t.name === name);
+              return (
+                <span
+                  key={name}
+                  style={tag ? { backgroundColor: tag.color, color: tag.textColor } : undefined}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[0.7rem] font-semibold text-primary"
+                >
+                  {name}
+                  <button
+                    onClick={() => onTagFilter(tagFilter.filter((n) => n !== name))}
+                    aria-label={`Remove ${name} filter`}
+                    className="opacity-70 transition-opacity hover:opacity-100"
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    </header>
+  );
+};

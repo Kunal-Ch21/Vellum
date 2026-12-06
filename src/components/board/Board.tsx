@@ -1,0 +1,729 @@
+import { printDocument } from "@/lib/platform";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  PanOnScrollMode,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  applyNodeChanges,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type NodeChange,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import {
+  Circle,
+  CircleDot,
+  CheckCircle2,
+  Crosshair,
+  Filter,
+  LocateFixed,
+  Maximize2,
+  Palette,
+  Pencil,
+  Trash2,
+  Unlink,
+} from "lucide-react";
+import { toast } from "sonner";
+import { TopBar } from "./TopBar";
+import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { TaskModal } from "./TaskModal";
+import { TagEditModal } from "./TagEditModal";
+import { SettingsModal } from "./SettingsModal";
+import { TrashModal } from "./TrashModal";
+import { HelpModal } from "./HelpModal";
+import { TaskViewModal } from "./TaskViewModal";
+import { ImportErrorModal } from "./ImportErrorModal";
+import { TaskNodeCard, type TaskFlowNode, type TaskNodeCallbacks } from "./TaskNodeCard";
+import { useBoardStore } from "@/hooks/useBoardStore";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { BUILTIN_THEMES, COLUMNS, type ColumnKey, type Tag, type Task } from "@/types/board";
+import {
+  NODE_WIDTH_DEFAULT,
+  NODE_WIDTH_MAX,
+  NODE_WIDTH_MIN,
+  taskMatches,
+} from "@/lib/board-helpers";
+import type { ImportIssue } from "@/lib/import-validate";
+import { comboFromEvent } from "@/lib/shortcuts";
+
+type ModalState =
+  | { kind: "task"; task: Task | null; status: ColumnKey; at?: { x: number; y: number } }
+  | { kind: "view"; task: Task }
+  | { kind: "tag"; tag: Tag }
+  | { kind: "settings" }
+  | { kind: "trash" }
+  | { kind: "help" }
+  | { kind: "import"; fileName: string; ok: boolean; issues: ImportIssue[] }
+  | null;
+
+type MenuState =
+  | { kind: "task"; task: Task; x: number; y: number }
+  | { kind: "tag"; task: Task; tag: Tag; x: number; y: number }
+  | { kind: "status"; task: Task; x: number; y: number }
+  | { kind: "edge"; edgeId: string; x: number; y: number }
+  | null;
+
+const nodeTypes = { taskNode: TaskNodeCard };
+
+const STATUS_ICONS: Record<ColumnKey, React.ReactNode> = {
+  todo: <Circle size={14} />,
+  inprogress: <CircleDot size={14} />,
+  done: <CheckCircle2 size={14} />,
+};
+
+/** Reads a canvas CSS variable as a concrete color, re-reading after theme changes. */
+const useThemeColor = (cssVar: string, fallback: string, theme: string) => {
+  const [color, setColor] = useState(fallback);
+  useEffect(() => {
+    const read = () => {
+      const value = getComputedStyle(document.documentElement).getPropertyValue(cssVar).trim();
+      if (value) setColor(value);
+    };
+    read();
+    // Re-read once the theme cross-fade has finished.
+    const timer = window.setTimeout(read, 500);
+    return () => window.clearTimeout(timer);
+  }, [cssVar, theme]);
+  return color;
+};
+
+const BoardInner = () => {
+  const store = useBoardStore();
+  useEffect(() => {
+    const warn = () =>
+      toast.error("Device storage is full or unavailable", {
+        id: "storage-error",
+        description: "Your latest changes are only in memory. Export a backup before closing.",
+        duration: Infinity,
+      });
+    window.addEventListener("vellum:storage-error", warn);
+    return () => window.removeEventListener("vellum:storage-error", warn);
+  }, []);
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const isMobile = useIsMobile();
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { getNodes, setCenter, getViewport } = useReactFlow();
+  const flowRef = useRef<HTMLDivElement>(null);
+
+  const [search, setSearch] = useState("");
+  const [priority, setPriority] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [modal, setModal] = useState<ModalState>(null);
+  const [menu, setMenu] = useState<MenuState>(null);
+  const [nodes, setNodes] = useState<TaskFlowNode[]>([]);
+
+  const dotColor = useThemeColor("--canvas-dot", "#94a3b8", store.config.theme);
+  const edgeColor = useThemeColor("--canvas-edge", "#94a3b8", store.config.theme);
+
+  const handleExport = useCallback(async () => {
+    try {
+      const fileName = await storeRef.current.exportData();
+      toast.success("Backup export ready", {
+        description: `${fileName} — keep a copy somewhere safe.`,
+      });
+    } catch {
+      toast.error("Backup export was not completed. Please try again.");
+    }
+  }, []);
+
+  const filters = useMemo(
+    () => ({ search, priority, tags: tagFilter, status: statusFilter }),
+    [search, priority, tagFilter, statusFilter],
+  );
+  const hasFilters = !!(search || priority || statusFilter || tagFilter.length);
+
+  const visibleTasks = useMemo(
+    () => Object.values(store.board.tasks).filter((t) => taskMatches(t, filters)),
+    [store.board.tasks, filters],
+  );
+
+  const openTaskView = useCallback((task: Task) => {
+    setMenu(null);
+    setModal({ kind: "view", task });
+  }, []);
+
+  const openTaskEdit = useCallback((task: Task) => {
+    setMenu(null);
+    setModal({ kind: "task", task, status: task.status });
+  }, []);
+
+  /* Stable node callbacks; store access goes through a ref. */
+  const callbacks: TaskNodeCallbacks = useMemo(
+    () => ({
+      onOpen: openTaskView,
+      onEdit: openTaskEdit,
+      onDelete: (taskId) => {
+        storeRef.current.deleteTask(taskId);
+        toast("Task moved to trash", {
+          action: { label: "Undo", onClick: () => storeRef.current.restoreTasks([taskId]) },
+        });
+      },
+      onMenu: (task, x, y) => setMenu({ kind: "task", task, x, y }),
+      onTagMenu: (task, tag, x, y) => setMenu({ kind: "tag", task, tag, x, y }),
+      onStatusMenu: (task, x, y) => setMenu({ kind: "status", task, x, y }),
+      setNodeSize: (taskId, size) =>
+        setNodes((ns) =>
+          ns.map((n) => (n.id === taskId ? { ...n, style: { ...n.style, ...size } } : n)),
+        ),
+      commitNodeSize: (taskId, size) => storeRef.current.setTaskSize(taskId, size),
+    }),
+    [openTaskView, openTaskEdit],
+  );
+
+  const statusColors = store.config.colColors;
+
+  /* Rebuild canvas nodes from the store; dragged positions are already local. */
+  useEffect(() => {
+    setNodes((prev) => {
+      const byId = new Map(prev.map((n) => [n.id, n]));
+      return visibleTasks.map((task) => {
+        const existing = byId.get(task.id);
+        return {
+          id: task.id,
+          type: "taskNode" as const,
+          position: task.pos ?? existing?.position ?? { x: 0, y: 0 },
+          data: { task, statusColors, callbacks },
+          style: {
+            width: task.width ?? NODE_WIDTH_DEFAULT,
+            ...(task.height ? { height: task.height } : {}),
+          },
+          selected: existing?.selected ?? false,
+        };
+      });
+    });
+  }, [visibleTasks, statusColors, callbacks]);
+
+  /* Frame the whole board once the first nodes are measured. */
+  const didFit = useRef(false);
+  useEffect(() => {
+    if (didFit.current || !nodes.length) return;
+    const timer = window.setTimeout(() => {
+      didFit.current = true;
+      fitView({
+        padding: 0.25,
+        maxZoom: 1.1,
+        duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500,
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [nodes.length, fitView]);
+
+  const onNodesChange = useCallback((changes: NodeChange<TaskFlowNode>[]) => {
+    setNodes((ns) => applyNodeChanges(changes, ns));
+  }, []);
+
+  const onNodeDragStop = useCallback((_: unknown, node: TaskFlowNode) => {
+    storeRef.current.setPosition(node.id, node.position);
+  }, []);
+
+  const onConnect = useCallback((c: Connection) => {
+    if (c.source && c.target) {
+      storeRef.current.connectTasks(
+        c.source,
+        c.target,
+        c.sourceHandle ?? undefined,
+        c.targetHandle ?? undefined,
+      );
+    }
+  }, []);
+
+  const onReconnect = useCallback((oldEdge: Edge, connection: Connection) => {
+    if (connection.source && connection.target) {
+      storeRef.current.reconnectEdge(oldEdge.id, {
+        source: connection.source,
+        target: connection.target,
+        ...(connection.sourceHandle ? { sourceHandle: connection.sourceHandle } : {}),
+        ...(connection.targetHandle ? { targetHandle: connection.targetHandle } : {}),
+      });
+    }
+  }, []);
+
+  const edges = useMemo<Edge[]>(
+    () =>
+      (store.board.edges ?? []).map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+        ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}),
+        type: "smoothstep" as const,
+        style: { stroke: "var(--canvas-edge)", strokeWidth: 2 },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: edgeColor,
+          width: 16,
+          height: 16,
+        },
+      })),
+    [store.board.edges, edgeColor],
+  );
+
+  /** Flow coordinate for the center of the canvas — where new tasks land. */
+  const centerPos = useCallback((): { x: number; y: number } | undefined => {
+    const el = flowRef.current;
+    if (!el) return undefined;
+    const rect = el.getBoundingClientRect();
+    const center = screenToFlowPosition({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    });
+    return { x: Math.round(center.x - NODE_WIDTH_DEFAULT / 2), y: Math.round(center.y - 90) };
+  }, [screenToFlowPosition]);
+
+  const goToStartCoordinates = useCallback(() => {
+    setNodes((current) => current.map((node) => ({ ...node, selected: false })));
+    setCenter(0, 0, { zoom: 1, duration: 500 });
+  }, [setCenter]);
+
+  const findNearestTask = useCallback(() => {
+    const el = flowRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const center = screenToFlowPosition({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    });
+    const candidates = getNodes().filter((node) => node.type === "taskNode");
+    if (!candidates.length) {
+      toast.info("There are no visible tasks to locate.");
+      return;
+    }
+    const nearest = candidates.reduce(
+      (best, node) => {
+        const width = node.measured?.width ?? node.width ?? NODE_WIDTH_DEFAULT;
+        const height = node.measured?.height ?? node.height ?? 220;
+        const distance = Math.hypot(
+          node.position.x + width / 2 - center.x,
+          node.position.y + height / 2 - center.y,
+        );
+        return distance < best.distance ? { node, distance } : best;
+      },
+      {
+        node: candidates[0]!,
+        distance: Number.POSITIVE_INFINITY,
+      },
+    ).node;
+    if (!nearest) return;
+    const width = nearest.measured?.width ?? nearest.width ?? NODE_WIDTH_DEFAULT;
+    const height = nearest.measured?.height ?? nearest.height ?? 220;
+    setNodes((current) => current.map((node) => ({ ...node, selected: node.id === nearest.id })));
+    setCenter(nearest.position.x + width / 2, nearest.position.y + height / 2, {
+      zoom: getViewport().zoom,
+      duration: 500,
+    });
+  }, [getNodes, getViewport, screenToFlowPosition, setCenter]);
+
+  const onPaneDoubleClick = useCallback(
+    (e: React.MouseEvent) => {
+      if ((e.target as HTMLElement).closest(".react-flow__node")) return;
+      const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      setModal({
+        kind: "task",
+        task: null,
+        status: "todo",
+        at: { x: Math.round(pos.x - NODE_WIDTH_DEFAULT / 2), y: Math.round(pos.y - 90) },
+      });
+    },
+    [screenToFlowPosition],
+  );
+
+  /* ---------- keyboard shortcuts ---------- */
+  const shortcutHandlers = useRef<Record<string, () => void>>({});
+  shortcutHandlers.current = {
+    newTask: () => {
+      const at = centerPos();
+      setModal({ kind: "task", task: null, status: "todo", ...(at ? { at } : {}) });
+    },
+    search: () => document.getElementById("board-search")?.focus(),
+    clearFilters: () => {
+      setSearch("");
+      setPriority("");
+      setStatusFilter("");
+      setTagFilter([]);
+    },
+    settings: () => setModal({ kind: "settings" }),
+    help: () => setModal({ kind: "help" }),
+    trash: () => setModal({ kind: "trash" }),
+    export: handleExport,
+    printTask: () => {
+      if (modal?.kind === "view") void printDocument();
+    },
+    cycleTheme: () => {
+      const ids = BUILTIN_THEMES.map((t) => t.id);
+      const store = storeRef.current;
+      store.setTheme(
+        ids[(ids.indexOf(store.config.theme) + 1) % ids.length] as typeof store.config.theme,
+      );
+    },
+  };
+  useEffect(() => {
+    if (!store.config.shortcutsEnabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      const combo = comboFromEvent(e);
+      if (!combo) return;
+      const target = e.target as HTMLElement | null;
+      const typing =
+        !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (typing && plain) return;
+      if (document.querySelector("[data-shortcut-recording]")) return;
+      const entry = Object.entries(store.config.shortcuts).find(([, c]) => c === combo);
+      if (!entry) return;
+      // Only open dialogs from the board itself, but always allow focusing search.
+      if (modal && entry[0] !== "export" && !(modal.kind === "view" && entry[0] === "printTask"))
+        return;
+      if (entry[0] === "printTask" && modal?.kind !== "view") return;
+      e.preventDefault();
+      shortcutHandlers.current[entry[0]]?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [store.config.shortcuts, store.config.shortcutsEnabled, modal, centerPos]);
+
+  const trashed = useMemo(
+    () =>
+      Object.values(store.board.tasks)
+        .filter((t) => t.deleted)
+        .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
+    [store.board.tasks],
+  );
+
+  const visibleCount = visibleTasks.length;
+
+  /* ---------- actions ---------- */
+  const openAdd = useCallback(() => {
+    const at = centerPos();
+    setModal({ kind: "task", task: null, status: "todo", ...(at ? { at } : {}) });
+  }, [centerPos]);
+
+  const handleImport = useCallback(async (file: File, mode: "replace" | "merge") => {
+    try {
+      const result = await storeRef.current.importData(file, mode);
+      if (result.ok && !result.issues.length) {
+        toast.success(mode === "merge" ? "Tasks added from file" : "Tasks replaced from file");
+        return;
+      }
+      setModal({ kind: "import", fileName: file.name, ok: result.ok, issues: result.issues });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not import that file");
+    }
+  }, []);
+
+  const taskMenuItems = useCallback(
+    (task: Task): MenuItem[] => [
+      {
+        key: "expand",
+        label: "Expand task",
+        icon: <Maximize2 size={14} />,
+        onSelect: () => setModal({ kind: "view", task }),
+      },
+      {
+        key: "edit",
+        label: "Edit task",
+        icon: <Pencil size={14} />,
+        onSelect: () => setModal({ kind: "task", task, status: task.status }),
+      },
+      ...COLUMNS.filter((c) => c.key !== task.status).map((c) => ({
+        key: `status-${c.key}`,
+        label: `Mark as ${c.label}`,
+        icon: STATUS_ICONS[c.key],
+        onSelect: () => storeRef.current.editTask(task.id, { status: c.key }),
+      })),
+      {
+        key: "delete",
+        label: "Delete task",
+        icon: <Trash2 size={14} />,
+        danger: true,
+        onSelect: () => callbacks.onDelete(task.id),
+      },
+    ],
+    [callbacks],
+  );
+
+  const statusMenuItems = useCallback(
+    (task: Task): MenuItem[] =>
+      COLUMNS.map((c) => ({
+        key: c.key,
+        label: c.label,
+        icon: STATUS_ICONS[c.key],
+        disabled: c.key === task.status,
+        onSelect: () => storeRef.current.editTask(task.id, { status: c.key }),
+      })),
+    [],
+  );
+
+  const tagMenuItems = useCallback(
+    (task: Task, tag: Tag): MenuItem[] => [
+      {
+        key: "filter",
+        label: `Filter by "${tag.name}"`,
+        icon: <Filter size={14} />,
+        onSelect: () =>
+          setTagFilter((prev) => (prev.includes(tag.name) ? prev : [...prev, tag.name])),
+      },
+      {
+        key: "colors",
+        label: "Change colors",
+        icon: <Palette size={14} />,
+        onSelect: () => setModal({ kind: "tag", tag }),
+      },
+      {
+        key: "remove",
+        label: "Remove from task",
+        icon: <Trash2 size={14} />,
+        danger: true,
+        onSelect: () =>
+          storeRef.current.editTask(task.id, {
+            tags: task.tags.filter((t) => t.name !== tag.name),
+          }),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <div
+      className={`board-shell flex flex-col bg-background text-foreground ${
+        isMobile ? "min-h-dvh" : "h-dvh overflow-hidden"
+      }`}
+    >
+      <TopBar
+        search={search}
+        onSearch={setSearch}
+        priority={priority}
+        onPriority={setPriority}
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        tagFilter={tagFilter}
+        onTagFilter={setTagFilter}
+        allTags={store.allTags}
+        onAddTask={openAdd}
+        onSettings={() => setModal({ kind: "settings" })}
+        onTrash={() => setModal({ kind: "trash" })}
+        onHelp={() => setModal({ kind: "help" })}
+        onExport={handleExport}
+        onImport={handleImport}
+        trashCount={trashed.length}
+        tasks={Object.values(store.board.tasks)}
+        onOpenTask={openTaskView}
+      />
+
+      <main className="flex min-h-0 flex-1 flex-col">
+        {hasFilters ? (
+          <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-xs text-muted-foreground sm:px-8">
+            <span>
+              {visibleCount} task{visibleCount === 1 ? "" : "s"} match your filters
+            </span>
+            <button
+              onClick={() => {
+                setSearch("");
+                setPriority("");
+                setStatusFilter("");
+                setTagFilter([]);
+              }}
+              className="font-bold text-primary"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          ref={flowRef}
+          className={`canvas-flow ${isMobile ? "h-[72vh] min-h-[420px]" : "min-h-0 flex-1"}`}
+        >
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onNodeDragStop={onNodeDragStop}
+            onEdgeContextMenu={(event, edge) => {
+              event.preventDefault();
+              setMenu({ kind: "edge", edgeId: edge.id, x: event.clientX, y: event.clientY });
+            }}
+            onConnect={onConnect}
+            onReconnect={onReconnect}
+            edgesReconnectable
+            deleteKeyCode={null}
+            zoomOnDoubleClick={false}
+            panOnScroll
+            panOnScrollMode={PanOnScrollMode.Vertical}
+            selectionOnDrag={false}
+            minZoom={0.15}
+            maxZoom={2.5}
+            connectionRadius={32}
+            onDoubleClick={onPaneDoubleClick}
+            defaultEdgeOptions={{ type: "smoothstep" }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={26} size={1.8} color={dotColor} />
+            <Controls position="bottom-right" showInteractive={false} />
+            <Panel position="top-right">
+              <div className="flex items-center gap-1.5">
+                <button
+                  className="icon-button"
+                  aria-label="Go to start coordinates"
+                  title="Go to start coordinates"
+                  onClick={goToStartCoordinates}
+                >
+                  <Crosshair size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label="Find nearest task"
+                  title="Find nearest task"
+                  onClick={findNearestTask}
+                >
+                  <LocateFixed size={17} />
+                </button>
+              </div>
+            </Panel>
+            {!visibleTasks.length ? (
+              <Panel position="top-center">
+                <div className="surface-panel animate-fade-in px-4 py-3 text-sm text-muted-foreground">
+                  Double-click the canvas (or use New task) to add your first card
+                </div>
+              </Panel>
+            ) : null}
+          </ReactFlow>
+        </div>
+      </main>
+
+      {menu?.kind === "task" ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          heading={menu.task.title}
+          items={taskMenuItems(menu.task)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+
+      {menu?.kind === "status" ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          heading="Status"
+          items={statusMenuItems(menu.task)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+
+      {menu?.kind === "tag" ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          heading={menu.tag.name}
+          items={tagMenuItems(menu.task, menu.tag)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+
+      {menu?.kind === "edge" ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          heading="Connection"
+          items={[
+            {
+              key: "remove",
+              label: "Remove connection",
+              icon: <Unlink size={14} />,
+              danger: true,
+              onSelect: () => storeRef.current.disconnectEdge(menu.edgeId),
+            },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "task" ? (
+        <TaskModal
+          task={modal.task}
+          defaultStatus={modal.status}
+          allTags={store.allTags}
+          onAddTag={store.addTag}
+          onSave={(data) => {
+            if (modal.task) {
+              store.editTask(modal.task.id, data);
+            } else {
+              const pos = modal.at ?? centerPos();
+              store.createTask({ ...data, ...(pos ? { pos } : {}) });
+            }
+          }}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "view" ? (
+        <TaskViewModal
+          task={store.board.tasks[modal.task.id] ?? modal.task}
+          onEdit={(task) => setModal({ kind: "task", task, status: task.status })}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "tag" ? (
+        <TagEditModal
+          tag={store.allTags.find((t) => t.name === modal.tag.name) ?? modal.tag}
+          onSave={store.updateTagColors}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "settings" ? (
+        <SettingsModal
+          config={store.config}
+          onTheme={store.setTheme}
+          onColumnColor={store.setColumnColor}
+          onTagColors={store.updateTagColors}
+          onBackground={store.setBackground}
+          onShortcuts={store.setShortcuts}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "trash" ? (
+        <TrashModal
+          tasks={trashed}
+          onRestore={(ids) => {
+            store.restoreTasks(ids);
+            toast.success(`Restored ${ids.length} task${ids.length === 1 ? "" : "s"}`);
+          }}
+          onPurge={(ids) => {
+            store.purgeTasks(ids);
+            toast.success(`Deleted ${ids.length} task${ids.length === 1 ? "" : "s"} permanently`);
+          }}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "import" ? (
+        <ImportErrorModal
+          fileName={modal.fileName}
+          ok={modal.ok}
+          issues={modal.issues}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === "help" ? (
+        <HelpModal config={store.config} onClose={() => setModal(null)} />
+      ) : null}
+    </div>
+  );
+};
+
+export const Board = () => (
+  <ReactFlowProvider>
+    <BoardInner />
+  </ReactFlowProvider>
+);

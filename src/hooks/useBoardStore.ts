@@ -1,0 +1,455 @@
+import { saveExport } from "@/lib/platform";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Board, BoardEdge, ColumnKey, Config, Tag, Task, ThemeName } from "@/types/board";
+import {
+  DEFAULT_BOARD,
+  DEFAULT_CONFIG,
+  generateTaskId,
+  layoutCanvasPositions,
+} from "@/lib/board-helpers";
+import { validateImport, type ImportResult } from "@/lib/import-validate";
+import { mergeImportedTasks, replaceImportedTasks } from "@/lib/import-merge";
+import { storage } from "@/lib/storage";
+
+const COL_KEYS: ColumnKey[] = ["todo", "inprogress", "done"];
+
+export const useBoardStore = () => {
+  const [board, setBoard] = useState<Board>(DEFAULT_BOARD);
+  const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const boardRef = useRef(board);
+  const configRef = useRef(config);
+  boardRef.current = board;
+  configRef.current = config;
+
+  useEffect(() => {
+    // Give tasks saved before the canvas era a tidy starting position.
+    setBoard(layoutCanvasPositions(storage.loadBoard() ?? DEFAULT_BOARD));
+    setConfig(storage.loadConfig() ?? DEFAULT_CONFIG);
+    setIsLoaded(true);
+  }, []);
+
+  const saveBoard = useCallback((next: Board) => {
+    boardRef.current = next;
+    setBoard(next);
+    storage.saveBoard(next);
+    // Drop tags that no task uses any more.
+    const used = new Set(Object.values(next.tasks).flatMap((t) => t.tags.map((g) => g.name)));
+    const cfg = configRef.current;
+    const kept = (cfg.allTags ?? []).filter((t) => used.has(t.name));
+    if (kept.length !== (cfg.allTags ?? []).length) {
+      const nextCfg = { ...cfg, allTags: kept };
+      configRef.current = nextCfg;
+      setConfig(nextCfg);
+      storage.saveConfig(nextCfg);
+    }
+  }, []);
+
+  const saveConfig = useCallback((next: Config) => {
+    configRef.current = next;
+    setConfig(next);
+    storage.saveConfig(next);
+  }, []);
+
+  const updateBoard = useCallback(
+    (fn: (b: Board) => Board) => saveBoard(fn(boardRef.current)),
+    [saveBoard],
+  );
+
+  /* ---------- theme ---------- */
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.classList.add("theme-anim");
+    root.classList.remove("dark", "midnight");
+    if (config.theme === "dark") root.classList.add("dark");
+    else if (config.theme === "midnight") root.classList.add("midnight");
+    const t = window.setTimeout(() => root.classList.remove("theme-anim"), 400);
+    return () => window.clearTimeout(t);
+  }, [config.theme]);
+
+  /* ---------- background image ---------- */
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    if (config.background) {
+      root.style.setProperty("--app-bg-image", `url("${config.background}")`);
+      root.classList.add("has-bg-image");
+    } else {
+      root.style.removeProperty("--app-bg-image");
+      root.classList.remove("has-bg-image");
+    }
+  }, [config.background]);
+
+  const setBackground = useCallback(
+    (dataUrl: string | null) => saveConfig({ ...configRef.current, background: dataUrl }),
+    [saveConfig],
+  );
+
+  const setTheme = useCallback(
+    (theme: ThemeName) => saveConfig({ ...configRef.current, theme }),
+    [saveConfig],
+  );
+
+  const setColumnColor = useCallback(
+    (col: ColumnKey, color: string) =>
+      saveConfig({
+        ...configRef.current,
+        colColors: { ...configRef.current.colColors, [col]: color },
+      }),
+    [saveConfig],
+  );
+
+  const setShortcuts = useCallback(
+    (shortcuts: Record<string, string>, shortcutsEnabled?: boolean) =>
+      saveConfig({
+        ...configRef.current,
+        shortcuts,
+        shortcutsEnabled: shortcutsEnabled ?? configRef.current.shortcutsEnabled,
+      }),
+    [saveConfig],
+  );
+
+  /* ---------- tasks ---------- */
+  const createTask = useCallback(
+    (data: Omit<Task, "id" | "deleted" | "deletedAt">) => {
+      const id = generateTaskId();
+      updateBoard((b) => ({
+        ...b,
+        tasks: { ...b.tasks, [id]: { ...data, id, deleted: false, deletedAt: null } },
+        columns: { ...b.columns, [data.status]: [...b.columns[data.status], id] },
+      }));
+      return id;
+    },
+    [updateBoard],
+  );
+
+  const editTask = useCallback(
+    (taskId: string, updates: Partial<Task>) => {
+      updateBoard((b) => {
+        const existing = b.tasks[taskId];
+        if (!existing) return b;
+        const nextStatus = (updates.status ?? existing.status) as ColumnKey;
+        const columns = { ...b.columns };
+        if (nextStatus !== existing.status) {
+          COL_KEYS.forEach((k) => {
+            columns[k] = columns[k].filter((id) => id !== taskId);
+          });
+          columns[nextStatus] = [...columns[nextStatus], taskId];
+        }
+        return {
+          ...b,
+          columns,
+          tasks: { ...b.tasks, [taskId]: { ...existing, ...updates, status: nextStatus } },
+        };
+      });
+    },
+    [updateBoard],
+  );
+
+  const deleteTask = useCallback(
+    (taskId: string) => {
+      updateBoard((b) => {
+        const existing = b.tasks[taskId];
+        if (!existing) return b;
+        const columns = { ...b.columns };
+        COL_KEYS.forEach((k) => {
+          columns[k] = columns[k].filter((id) => id !== taskId);
+        });
+        return {
+          ...b,
+          columns,
+          tasks: { ...b.tasks, [taskId]: { ...existing, deleted: true, deletedAt: Date.now() } },
+        };
+      });
+    },
+    [updateBoard],
+  );
+
+  const restoreTasks = useCallback(
+    (ids: string[]) => {
+      updateBoard((b) => {
+        const tasks = { ...b.tasks };
+        const columns = { ...b.columns };
+        ids.forEach((id) => {
+          const t = tasks[id];
+          if (!t) return;
+          const status = (t.status ?? "todo") as ColumnKey;
+          tasks[id] = { ...t, deleted: false, deletedAt: null };
+          if (!columns[status].includes(id)) columns[status] = [...columns[status], id];
+        });
+        return { ...b, tasks, columns };
+      });
+    },
+    [updateBoard],
+  );
+
+  const purgeTasks = useCallback(
+    (ids: string[]) => {
+      updateBoard((b) => {
+        const tasks = { ...b.tasks };
+        ids.forEach((id) => delete tasks[id]);
+        const columns = { ...b.columns };
+        COL_KEYS.forEach((k) => {
+          columns[k] = columns[k].filter((id) => !ids.includes(id));
+        });
+        return { ...b, tasks, columns };
+      });
+    },
+    [updateBoard],
+  );
+
+  const moveTask = useCallback(
+    (taskId: string, toColumn: ColumnKey, toIndex?: number) => {
+      updateBoard((b) => {
+        const existing = b.tasks[taskId];
+        if (!existing) return b;
+        const columns: Record<ColumnKey, string[]> = {
+          todo: [...b.columns.todo],
+          inprogress: [...b.columns.inprogress],
+          done: [...b.columns.done],
+        };
+        COL_KEYS.forEach((k) => {
+          columns[k] = columns[k].filter((id) => id !== taskId);
+        });
+        const idx =
+          typeof toIndex === "number" && toIndex >= 0
+            ? Math.min(toIndex, columns[toColumn].length)
+            : columns[toColumn].length;
+        columns[toColumn].splice(idx, 0, taskId);
+        return {
+          ...b,
+          columns,
+          tasks: { ...b.tasks, [taskId]: { ...existing, status: toColumn } },
+        };
+      });
+    },
+    [updateBoard],
+  );
+
+  /* ---------- canvas positions, widths and connections ---------- */
+  const setPosition = useCallback(
+    (taskId: string, pos: { x: number; y: number }) => {
+      updateBoard((b) => {
+        const task = b.tasks[taskId];
+        if (!task) return b;
+        if (task.pos && task.pos.x === pos.x && task.pos.y === pos.y) return b;
+        return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, pos } } };
+      });
+    },
+    [updateBoard],
+  );
+
+  const setTaskWidth = useCallback(
+    (taskId: string, width: number) => {
+      updateBoard((b) => {
+        const task = b.tasks[taskId];
+        if (!task) return b;
+        if (task.width === width) return b;
+        return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, width } } };
+      });
+    },
+    [updateBoard],
+  );
+
+  const setTaskSize = useCallback(
+    (taskId: string, size: { width: number; height: number }) => {
+      updateBoard((b) => {
+        const task = b.tasks[taskId];
+        if (!task) return b;
+        if (task.width === size.width && task.height === size.height) return b;
+        return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, ...size } } };
+      });
+    },
+    [updateBoard],
+  );
+
+  const connectTasks = useCallback(
+    (
+      source: string,
+      target: string,
+      sourceHandle?: string | undefined,
+      targetHandle?: string | undefined,
+    ) => {
+      updateBoard((b) => {
+        const from = b.tasks[source];
+        const to = b.tasks[target];
+        if (!from || from.deleted || !to || to.deleted || source === target) return b;
+        const exists = (b.edges ?? []).some(
+          (e) =>
+            (e.source === source && e.target === target) ||
+            (e.source === target && e.target === source),
+        );
+        if (exists) return b;
+        const edge: BoardEdge = {
+          id: "E" + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
+          source,
+          target,
+          ...(sourceHandle ? { sourceHandle } : {}),
+          ...(targetHandle ? { targetHandle } : {}),
+        };
+        return { ...b, edges: [...(b.edges ?? []), edge] };
+      });
+    },
+    [updateBoard],
+  );
+
+  const disconnectEdge = useCallback(
+    (edgeId: string) =>
+      updateBoard((b) => ({ ...b, edges: (b.edges ?? []).filter((e) => e.id !== edgeId) })),
+    [updateBoard],
+  );
+
+  const reconnectEdge = useCallback(
+    (
+      edgeId: string,
+      next: { source: string; target: string; sourceHandle?: string; targetHandle?: string },
+    ) => {
+      updateBoard((b) => {
+        if (next.source === next.target) return b;
+        const from = b.tasks[next.source];
+        const to = b.tasks[next.target];
+        if (!from || from.deleted || !to || to.deleted) return b;
+        return {
+          ...b,
+          edges: (b.edges ?? []).map((e) =>
+            e.id === edgeId
+              ? {
+                  ...e,
+                  source: next.source,
+                  target: next.target,
+                  ...(next.sourceHandle ? { sourceHandle: next.sourceHandle } : {}),
+                  ...(next.targetHandle ? { targetHandle: next.targetHandle } : {}),
+                }
+              : e,
+          ),
+        };
+      });
+    },
+    [updateBoard],
+  );
+
+  /* ---------- tags ---------- */
+  const allTags = useMemo(() => config.allTags ?? [], [config.allTags]);
+
+  const addTag = useCallback(
+    (tag: Tag): { exists: boolean; tag: Tag } => {
+      const existing = configRef.current.allTags.find(
+        (t) => t.name.toLowerCase() === tag.name.trim().toLowerCase(),
+      );
+      if (existing) return { exists: true, tag: existing };
+      const clean: Tag = { ...tag, name: tag.name.trim() };
+      saveConfig({ ...configRef.current, allTags: [...configRef.current.allTags, clean] });
+      return { exists: false, tag: clean };
+    },
+    [saveConfig],
+  );
+
+  /** Colors only — tag names are immutable. Propagates to every task. */
+  const updateTagColors = useCallback(
+    (name: string, color: string, textColor: string) => {
+      saveConfig({
+        ...configRef.current,
+        allTags: configRef.current.allTags.map((t) =>
+          t.name === name ? { ...t, color, textColor } : t,
+        ),
+      });
+      const b = boardRef.current;
+      const tasks: Record<string, Task> = {};
+      Object.entries(b.tasks).forEach(([id, task]) => {
+        tasks[id] = {
+          ...task,
+          tags: task.tags.map((t) => (t.name === name ? { ...t, color, textColor } : t)),
+        };
+      });
+      saveBoard({ ...b, tasks });
+    },
+    [saveBoard, saveConfig],
+  );
+
+  const deleteTag = useCallback(
+    (name: string) => {
+      saveConfig({
+        ...configRef.current,
+        allTags: configRef.current.allTags.filter((t) => t.name !== name),
+      });
+      const b = boardRef.current;
+      const tasks: Record<string, Task> = {};
+      Object.entries(b.tasks).forEach(([id, task]) => {
+        tasks[id] = { ...task, tags: task.tags.filter((t) => t.name !== name) };
+      });
+      saveBoard({ ...b, tasks });
+    },
+    [saveBoard, saveConfig],
+  );
+
+  /* ---------- import / export ---------- */
+  const exportData = useCallback(async () => {
+    const board = boardRef.current;
+    const tasks: Record<string, Task> = {};
+    Object.entries(board.tasks).forEach(([id, task]) => {
+      const { desc: _legacyDesc, ...savedTask } = task as Task & { desc?: unknown };
+      tasks[id] = savedTask;
+    });
+    const payload = {
+      version: "v6",
+      exportDate: new Date().toISOString(),
+      board: { ...board, tasks },
+      config: configRef.current,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const fileName = `vellum-${new Date().toISOString().slice(0, 10)}.json`;
+    await saveExport(blob, fileName);
+    return fileName;
+  }, []);
+
+  const importData = useCallback(
+    (file: File, mode: "replace" | "merge"): Promise<ImportResult> =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = validateImport(String(reader.result));
+          if (result.ok && result.board && result.config) {
+            const imported =
+              mode === "merge"
+                ? mergeImportedTasks(boardRef.current, result.board, configRef.current)
+                : replaceImportedTasks(result.board, configRef.current);
+            saveBoard(imported.board);
+            saveConfig(imported.config);
+          }
+          resolve(result);
+        };
+        reader.onerror = () => reject(new Error("Could not read the file."));
+        reader.readAsText(file);
+      }),
+    [saveBoard, saveConfig],
+  );
+
+  return {
+    board,
+    config,
+    allTags,
+    isLoaded,
+    setTheme,
+    setBackground,
+    setColumnColor,
+    setShortcuts,
+    createTask,
+    editTask,
+    deleteTask,
+    restoreTasks,
+    purgeTasks,
+    moveTask,
+    setPosition,
+    setTaskWidth,
+    setTaskSize,
+    connectTasks,
+    disconnectEdge,
+    reconnectEdge,
+    addTag,
+    updateTagColors,
+    deleteTag,
+    exportData,
+    importData,
+  };
+};

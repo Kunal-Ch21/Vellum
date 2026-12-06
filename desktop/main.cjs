@@ -1,0 +1,138 @@
+const { app, BrowserWindow, shell, dialog, Menu } = require("electron");
+const http = require("node:http"),
+  fs = require("node:fs"),
+  path = require("node:path");
+let server, mainWindow;
+app.setAppUserModelId("com.kcstudio.vellum");
+function external(url) {
+  try {
+    const parsed = new URL(url);
+    if (["https:", "mailto:"].includes(parsed.protocol)) void shell.openExternal(url);
+  } catch {}
+}
+app.whenReady().then(() => {
+  const root = path.join(__dirname, "native-web");
+  server = http.createServer((req, res) => {
+    try {
+      const raw = new URL(req.url, "http://127.0.0.1").pathname;
+      let file = path.resolve(root, "." + decodeURIComponent(raw));
+      if (!file.startsWith(root + path.sep) && file !== root) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        if (path.extname(file)) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        file = path.join(root, "index.html");
+      }
+      const types = {
+        ".js": "text/javascript",
+        ".css": "text/css",
+        ".html": "text/html",
+        ".svg": "image/svg+xml",
+        ".png": "image/png",
+        ".woff2": "font/woff2",
+        ".json": "application/json",
+      };
+      res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'",
+      );
+      fs.createReadStream(file).pipe(res);
+    } catch {
+      res.writeHead(400);
+      res.end();
+    }
+  });
+  // Fixed loopback origin retains the local board between app restarts.
+  const createWindow = () => {
+    mainWindow = new BrowserWindow({
+      width: 1380,
+      height: 900,
+      minWidth: 700,
+      minHeight: 500,
+      title: "Vellum",
+      icon: path.join(__dirname, "icon-512.png"),
+      backgroundColor: "#f4f7fa",
+      show: false,
+      webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    const origin = "http://127.0.0.1:45873";
+    mainWindow.loadURL(origin + "/app");
+    mainWindow.once("ready-to-show", () => mainWindow.show());
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      external(url);
+      return { action: "deny" };
+    });
+    mainWindow.webContents.on("will-navigate", (event, url) => {
+      if (new URL(url).origin !== origin) {
+        event.preventDefault();
+        external(url);
+      }
+    });
+    mainWindow.webContents.session.on("will-download", (event, item) => {
+      item.setSaveDialogOptions({
+        title: "Save Vellum backup",
+        defaultPath: path.join(app.getPath("downloads"), item.getFilename()),
+        filters: [{ name: "JSON backup", extensions: ["json"] }],
+      });
+    });
+    mainWindow.webContents.session.setPermissionRequestHandler((wc, permission, callback) =>
+      callback(permission === "clipboard-sanitized-write"),
+    );
+  };
+  server.on("error", () => {
+    dialog.showErrorBox(
+      "Vellum could not start",
+      "The local app port 45873 is in use. Close other copies of Vellum and try again.",
+    );
+    app.quit();
+  });
+  server.listen(45873, "127.0.0.1", createWindow);
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { label: "Vellum", submenu: [{ role: "about" }, { type: "separator" }, { role: "quit" }] },
+      {
+        label: "Edit",
+        submenu: [
+          { role: "undo" },
+          { role: "redo" },
+          { type: "separator" },
+          { role: "cut" },
+          { role: "copy" },
+          { role: "paste" },
+          { role: "selectAll" },
+        ],
+      },
+      {
+        label: "View",
+        submenu: [
+          { role: "reload" },
+          { role: "resetZoom" },
+          { role: "zoomIn" },
+          { role: "zoomOut" },
+          { role: "togglefullscreen" },
+        ],
+      },
+    ]),
+  );
+});
+const lock = app.requestSingleInstanceLock();
+if (!lock) app.quit();
+else
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+app.on("window-all-closed", () => {
+  server?.close();
+  app.quit();
+});

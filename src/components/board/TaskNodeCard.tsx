@@ -1,0 +1,324 @@
+import { memo, useEffect, useRef, useState } from "react";
+import { Handle, Position, useStore } from "@xyflow/react";
+import { CalendarDays, ChevronDown, Pencil, Tag as TagIcon, Trash2 } from "lucide-react";
+import type { Node, NodeProps } from "@xyflow/react";
+import type { Tag, Task } from "@/types/board";
+import {
+  NODE_WIDTH_DEFAULT,
+  NODE_WIDTH_MAX,
+  NODE_WIDTH_MIN,
+  NODE_HEIGHT_DEFAULT,
+  NODE_HEIGHT_MAX,
+  NODE_HEIGHT_MIN,
+  getContrastColor,
+  dueBadgeClass,
+  priorityBadgeClass,
+  stripMarkdown,
+} from "@/lib/board-helpers";
+import { blocksToText } from "@/lib/blocks";
+
+export interface TaskNodeCallbacks {
+  /** Open the full-screen task view. */
+  onOpen: (task: Task) => void;
+  onEdit: (task: Task) => void;
+  onDelete: (taskId: string) => void;
+  onMenu: (task: Task, x: number, y: number) => void;
+  onTagMenu: (task: Task, tag: Tag, x: number, y: number) => void;
+  onStatusMenu: (task: Task, x: number, y: number) => void;
+  /** Live dimension updates while the grip is dragged (local canvas state only). */
+  setNodeSize: (taskId: string, size: { width: number; height: number }) => void;
+  /** Persist the final dimensions once the grip is released. */
+  commitNodeSize: (taskId: string, size: { width: number; height: number }) => void;
+}
+
+export interface TaskNodeData extends Record<string, unknown> {
+  task: Task;
+  statusColors: Record<Task["status"], string>;
+  callbacks: TaskNodeCallbacks;
+}
+
+export type TaskFlowNode = Node<TaskNodeData, "taskNode">;
+
+const HANDLES: { id: string; position: Position }[] = [
+  { id: "top", position: Position.Top },
+  { id: "right", position: Position.Right },
+  { id: "bottom", position: Position.Bottom },
+  { id: "left", position: Position.Left },
+];
+
+const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
+  const { task, statusColors, callbacks } = data;
+  const zoom = useStore((s) => s.transform[2]);
+  const lastTap = useRef(0);
+  const titleClickTimer = useRef<number | null>(null);
+  const stopResize = useRef<(() => void) | null>(null);
+  const [clamped, setClamped] = useState(false);
+  const preview = stripMarkdown(blocksToText(task.blocks ?? []));
+
+  useEffect(
+    () => () => {
+      if (titleClickTimer.current !== null) window.clearTimeout(titleClickTimer.current);
+      stopResize.current?.();
+    },
+    [],
+  );
+
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initialWidth =
+      task.width ?? e.currentTarget.parentElement?.offsetWidth ?? NODE_WIDTH_DEFAULT;
+    const initialHeight =
+      task.height ?? e.currentTarget.parentElement?.offsetHeight ?? NODE_HEIGHT_DEFAULT;
+    let size = { width: initialWidth, height: initialHeight };
+    const move = (ev: PointerEvent) => {
+      size = {
+        width: Math.min(
+          NODE_WIDTH_MAX,
+          Math.max(NODE_WIDTH_MIN, Math.round(initialWidth + (ev.clientX - startX) / zoom)),
+        ),
+        height: Math.min(
+          NODE_HEIGHT_MAX,
+          Math.max(NODE_HEIGHT_MIN, Math.round(initialHeight + (ev.clientY - startY) / zoom)),
+        ),
+      };
+      callbacks.setNodeSize(task.id, size);
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    const up = () => {
+      cleanup();
+      stopResize.current = null;
+      callbacks.commitNodeSize(task.id, size);
+    };
+    stopResize.current?.();
+    stopResize.current = cleanup;
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div
+      className="canvas-node group"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          callbacks.onDelete(task.id);
+        }
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        callbacks.onMenu(task, e.clientX, e.clientY);
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        if (titleClickTimer.current !== null) {
+          window.clearTimeout(titleClickTimer.current);
+          titleClickTimer.current = null;
+        }
+        callbacks.onMenu(task, e.clientX, e.clientY);
+      }}
+      onTouchEnd={(e) => {
+        const now = Date.now();
+        if (now - lastTap.current < 400) {
+          if (titleClickTimer.current !== null) {
+            window.clearTimeout(titleClickTimer.current);
+            titleClickTimer.current = null;
+          }
+          const t = e.changedTouches[0];
+          callbacks.onMenu(task, t?.clientX ?? 0, t?.clientY ?? 0);
+          lastTap.current = 0;
+        } else {
+          lastTap.current = now;
+        }
+      }}
+    >
+      {HANDLES.map(({ id, position }) => (
+        <Handle
+          key={`s-${id}`}
+          type="source"
+          id={`s-${id}`}
+          position={position}
+          className="canvas-handle nodrag"
+        />
+      ))}
+      {HANDLES.map(({ id, position }) => (
+        <Handle
+          key={`t-${id}`}
+          type="target"
+          id={`t-${id}`}
+          position={position}
+          className="canvas-handle canvas-handle-target nodrag"
+        />
+      ))}
+
+      <div className="flex items-start gap-1.5">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            callbacks.onStatusMenu(task, e.clientX, e.clientY);
+          }}
+          title="Change status"
+          className="canvas-status-pill"
+          style={{
+            backgroundColor: statusColors[task.status],
+            color: getContrastColor(statusColors[task.status]),
+          }}
+        >
+          <span className="truncate">
+            {task.status === "inprogress"
+              ? "In Progress"
+              : task.status === "todo"
+                ? "To Do"
+                : "Done"}
+          </span>
+          <ChevronDown size={11} className="shrink-0 opacity-80" />
+        </button>
+        <span
+          className={`ml-auto shrink-0 rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase ${priorityBadgeClass(task.priority)}`}
+        >
+          {task.priority}
+        </span>
+      </div>
+
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          if (titleClickTimer.current !== null) window.clearTimeout(titleClickTimer.current);
+          titleClickTimer.current = window.setTimeout(() => {
+            titleClickTimer.current = null;
+            callbacks.onOpen(task);
+          }, 220);
+        }}
+        className="mt-1.5 line-clamp-2 w-full text-left text-sm font-semibold leading-snug break-words hover:text-primary"
+      >
+        {task.title}
+      </button>
+
+      {preview ? (
+        <div className="mt-1 min-h-0">
+          <p
+            ref={(el) => {
+              if (!el) return;
+              setClamped(el.scrollHeight - el.clientHeight > 2);
+            }}
+            className="line-clamp-4 text-xs leading-relaxed text-muted-foreground"
+          >
+            {preview}
+          </p>
+          {clamped ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                callbacks.onOpen(task);
+              }}
+              className="mt-0.5 text-xs font-semibold text-primary hover:underline"
+            >
+              Read more…
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {task.tags.length ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          <TagIcon size={12} className="shrink-0 text-muted-foreground" />
+          {task.tags.map((tag) => (
+            <button
+              key={tag.name}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
+              }}
+              style={{ backgroundColor: tag.color, color: tag.textColor }}
+              className="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold transition-transform hover:scale-105"
+              title="Tag options"
+            >
+              {tag.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {task.due ? (
+        <div
+          className={`mt-1.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.7rem] font-semibold ${dueBadgeClass(task.due)}`}
+        >
+          <CalendarDays size={11} />
+          {task.due}
+        </div>
+      ) : null}
+
+      <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            callbacks.onEdit(task);
+          }}
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+        >
+          <Pencil size={12} /> Edit
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            callbacks.onDelete(task.id);
+          }}
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+        >
+          <Trash2 size={12} /> Delete
+        </button>
+      </div>
+
+      <div
+        className="canvas-resize-grip nodrag"
+        onPointerDown={startResize}
+        title="Drag to resize the card"
+        role="button"
+        tabIndex={0}
+        aria-label={`Resize ${task.title}`}
+        onKeyDown={(event) => {
+          if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const step = event.shiftKey ? 20 : 5;
+          const size = {
+            width: Math.max(
+              NODE_WIDTH_MIN,
+              Math.min(
+                NODE_WIDTH_MAX,
+                (task.width ?? NODE_WIDTH_DEFAULT) +
+                  (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0),
+              ),
+            ),
+            height: Math.max(
+              NODE_HEIGHT_MIN,
+              Math.min(
+                NODE_HEIGHT_MAX,
+                (task.height ?? NODE_HEIGHT_DEFAULT) +
+                  (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0),
+              ),
+            ),
+          };
+          callbacks.setNodeSize(task.id, size);
+          callbacks.commitNodeSize(task.id, size);
+        }}
+      />
+    </div>
+  );
+};
+
+export const TaskNodeCard = memo(TaskNodeCardBase);
