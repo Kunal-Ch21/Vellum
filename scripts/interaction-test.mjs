@@ -12,7 +12,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(10000);
 await mkdir("test-results", { recursive: true });
 try {
-  await page.goto("http://localhost:3000");
+  await page.goto(process.env.VELLUM_TEST_URL || "http://localhost:3100");
   await expect(page.locator(".ambient-field")).toHaveAttribute("data-active-tiles", "0");
   await page.mouse.move(7, 168);
   await expect
@@ -42,18 +42,22 @@ try {
   await iframe.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   assert.equal(await iframe.getAttribute("sandbox"), "allow-scripts allow-same-origin");
   console.log("demo loaded");
-  await frame.getByLabel("Vellum guided demo").click();
+  await frame.locator(".guided-demo-strip").click();
   await expect(frame.locator(".react-flow__node")).toHaveCount(5);
   await expect(frame.locator(".site-header")).toHaveCount(0);
-  for (const title of [
+  for (const label of [
     "Settings",
     "Trash",
     "Download board data",
     "Upload board data",
     "Add new note",
-  ])
-    await expect(frame.getByTitle(title, { exact: true })).toHaveCount(0);
-  await expect(frame.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+  ]) {
+    const button = frame.getByRole("button", { name: label, exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAttribute("title", /Download the app/);
+  }
+  await expect(frame.getByRole("button", { name: "Delete note", exact: true })).toHaveCount(5);
   await frame.getByRole("button", { name: "A little room for big ideas", exact: true }).click();
   await expect(frame.getByRole("dialog")).toBeVisible();
   await expect(frame.getByRole("button", { name: "Print note", exact: true })).toHaveCount(0);
@@ -114,7 +118,7 @@ try {
     )
     .toBe("none");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("http://localhost:3000/demo");
+  await page.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/demo");
   await expect(page.locator(".react-flow__node")).toHaveCount(5);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole("button", { name: "A little room for big ideas", exact: true }).click();
@@ -127,7 +131,7 @@ try {
   await page.screenshot({ path: "test-results/guided-mobile.png" });
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: site-wide hover tiles at top and downloads, guided demo non-navigation and self-healing embed, hidden advanced/destructive actions, text-only edit, blocked Markdown link, shortcut guard, reset/storage isolation, workflow mouse+keyboard, screenshot lightbox/Escape, back-to-top, reduced motion, mobile demo.",
+    "PASS: site-wide hover tiles at top and downloads, guided demo non-navigation and self-healing embed, visible locked advanced/destructive actions, text-only edit, blocked Markdown link, shortcut guard, reset/storage isolation, workflow mouse+keyboard, screenshot lightbox/Escape, back-to-top, reduced motion, mobile demo.",
   );
 } catch (error) {
   console.log("URL", page.url());

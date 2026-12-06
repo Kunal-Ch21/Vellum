@@ -121,7 +121,7 @@ try {
   await p.getByRole("checkbox", { name: "Select note Crimson notebook", exact: true }).check();
   await p.getByRole("checkbox", { name: "Select note Project constellation", exact: true }).check();
   await expect(p.getByText("2 selected", { exact: true })).toBeVisible();
-  await p.getByRole("button", { name: "Delete", exact: true }).click();
+  await p.getByRole("button", { name: "Delete selected notes", exact: true }).click();
   await expect(p.locator(".nb-note")).toHaveCount(1);
   await folder("Personal");
   await note("Only personal", "Different folder, different canvas");

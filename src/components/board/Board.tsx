@@ -829,7 +829,14 @@ const BoardInner = () => {
                 key={mode}
                 className="btn-primary"
                 onClick={async () => {
-                  await handleImport(new File([JSON.stringify(associated)], "workspace.vlm"), mode);
+                  const incoming = associated as { packageBase64?: string; fileName?: string };
+                  const contents = incoming.packageBase64
+                    ? Uint8Array.from(atob(incoming.packageBase64), (c) => c.charCodeAt(0))
+                    : JSON.stringify(associated);
+                  await handleImport(
+                    new File([contents], incoming.fileName || "workspace.vlm"),
+                    mode,
+                  );
                   setAssociated(null);
                 }}
               >
@@ -927,6 +934,8 @@ const BoardInner = () => {
                         selected
                       </strong>
                       <button
+                        aria-label="Delete selected canvas items"
+                        title="Delete selected canvas items"
                         onClick={() => {
                           store.deleteNotes(selectedNodeIds);
                           selectedEdgeIds.forEach((id) => {
@@ -941,7 +950,7 @@ const BoardInner = () => {
                           setSelectedEdgeIds([]);
                         }}
                       >
-                        Delete
+                        <Trash2 size={15} />
                       </button>
                       <button
                         onClick={() => {

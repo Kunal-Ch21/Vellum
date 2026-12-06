@@ -13,6 +13,11 @@ export type SoundKind =
   | "error";
 let context: AudioContext | null = null;
 let enabled = true;
+let volume = 0.75;
+try {
+  const v = localStorage.getItem("vellum-ui-volume");
+  if (v !== null && Number.isFinite(Number(v))) volume = Math.max(0, Math.min(1, Number(v)));
+} catch {}
 try {
   enabled = localStorage.getItem("vellum-ui-sounds") !== "off";
 } catch {}
@@ -37,6 +42,26 @@ export function useUISounds() {
     () => true,
   );
 }
+export function setUIVolume(value: number) {
+  if (!Number.isFinite(value)) return;
+  volume = Math.max(0, Math.min(1, value));
+  try {
+    localStorage.setItem("vellum-ui-volume", String(volume));
+  } catch {}
+  notify();
+}
+export function useUIVolume() {
+  return useSyncExternalStore(
+    (fn) => {
+      subscribers.add(fn);
+      return () => {
+        subscribers.delete(fn);
+      };
+    },
+    () => volume,
+    () => 0.75,
+  );
+}
 export function unlockAudio() {
   if (!context) {
     try {
@@ -51,7 +76,7 @@ export function unlockAudio() {
 let last = 0;
 /** Original synthesized earcons. No files, third-party samples, hover or typing sounds. */
 export function playUISound(kind: SoundKind = "tap") {
-  if (!enabled || document.visibilityState === "hidden") return;
+  if (!enabled || volume === 0 || document.visibilityState === "hidden") return;
   const now = performance.now();
   if (now - last < 45) return;
   last = now;
@@ -71,7 +96,10 @@ export function playUISound(kind: SoundKind = "tap") {
     osc.frequency.setValueAtTime(frequency, t + delay);
     osc.frequency.exponentialRampToValueAtTime(end, t + delay + duration);
     gain.gain.setValueAtTime(0.0001, t + delay);
-    gain.gain.exponentialRampToValueAtTime(level, t + delay + 0.008);
+    gain.gain.exponentialRampToValueAtTime(
+      Math.max(0.0001, level * volume * 2.4),
+      t + delay + 0.008,
+    );
     gain.gain.exponentialRampToValueAtTime(0.0001, t + delay + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -107,7 +135,7 @@ export function playUISound(kind: SoundKind = "tap") {
     filter.frequency.setValueAtTime(700, t);
     filter.frequency.exponentialRampToValueAtTime(2000, t + duration);
     filter.Q.value = 0.65;
-    gain.gain.value = 0.018;
+    gain.gain.value = 0.018 * volume * 2.4;
     source.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
@@ -130,7 +158,7 @@ export function playUISound(kind: SoundKind = "tap") {
     tone(659.25, 0, 0.065, 0.026);
     tone(880, 0.025, 0.09, 0.009);
   } else tone(720, 0, 0.055, 0.026, 440);
-  window.dispatchEvent(new CustomEvent("vellum:ui-sound", { detail: { kind } }));
+  window.dispatchEvent(new CustomEvent("vellum:ui-sound", { detail: { kind, volume } }));
 }
 function interaction(event: MouseEvent) {
   const target =

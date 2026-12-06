@@ -2,7 +2,7 @@ const fs = require("node:fs/promises"),
   path = require("node:path"),
   crypto = require("node:crypto"),
   { spawn } = require("node:child_process");
-const BUILD = 2026120502;
+const BUILD = 2026120504;
 module.exports = ({ app, ipcMain, dialog, trusted }) => {
   let release = null,
     downloaded = null,
@@ -48,7 +48,7 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
       const document = await manifestResponse.json();
       const m = { ...document, ...document.windows };
       if (
-        m.version !== "2.1.0" ||
+        !/^\d+\.\d+\.\d+$/.test(m.version) ||
         !Number.isSafeInteger(m.build) ||
         !allowed(m.url) ||
         !/^Vellum-.*\.exe$/.test(path.basename(new URL(m.url).pathname)) ||

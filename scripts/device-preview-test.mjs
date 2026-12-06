@@ -50,7 +50,7 @@ try {
         device === "Mobile" ? "/screenshots/graphs.png" : "/screenshots/graphs-mobile.png",
       );
       await d.getByRole("button", { name: "Next screenshot", exact: true }).click();
-      await expect(d.locator(".gallery-count")).toHaveText("1 / 3");
+      await expect(d.locator(".gallery-count")).toHaveText("1 / 4");
       const box = await d.boundingBox(),
         stage = await d.locator(".gallery-stage").boundingBox();
       assert.ok(
@@ -66,7 +66,7 @@ try {
     await p.close();
   }
   console.log(
-    "PASS Desktop/Mobile switch, all six real captures, full-size gallery device changes and navigation, responsive bounds at desktop, phone and landscape widths.",
+    "PASS Desktop/Mobile switch, real Notes/Canvas captures, full-size gallery device changes and navigation, responsive bounds at desktop, phone and landscape widths.",
   );
 } finally {
   await b.close();

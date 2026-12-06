@@ -114,7 +114,7 @@ try {
   await p.getByRole("button", { name: "Clear selection", exact: true }).click();
   await p.locator(".react-flow__edge-interaction").click({ force: true });
   await expect(p.getByText("0 notes · 1 connections selected", { exact: true })).toBeVisible();
-  await p.locator(".canvas-selection-bar").getByRole("button", { name: "Delete", exact: true }).click();
+  await p.locator(".canvas-selection-bar").getByRole("button", { name: "Delete selected canvas items", exact: true }).click();
   assert.equal((await readWorkspace(p)).edges.length, 0);
   assert.equal(Object.values((await readWorkspace(p)).tasks).filter((t) => !t.deleted).length, 3);
   const camera = await readWorkspace(p, "kanban:cfg:v2");

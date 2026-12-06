@@ -1,4 +1,4 @@
-> **Current 2.1.0 · internal build 2026120502:** chosen-folder primary workspace, safe folder-switch preservation, original-file links with reconnect, optional inline slash autocomplete, Ctrl+Space formatting, selection-centered layouts including Radial, vertical Settings tabs, graph interaction lock, full-screen editors, .vlm files, native updater support and a branded Windows installer. See [UPDATE-2.1.md](UPDATE-2.1.md) for current behavior and publication. Historical feature notes below describe earlier passes.
+> **Current 2.5.0 · build 2026120504:** true full-screen note readers/editors; stable-height Settings; adjustable, louder interaction audio; a single breadcrumb Hide/Show notes list toggle; compressed `.vlm` sharing/import packages separate from the primary `Vellum.workspace.json` folder file; visible angled Notes/Canvas screenshot collage and full, locked guided-demo controls. See [UPDATE-2.5.md](UPDATE-2.5.md) and [VALIDATION-2.5.md](VALIDATION-2.5.md). Earlier notes below are historical where superseded.
 
 > **Latest same-version corrections:** bounded Canvas, directed Tree/Horizontal tree submenu, correct group arrow direction and edge selection, movement undo/redo, resizable desktop panes, due-date ordering, pointer drag feedback, permanent folder deletion and theme/white-paper exports retaining charts and images. Version remains **2.1.0**.
 
@@ -73,7 +73,7 @@ npm ci
 npm run dist:win
 ```
 
-Output: `release/Vellum-2.1.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
+Output: `release/Vellum-2.5.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
 
 For local desktop development:
 
@@ -108,7 +108,7 @@ npm run publish:downloads
 npm run build
 ```
 
-This copies valid installer files to `public/downloads`, generates file sizes/SHA-256 metadata, and excludes incomplete outputs. The website verifies local download availability before displaying an active button. If you deploy source without installers, it offers the web app and clearly says the missing platform build is unpublished.
+This copies valid installer files to `public/downloads`, generates file sizes/SHA-256 metadata, and excludes incomplete outputs. The website verifies local download availability before displaying an active button. If you deploy source without installers, it keeps the guided playground and clearly says the missing platform build is unpublished.
 
 For Vercel, import the repository with the Vite preset, build `npm run build`, output `dist`; `vercel.json` handles `/app`, `/demo`, and the static 404 page. Ensure the installer files are included in deployment, or upload them to your own release hosting and set the manifest `file` fields to their real HTTPS URLs. Do not invent release URLs. Git ignores binaries by default; publishing them is a separate deliberate step. Local workspace download buttons already serve the built files when available.
 

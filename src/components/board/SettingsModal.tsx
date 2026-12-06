@@ -1,4 +1,5 @@
 import { WorkspaceSettings, UpdateSettings } from "./WorkspaceSettings";
+import { UISoundVolume } from "@/components/site/SoundToggle";
 import { Sun, Moon } from "lucide-react";
 import { SoundToggle } from "@/components/site/SoundToggle";
 import { PalettePicker } from "./PalettePicker";
@@ -123,7 +124,8 @@ export const SettingsModal = ({
         title="Settings"
         onClose={onClose}
         baseWidth={880}
-        sizeKey="settings"
+        sizeKey="settings-v25"
+        fixedHeight={720}
         footer={
           <button className="btn-primary" onClick={onClose}>
             Done
@@ -179,8 +181,9 @@ export const SettingsModal = ({
                 <SoundToggle className="icon-button" />
                 <span>Interaction & event sounds</span>
               </div>
+              <UISoundVolume />
               <p className="text-xs text-muted-foreground">
-                Quiet original sounds for controls, saves, deleting, restoring and errors. No typing
+                Original sounds for controls, saves, deleting, restoring and errors. No typing
                 sounds.
               </p>
             </section>
@@ -249,8 +252,34 @@ export const SettingsModal = ({
             </div>
             <section data-settings="theme">
               <h3>Reading comfort</h3>
-              <label className="flex gap-2"><input type="checkbox" defaultChecked={localStorage.getItem('vellum:reduce-motion')==='true'} onChange={e=>{localStorage.setItem('vellum:reduce-motion',String(e.target.checked));document.documentElement.dataset['reduceMotion']=String(e.target.checked);}}/>Reduce interface motion</label>
-              <label>Reading width <select defaultValue={localStorage.getItem('vellum:reader-width')??'1100'} onChange={e=>{localStorage.setItem('vellum:reader-width',e.target.value);document.documentElement.style.setProperty('--reader-width',e.target.value+'px');}}><option value="780">Focused</option><option value="1100">Comfortable</option><option value="1800">Wide</option></select></label>
+              <label className="flex gap-2">
+                <input
+                  type="checkbox"
+                  defaultChecked={localStorage.getItem("vellum:reduce-motion") === "true"}
+                  onChange={(e) => {
+                    localStorage.setItem("vellum:reduce-motion", String(e.target.checked));
+                    document.documentElement.dataset["reduceMotion"] = String(e.target.checked);
+                  }}
+                />
+                Reduce interface motion
+              </label>
+              <label>
+                Reading width{" "}
+                <select
+                  defaultValue={localStorage.getItem("vellum:reader-width") ?? "1100"}
+                  onChange={(e) => {
+                    localStorage.setItem("vellum:reader-width", e.target.value);
+                    document.documentElement.style.setProperty(
+                      "--reader-width",
+                      e.target.value + "px",
+                    );
+                  }}
+                >
+                  <option value="780">Focused</option>
+                  <option value="1100">Comfortable</option>
+                  <option value="1800">Wide</option>
+                </select>
+              </label>
               <label>
                 Text size{" "}
                 <select

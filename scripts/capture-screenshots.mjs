@@ -115,6 +115,11 @@ try {
     await mobileGraph.evaluate((el) => el.scrollIntoView({ block: "start" }));
     await mobile.waitForTimeout(250);
     await mobile.screenshot({ path: capturePath("graphs-mobile") });
+    await mobile.getByRole("button", { name: "Canvas", exact: true }).click();
+    await expect(mobile.locator(".react-flow__node")).toHaveCount(5);
+    await mobile.locator(".react-flow__controls-fitview").click();
+    await mobile.waitForTimeout(500);
+    await mobile.screenshot({ path: capturePath("canvas-mobile") });
     await page.close();
     await mobile.close();
     console.log(

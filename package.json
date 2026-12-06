@@ -76,6 +76,7 @@
     "date-fns": "^4.1.0",
     "docx": "^9.16.2",
     "embla-carousel-react": "^8.6.0",
+    "fflate": "^0.8.3",
     "highlight.js": "^11.12.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
@@ -119,14 +120,14 @@
     "vite": "8.1.5",
     "vitest": "^4.1.10"
   },
-  "version": "2.1.0",
+  "version": "2.5.0",
   "description": "A local-first visual notebook for connected ideas, tasks, and data.",
   "author": "KUNAL CHERALA",
   "main": "desktop/main.cjs",
   "build": {
     "appId": "com.kcstudio.vellum",
     "productName": "Vellum",
-    "copyright": "Copyright \u00a9 Kunal Cherala",
+    "copyright": "Copyright © Kunal Cherala",
     "directories": {
       "output": "release",
       "app": "desktop",

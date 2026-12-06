@@ -21,14 +21,21 @@ module.exports = function registerWorkspace({
   const persist = () => fs.writeFile(stateFile, JSON.stringify(state), "utf8");
   const workspace = () => {
     if (!state.folder) throw Error("Choose a notes folder first.");
-    return path.join(state.folder, "Vellum.vlm");
+    return path.join(state.folder, "Vellum.workspace.json");
   };
   const read = async () => {
     const file = workspace();
     try {
       return JSON.parse(await fs.readFile(file, "utf8"));
     } catch (e) {
-      if (e.code === "ENOENT") return null;
+      if (e.code === "ENOENT") {
+        try {
+          return JSON.parse(await fs.readFile(path.join(state.folder, "Vellum.vlm"), "utf8"));
+        } catch (old) {
+          if (old.code === "ENOENT") return null;
+          throw old;
+        }
+      }
       throw e;
     }
   };
@@ -40,8 +47,11 @@ module.exports = function registerWorkspace({
       if (!file) return null;
       if (!path.isAbsolute(file) || !/\.vlm$/i.test(file)) throw Error("Unsupported association");
       const stat = await fs.stat(file);
-      if (stat.size > 128 * 1024 * 1024) throw Error("Workspace too large to open safely.");
-      return JSON.parse(await fs.readFile(file, "utf8"));
+      if (stat.size > 64 * 1024 * 1024) throw Error("Workspace too large to open safely.");
+      return {
+        packageBase64: (await fs.readFile(file)).toString("base64"),
+        fileName: path.basename(file),
+      };
     }
     if (action === "status") {
       let available = false;
@@ -64,7 +74,7 @@ module.exports = function registerWorkspace({
       try {
         const existing = await read();
         if (existing && (!existing.board || !existing.config))
-          throw Error("This folder contains an unrecognized Vellum.vlm. Choose another folder.");
+          throw Error("This folder contains an unrecognized workspace file. Choose another folder.");
         await persist();
         return { folder, existing };
       } catch (e) {
@@ -75,7 +85,7 @@ module.exports = function registerWorkspace({
     if (action === "preserve") {
       if (!data?.board || !data?.config) throw Error("Invalid recovery workspace");
       await fs.writeFile(
-        path.join(state.folder, "Vellum-before-switch-" + Date.now() + ".vlm"),
+        path.join(state.folder, "Vellum-before-switch-" + Date.now() + ".workspace.json"),
         JSON.stringify(data),
         { flag: "wx" },
       );

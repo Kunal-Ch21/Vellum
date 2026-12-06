@@ -133,7 +133,7 @@ export const TaskModal = ({
           />
         </label>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="note-editor-content flex flex-col gap-1.5">
           <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
             Content{" "}
             <span className="font-medium normal-case">
@@ -160,7 +160,7 @@ export const TaskModal = ({
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="note-editor-properties grid gap-4 sm:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Priority
@@ -208,7 +208,7 @@ export const TaskModal = ({
           </label>
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="note-editor-tags flex flex-col gap-2">
           <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
             Tags
           </span>

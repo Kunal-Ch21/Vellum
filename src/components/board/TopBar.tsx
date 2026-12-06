@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { SoundToggle } from "@/components/site/SoundToggle";
 import { isDemo } from "@/lib/demo-board";
 import { LogoMark } from "@/components/site/LogoMark";
@@ -17,6 +18,9 @@ import {
   Trash2,
   Upload,
   X,
+  LockKeyhole,
+  Undo2,
+  Redo2,
 } from "lucide-react";
 import { COLUMNS, type Tag, type Task } from "@/types/board";
 import { searchTasks, type SearchHit } from "@/lib/search";
@@ -187,6 +191,16 @@ export const TopBar = ({
   onOpenTask,
 }: TopBarProps) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isDemo()) return;
+    headerRef.current?.querySelectorAll<HTMLElement>("button,a,input").forEach((el) => {
+      if (!el.getAttribute("aria-label") && el.title) el.setAttribute("aria-label", el.title);
+      el.title = "Download the app to use this feature";
+      el.setAttribute("aria-disabled", "true");
+      if (el instanceof HTMLInputElement) el.readOnly = true;
+    });
+  }, []);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
@@ -199,20 +213,35 @@ export const TopBar = ({
     onOpenTask(t);
   };
 
-  if (isDemo())
-    return (
-      <header className="demo-app-header">
-        <div className="demo-app-brand" aria-label="Vellum guided demo">
-          <LogoMark />
-          <strong>vellum.</strong>
-          <span>GUIDED PLAYGROUND</span>
-        </div>
-        <p>Move & connect cards · Open any sample · Edit the welcome note</p>
-      </header>
-    );
-
   return (
-    <header className="workspace-topbar sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
+    <header
+      ref={headerRef}
+      data-demo-ui={isDemo() || undefined}
+      onPointerOverCapture={(e) => {
+        if (!isDemo()) return;
+        const button = (e.target as HTMLElement).closest("button");
+        if (button) {
+          button.title = "Download the app to use this feature";
+          button.setAttribute("aria-disabled", "true");
+        }
+      }}
+      onFocusCapture={(e) => {
+        if (isDemo() && e.target instanceof HTMLButtonElement) {
+          e.target.title = "Download the app to use this feature";
+          e.target.setAttribute("aria-disabled", "true");
+        }
+      }}
+      onClickCapture={(e) => {
+        if (isDemo() && (e.target as HTMLElement).closest("button,a")) {
+          e.preventDefault();
+          e.stopPropagation();
+          toast.info(
+            "Download the app to use this feature. Move, connect and open the sample cards below.",
+          );
+        }
+      }}
+      className="workspace-topbar sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md"
+    >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
         {/* Row 1 — brand, new task, search, settings, help */}
         <div className="flex items-center gap-2">
@@ -237,6 +266,24 @@ export const TopBar = ({
           </button>
 
           {historyControls}
+          {isDemo() && (
+            <>
+              <button
+                aria-label="Undo"
+                className="icon-button"
+                title="Download the app to use this feature"
+              >
+                <Undo2 size={16} />
+              </button>
+              <button
+                aria-label="Redo"
+                className="icon-button"
+                title="Download the app to use this feature"
+              >
+                <Redo2 size={16} />
+              </button>
+            </>
+          )}
           <div className="relative min-w-0 flex-1">
             <Search
               size={16}
@@ -331,7 +378,15 @@ export const TopBar = ({
           <button aria-pressed={layout === "canvas"} onClick={() => onLayout?.("canvas")}>
             <Network size={15} /> Canvas
           </button>
-          <span>Your notes. A different perspective.</span>
+          <span>
+            {isDemo() ? (
+              <>
+                <LockKeyhole size={12} /> Full tools shown · download to unlock
+              </>
+            ) : (
+              "Your notes. A different perspective."
+            )}
+          </span>
         </div>
         {/* Row 2 — filters and data actions */}
         <div className="flex items-center gap-1.5 sm:gap-2">

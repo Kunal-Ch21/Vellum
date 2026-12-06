@@ -1,3 +1,4 @@
+import{decodeVlm}from"./workspace-test-helpers.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm } from "node:fs/promises";
@@ -51,7 +52,7 @@ try {
     .fill("Desktop persistence test");
   await page.locator(".nb-content textarea").first().fill("A real native notebook.");
   await page.evaluate(() => window.vellumFlush());
-  const backupPath = path.join(dir, "desktop-backup.json");
+  const backupPath = path.join(dir, "desktop-backup.vlm");
   await app.evaluate(({ session }, file) => {
     session.defaultSession.once("will-download", (_event, item) => item.setSavePath(file));
   }, backupPath);
@@ -59,7 +60,7 @@ try {
   await expect
     .poll(async () => {
       try {
-        return JSON.parse(await readFile(backupPath, "utf8")).version;
+        return decodeVlm(await readFile(backupPath)).version;
       } catch {
         return null;
       }

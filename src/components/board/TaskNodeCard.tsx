@@ -1,3 +1,4 @@
+import { LockedFeature } from "./LockedFeature";
 import { isDemo } from "@/lib/demo-board";
 import { memo, useEffect, useRef, useState } from "react";
 import { Handle, Position, useStore } from "@xyflow/react";
@@ -272,18 +273,36 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
         </div>
       ) : null}
 
-      {(!demo || task.id === "welcome") && (
+      {
         <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              callbacks.onEdit(task);
-            }}
-            className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-          >
-            <Pencil size={12} /> {demo ? "Edit sample note" : "Edit"}
-          </button>
-          {!demo && (
+          {demo && task.id !== "welcome" ? (
+            <LockedFeature
+              label="Edit note"
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary"
+            >
+              <Pencil size={12} />
+              Edit
+            </LockedFeature>
+          ) : (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                callbacks.onEdit(task);
+              }}
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+            >
+              <Pencil size={12} /> {demo ? "Edit sample note" : "Edit"}
+            </button>
+          )}
+          {demo ? (
+            <LockedFeature
+              label="Delete note"
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive"
+            >
+              <Trash2 size={12} />
+              Delete
+            </LockedFeature>
+          ) : (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -295,7 +314,7 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
             </button>
           )}
         </div>
-      )}
+      }
 
       <div
         className="canvas-resize-grip nodrag"

@@ -13,9 +13,10 @@ export function WorkspaceSettings() {
           "No folder selected yet. Notes remain in the recovery cache until you choose a destination."}
       </p>
       <p className="text-xs text-muted-foreground">
-        Your chosen folder holds Vellum.vlm. Selecting an existing workspace opens it instead of
-        overwriting it. Before switching, current notes are preserved in a dated .vlm file there.
-        Linked originals are never duplicated. Keep a separate backup.
+        Your chosen folder holds Vellum.workspace.json. .vlm files are compressed packages for
+        sharing and importing. Selecting an existing workspace opens it instead of overwriting it.
+        Before switching, current notes are preserved in a dated recovery file there. Linked
+        originals are never duplicated. Keep a separate backup.
       </p>
       <button
         className="btn-primary"
@@ -75,7 +76,7 @@ export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
 export function UpdateSettings() {
   const [state, setState] = useState<any>({
       phase: "idle",
-      message: "Version 2.1.0 · build 2026120502",
+      message: "Version 2.5.0 · build 2026120504",
       automatic: false,
     }),
     [busy, setBusy] = useState(false);
@@ -102,7 +103,7 @@ export function UpdateSettings() {
         V
       </div>
       <h3>Info & Update</h3>
-      <p>Vellum 2.1.0 · build 2026120502</p>
+      <p>Vellum 2.5.0 · build 2026120504</p>
       <p>
         Local-first notes, connected ideas. Keep backups of your workspace and original linked
         files.

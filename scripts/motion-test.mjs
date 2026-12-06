@@ -11,7 +11,7 @@ const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 await mkdir("test-results", { recursive: true });
 try {
-  await p.goto("http://localhost:3100/");
+  await p.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/");
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("Big ideas.A little room.");
   await p.getByRole("button", { name: "Switch to dark theme", exact: true }).click();
   await expect(p.locator("html")).toHaveAttribute("data-theme-flow", "pouring");
@@ -81,7 +81,7 @@ try {
   await expect(p.locator(".thought-caption")).toContainText("take apart");
   await p.getByRole("tab", { name: /The big picture/ }).focus();
   await p.keyboard.press("ArrowRight");
-  await expect(p.getByRole("tab", { name: /The little details/ })).toHaveAttribute(
+  await expect(p.getByRole("tab", { name: /The connected canvas/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );

@@ -1,3 +1,5 @@
+> **Current release:** [2.5.0 validation](VALIDATION-2.5.md). Everything below is a historical validation log and does not identify the current artifacts.
+
 # Website theme/demo follow-up
 
 `theme-demo-test.mjs` passes: real theme-specific captures on desktop/mobile and gallery/cover; live sample iframe theme sync with preserved frame identity and edited content; reset, reload, standalone demo theme; unchanged private configuration; rejection of child-sent theme messages. Production build and 78 unit tests pass. Browser/gallery/interaction/motion/device-preview/spacing regressions pass. Dark screenshots were captured from the actual Forest app palette, not generated or color-inverted.

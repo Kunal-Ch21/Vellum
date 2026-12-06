@@ -98,7 +98,7 @@ export async function chooseFolder(): Promise<{
   try {
     existing = await readFolder();
     if (existing && (!existing.board || !existing.config))
-      throw Error("Unrecognized Vellum.vlm file. Choose another folder.");
+      throw Error("Unrecognized workspace file. Choose another folder.");
     await metadata("put", handle);
     folderStatus = { folder: handle.name, available: true };
     return { folder: handle.name, existing };
@@ -114,9 +114,12 @@ export async function preserveBeforeSwitch(payload: WorkspacePayload) {
     return;
   }
   if (!handle) throw Error("Reconnect your notes folder.");
-  const file = await handle.getFileHandle("Vellum-before-switch-" + Date.now() + ".vlm", {
-      create: true,
-    }),
+  const file = await handle.getFileHandle(
+      "Vellum-before-switch-" + Date.now() + ".workspace.json",
+      {
+        create: true,
+      },
+    ),
     writer = await file.createWritable();
   await writer.write(JSON.stringify(payload));
   await writer.close();
@@ -125,12 +128,14 @@ export async function readFolder(): Promise<WorkspacePayload | null> {
   const api = bridge();
   if (api) return api.invoke("read");
   if (!handle) return null;
-  try {
-    return JSON.parse(await (await (await handle.getFileHandle("Vellum.vlm")).getFile()).text());
-  } catch (e) {
-    if ((e as DOMException).name === "NotFoundError") return null;
-    throw e;
+  for (const name of ["Vellum.workspace.json", "Vellum.vlm"]) {
+    try {
+      return JSON.parse(await (await (await handle.getFileHandle(name)).getFile()).text());
+    } catch (e) {
+      if ((e as DOMException).name !== "NotFoundError") throw e;
+    }
   }
+  return null;
 }
 async function performWriteFolder(payload: WorkspacePayload) {
   if (!folderStatus.folder) return;
@@ -144,15 +149,15 @@ async function performWriteFolder(payload: WorkspacePayload) {
     else {
       if (!handle) throw Error("Reconnect your notes folder.");
       try {
-        const old = await (await handle.getFileHandle("Vellum.vlm")).getFile();
-        const backup = await handle.getFileHandle("Vellum.vlm.bak", { create: true });
+        const old = await (await handle.getFileHandle("Vellum.workspace.json")).getFile();
+        const backup = await handle.getFileHandle("Vellum.workspace.json.bak", { create: true });
         const backupWriter = await backup.createWritable();
         await backupWriter.write(await old.text());
         await backupWriter.close();
       } catch (e) {
         if ((e as DOMException).name !== "NotFoundError") throw e;
       }
-      const file = await handle.getFileHandle("Vellum.vlm", { create: true }),
+      const file = await handle.getFileHandle("Vellum.workspace.json", { create: true }),
         writer = await file.createWritable();
       await writer.write(JSON.stringify(payload));
       await writer.close();

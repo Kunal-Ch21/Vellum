@@ -1,3 +1,4 @@
+import { packWorkspace, readWorkspacePackage } from "@/lib/vlm-package";
 import { Capacitor } from "@capacitor/core";
 import { boardHistory, applyHistory, type BoardHistoryEntry } from "@/lib/board-history";
 import { applyPalette } from "@/lib/palettes";
@@ -499,35 +500,28 @@ export const useBoardStore = () => {
       board: { ...board, tasks },
       config: configRef.current,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/vnd.vellum.workspace",
-    });
+    const blob = packWorkspace(payload);
     const fileName = `vellum-${new Date().toISOString().slice(0, 10)}.vlm`;
     await saveExport(blob, fileName);
     return fileName;
   }, []);
 
   const importData = useCallback(
-    (file: File, mode: "replace" | "merge"): Promise<ImportResult> =>
-      new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = validateImport(String(reader.result));
-          if (result.ok && result.board && result.config) {
-            const imported =
-              mode === "merge"
-                ? mergeImportedTasks(boardRef.current, result.board, configRef.current)
-                : replaceImportedTasks(result.board, configRef.current);
-            history.current = { past: [], future: [] };
-            setHistoryVersion((v) => v + 1);
-            saveBoard(imported.board);
-            saveConfig(imported.config);
-          }
-          resolve(result);
-        };
-        reader.onerror = () => reject(new Error("Could not read the file."));
-        reader.readAsText(file);
-      }),
+    async (file: File, mode: "replace" | "merge"): Promise<ImportResult> => {
+      const result = validateImport(await readWorkspacePackage(file));
+      if (result.ok && result.board && result.config) {
+        const imported =
+          mode === "merge"
+            ? mergeImportedTasks(boardRef.current, result.board, configRef.current)
+            : replaceImportedTasks(result.board, configRef.current);
+        history.current = { past: [], future: [] };
+        setHistoryVersion((v) => v + 1);
+        saveBoard(imported.board);
+        saveConfig(imported.config);
+        await storage.settled();
+      }
+      return result;
+    },
     [saveBoard, saveConfig],
   );
 

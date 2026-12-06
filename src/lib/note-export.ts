@@ -1,3 +1,5 @@
+import { storage } from "./storage";
+import { packWorkspace } from "./vlm-package";
 import { captureExportGraphics, type ExportGraphics } from "./export-graphics";
 import type { ExportTheme } from "./export-theme";
 import { DEFAULT_CONFIG } from "./board-helpers";
@@ -225,35 +227,26 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
       }),
     );
   } else if (format === "json")
-    blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            format: "vellum-workspace",
-            version: "v6",
-            exportDate: new Date().toISOString(),
-            board: {
-              tasks: Object.fromEntries(tasks.map((t) => [t.id, t])),
-              columnOrder: ["todo", "inprogress", "done"],
-              columns: {
-                todo: tasks.filter((t) => t.status === "todo").map((t) => t.id),
-                inprogress: tasks.filter((t) => t.status === "inprogress").map((t) => t.id),
-                done: tasks.filter((t) => t.status === "done").map((t) => t.id),
-              },
-              folders: [...new Set(tasks.map((t) => t.folderId).filter(Boolean))].map((id) => ({
-                id,
-                name: "Imported folder",
-              })),
-              edges: [],
-            },
-            config: DEFAULT_CONFIG,
-          },
-          null,
-          2,
-        ),
-      ],
-      { type: "application/json" },
-    );
+    blob = packWorkspace({
+      format: "vellum-workspace",
+      version: "v6",
+      exportDate: new Date().toISOString(),
+      board: {
+        tasks: Object.fromEntries(tasks.map((t) => [t.id, t])),
+        columnOrder: ["todo", "inprogress", "done"],
+        columns: {
+          todo: tasks.filter((t) => t.status === "todo").map((t) => t.id),
+          inprogress: tasks.filter((t) => t.status === "inprogress").map((t) => t.id),
+          done: tasks.filter((t) => t.status === "done").map((t) => t.id),
+        },
+        folders: [...new Set(tasks.map((t) => t.folderId).filter(Boolean))].map((id) => ({
+          id: id!,
+          name: storage.loadBoard()?.folders?.find((f) => f.id === id)?.name ?? "Imported folder",
+        })),
+        edges: [],
+      },
+      config: DEFAULT_CONFIG,
+    });
   else if (format === "html")
     blob = new Blob(
       [

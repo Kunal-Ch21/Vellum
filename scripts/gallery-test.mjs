@@ -17,7 +17,7 @@ try {
     [360, 640],
   ]) {
     await p.setViewportSize({ width, height });
-    await p.goto("http://localhost:3100/");
+    await p.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/");
     await p.getByRole("button", { name: "Enlarge app screenshot", exact: true }).click();
     const d = p.getByRole("dialog", { name: "Vellum screenshot gallery" });
     await expect(d).toBeVisible();
@@ -49,11 +49,13 @@ try {
       );
     }
     await d.getByRole("button", { name: "Next screenshot", exact: true }).click();
-    await expect(d.locator(".gallery-count")).toHaveText("2 / 3");
+    await expect(d.locator(".gallery-count")).toHaveText("2 / 4");
     await d.press("ArrowRight");
-    await expect(d.locator(".gallery-count")).toHaveText("3 / 3");
+    await expect(d.locator(".gallery-count")).toHaveText("3 / 4");
     await d.getByRole("button", { name: "View canvas screenshot" }).click();
-    await expect(d.locator(".gallery-count")).toHaveText("1 / 3");
+    await expect(d.locator(".gallery-count")).toHaveText("1 / 4");
+    await d.getByRole("button", { name: "Previous screenshot", exact: true }).click();
+    await expect(d.locator(".gallery-count")).toHaveText("4 / 4");
     if (width === 1440 || width === 390 || width === 844)
       await p.screenshot({ path: `test-results/gallery-${width}.png` });
     await p.keyboard.press("Escape");
@@ -64,7 +66,7 @@ try {
     ).toBeFocused();
   }
   await p.setViewportSize({ width: 1440, height: 900 });
-  await p.goto("http://localhost:3100/");
+  await p.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/");
   for (const name of ["Notes", "Data", "Tasks", "Code", "Vellum"]) {
     const node = p.getByRole("button", { name: `Illuminate ${name} icon`, exact: true });
     await node.click();

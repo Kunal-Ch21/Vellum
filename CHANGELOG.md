@@ -1,3 +1,16 @@
+# Vellum 2.5.0 · build 2026120504
+
+- Full-viewport note dialogs; wide-screen editor puts properties beside the content. Read/edit and formatted/raw remain available.
+- Restored **Clear selection** text; only the selected-items **Delete** action becomes an icon. One persistent breadcrumb-adjacent Hide/Show notes list control replaces itself.
+- Settings keeps the same height across its tabs, bounded on smaller screens. Louder interaction audio defaults to 75%; volume is adjustable independently of the existing sound/music toggles.
+- `.vlm` is now a compressed ZIP import/export/sharing package with indexed note records, folders, connections and configuration. Import unpacks into the open workspace, with explicit Merge/Replace and legacy JSON compatibility. Original-file links remain links, not embedded originals.
+- Chosen-folder primary storage is **Vellum.workspace.json**, with legacy plain-JSON Vellum.vlm read fallback and dated JSON recovery copies. Native association transport handles binary packages.
+- Website shows a four-image angled Notes/Canvas/details/graphs collage, real mobile Canvas captures, Light/Dark and Desktop/Mobile selectors, and four-view gallery navigation.
+- Removed the separate full-app showcase link. Guided demo shows locked full toolbar/card controls with download tooltips while retaining movement, connections and sample editing.
+- Rebuilt Windows Electron installer and Android preview APK. 86 unit tests plus app, site, regression, Electron filesystem/package-association and updater-validation checks pass. See VALIDATION-2.5.md for limits.
+
+---
+
 # Website-theme screenshots and refreshed guided demo (2.1.0)
 
 - Added actual Dark Forest captures alongside Light for desktop/mobile and the Canvas demo cover. The active website theme selects the images; no simulated darkening filter.

@@ -1,22 +1,21 @@
 {
-  "version": "2.1.0",
+  "version": "2.5.0",
   "releases": [
     {
       "platform": "windows",
-      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.1.0-preview.1/Vellum-2.1.0-Windows-x64-Setup.exe",
+      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.5.0-preview.1/Vellum-2.5.0-Windows-x64-Setup.exe",
       "label": "Windows x64 installer",
       "notice": "Unsigned preview installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
-      "bytes": 105591439,
-      "sha256": "4889f1e8c8b24951d17cfa23873010d79942402ce8b6711a7e31b3e405ddc94b"
+      "bytes": 105601773,
+      "sha256": "17e360c2a8818f5ff837130168ebff20b1f109bd07ecd0a9e4b5cb7497fd36c7"
     },
     {
       "platform": "android",
-      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.1.0-preview.1/Vellum-2.1.0-Android-preview.apk",
+      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.5.0-preview.1/Vellum-2.5.0-Android-preview.apk",
       "label": "Android preview APK",
       "notice": "Development-signed preview APK. Allow installation from this source. Not yet tested on a physical Android device.",
-      "bytes": 5210372,
-      "sha256": "bbcc2ae76f2b2f741168bc6c027b17da4f27e9504671bfbfe732c220c972b1ac"
+      "bytes": 5230738,
+      "sha256": "5cb29e5804a0b65cbeea62062e7fe74e93e09666b16045fdb9b4207d61e81dcb"
     }
-  ],
-  "build": 2026120502
+  ]
 }

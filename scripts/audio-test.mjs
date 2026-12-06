@@ -15,7 +15,7 @@ await page.addInitScript(() => {
 });
 await mkdir("test-results", { recursive: true });
 try {
-  await page.goto("http://localhost:3100");
+  await page.goto(process.env.VELLUM_TEST_URL || "http://localhost:3100");
   await expect(page.getByRole("button", { name: "Mute UI sounds", exact: true })).toBeVisible();
   assert.deepEqual(await page.evaluate(() => window.__sounds), []);
   await page.getByRole("button", { name: "Illuminate Notes icon" }).click();
@@ -28,7 +28,7 @@ try {
   await expect(page.getByRole("button", { name: "Enable UI sounds", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Enable UI sounds", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__sounds.length)).toBe(1);
-  await page.goto("http://localhost:3100/404");
+  await page.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/404");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("A little off the page.");
   const audio = page.locator("audio");
   assert.equal(await audio.evaluate((a) => a.paused), true);
@@ -77,14 +77,18 @@ try {
   await expect(page.locator(".portal-vinyl")).toHaveCSS("animation-name", "none");
   await page.getByRole("button", { name: "Play soundtrack", exact: true }).click();
   await expect.poll(() => audio.evaluate((a) => a.paused)).toBe(false);
-  await page.goto("http://localhost:3100/app");
+  await page.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/app");
   await expect(page.locator(".notebook")).toBeVisible();
   await expect(page.locator("audio")).toHaveCount(0);
-  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Enable UI sounds", exact: true })).toBeVisible();
-  const result = await page.request.get("http://localhost:3100/some-lost-page");
+  const result = await page.request.get(
+    (process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/some-lost-page",
+  );
   assert.equal(result.status(), 404);
-  const license = await page.request.get("http://localhost:3100/audio/LICENSE.txt");
+  const license = await page.request.get(
+    (process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/audio/LICENSE.txt",
+  );
   assert.match(await license.text(), /CC0-1.0/);
   assert.deepEqual(errors, []);
   console.log(

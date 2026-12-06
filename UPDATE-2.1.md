@@ -1,3 +1,5 @@
+> Historical 2.1.0 behavior. Superseded by [UPDATE-2.5.md](UPDATE-2.5.md), especially the primary workspace filename and compressed .vlm format.
+
 # Vellum 2.1.0 — current replacement build
 
 Visible app version: **2.1.0**. Internal revision and Android versionCode: **2026120502**. This replaces the previous 2.1.0 artifacts; it is not a new public version.

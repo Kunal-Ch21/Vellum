@@ -1,4 +1,4 @@
-import { readWorkspace, writeWorkspace } from "./workspace-test-helpers.mjs";
+import { decodeVlm, readWorkspace, writeWorkspace } from "./workspace-test-helpers.mjs";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
@@ -115,7 +115,7 @@ try {
   let downloadEvent = page.waitForEvent("download");
   await page.getByTitle("Download board data", { exact: true }).click();
   let download = await downloadEvent;
-  const backup = JSON.parse(await readFile(await download.path(), "utf8"));
+  const backup = decodeVlm(await readFile(await download.path()));
   assert.equal(backup.version, "v6");
   assert.equal(Object.keys(backup.board.tasks).length, 5);
   assert.equal(backup.board.edges.length, 4);

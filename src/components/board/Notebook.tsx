@@ -1,4 +1,4 @@
-import {useReorderMotion} from "@/hooks/useReorderMotion";
+import { useReorderMotion } from "@/hooks/useReorderMotion";
 import { createPortal } from "react-dom";
 import { PaneResizeHandle } from "./PaneResizeHandle";
 import { useNotebookDrag } from "@/hooks/useNotebookDrag";
@@ -125,7 +125,16 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     () => setMulti((ids) => ids.filter((id) => visible.some((t) => t.id === id))),
     [visible],
   );
-  useReorderMotion(root,visible.map(t=>t.id).join(',')+'|'+folders.map(f=>f.id).join(',')+'|'+sidebar+'|'+listHidden);
+  useReorderMotion(
+    root,
+    visible.map((t) => t.id).join(",") +
+      "|" +
+      folders.map((f) => f.id).join(",") +
+      "|" +
+      sidebar +
+      "|" +
+      listHidden,
+  );
   const task = selected ? store.board.tasks[selected] : null;
   useEffect(() => {
     if (selected && (!task || task.deleted || !visible.some((t) => t.id === selected)))
@@ -418,17 +427,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
       data-page={page}
       aria-label="Notes workspace"
     >
-      {listHidden && (
-        <button
-          className="nb-show-panes btn-ghost"
-          onClick={() => {
-            setListHidden(false);
-            setPage("list");
-          }}
-        >
-          Show notes list
-        </button>
-      )}
       <aside className="nb-sidebar" aria-label="Folders">
         <div className="nb-pane-heading">
           <span>YOUR LIBRARY</span>
@@ -561,23 +559,24 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           <button
             aria-label={multi.length ? "Clear selection" : "Select all"}
             title={multi.length ? "Clear selection" : "Select all"}
-            onClick={() =>
-              setMulti(multi.length === visible.length ? [] : visible.map((t) => t.id))
-            }
+            onClick={() => setMulti(multi.length ? [] : visible.map((t) => t.id))}
           >
-            {multi.length ? <span aria-label="Clear selection">×</span> : "Select all"}
+            {multi.length ? "Clear selection" : "Select all"}
           </button>
           {multi.length > 0 && (
             <>
-              <strong>{multi.length} selected</strong>
               <button
+                aria-label="Delete selected notes"
+                title="Delete selected notes"
+                className="nb-delete-selection"
                 onClick={() => {
                   store.deleteNotes(multi);
                   setMulti([]);
                 }}
               >
-                Delete
+                <Trash2 size={15} />
               </button>
+              <strong>{multi.length} selected</strong>
               <Dropdown
                 compact
                 label="Move selected notes"
@@ -767,6 +766,23 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 <ChevronRight size={12} />
                 <span>{task.title}</span>
               </span>
+              <button
+                className="nb-pane-toggle btn-ghost"
+                aria-label={listHidden ? "Show notes list" : "Hide notes list"}
+                title={listHidden ? "Show notes list" : "Hide notes list"}
+                onClick={() => {
+                  if (listHidden) {
+                    setListHidden(false);
+                    setPage("list");
+                  } else {
+                    setListHidden(true);
+                    setSidebar(false);
+                  }
+                }}
+              >
+                <PanelLeft size={15} />
+                <span>{listHidden ? "Show notes list" : "Hide notes list"}</span>
+              </button>
               <div className="nb-editor-tools">
                 <button
                   aria-label="Expand note"
@@ -846,15 +862,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                     </span>
                   ))}
                 </div>
-                <button
-                  className="btn-ghost self-start"
-                  onClick={() => {
-                    setListHidden(true);
-                    setSidebar(false);
-                  }}
-                >
-                  Hide notes list
-                </button>
                 <div className="nb-content">
                   {editing ? (
                     <>
@@ -913,6 +920,19 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           </>
         ) : (
           <div className="nb-editor-empty">
+            {listHidden && (
+              <button
+                className="btn-ghost nb-pane-toggle"
+                aria-label="Show notes list"
+                onClick={() => {
+                  setListHidden(false);
+                  setPage("list");
+                }}
+              >
+                <PanelLeft size={15} />
+                Show notes list
+              </button>
+            )}
             <div className="nb-empty-art">
               <BookOpen size={44} />
               <i />

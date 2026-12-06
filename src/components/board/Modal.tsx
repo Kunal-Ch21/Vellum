@@ -23,6 +23,7 @@ interface ModalProps {
   sizeKey?: string;
   /** Fill the whole screen (used by "Expand note"). */
   fullscreen?: boolean;
+  fixedHeight?: number;
   /** Set false to keep Escape from closing the dialog. */
   closeOnEscape?: boolean;
   headerActions?: ReactNode;
@@ -64,6 +65,7 @@ export const Modal = ({
   resizable = true,
   sizeKey,
   fullscreen = false,
+  fixedHeight,
   closeOnEscape = true,
   headerActions,
   contentRef,
@@ -212,13 +214,15 @@ export const Modal = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-fullscreen={fullscreen || undefined}
+        data-fixed-height={fixedHeight || undefined}
         className={`relative flex flex-col overflow-hidden border border-border ${fullscreen ? "rounded-none" : "rounded-2xl"} bg-card text-card-foreground shadow-float animate-pop-in`}
         style={
           fullscreen
             ? { width: "100%", height: "100%", maxHeight: "100%" }
             : {
                 width: size ? size.w : Math.min(baseWidth, maxW),
-                height: size ? size.h : undefined,
+                height: size ? size.h : fixedHeight ? Math.min(fixedHeight, maxH) : undefined,
                 maxWidth: maxW,
                 maxHeight: maxH,
               }

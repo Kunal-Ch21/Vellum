@@ -6,7 +6,7 @@ const server = http
   .createServer((q, r) => {
     r.setHeader("Content-Type", "text/html");
     r.end(
-      '<!doctype html><iframe src="http://localhost:3100/" style="width:98vw;height:94vh;border:0"></iframe>',
+      `<!doctype html><iframe src="${process.env.VELLUM_TEST_URL || "http://localhost:3100"}/" style="width:98vw;height:94vh;border:0"></iframe>`,
     );
   })
   .listen(0, "127.0.0.1");
@@ -22,7 +22,11 @@ try {
   await f.locator(".site-theme").click();
   await expect(f.locator("html")).toHaveAttribute("data-theme-engine", "sheet");
   await expect(f.locator("html")).toHaveAttribute("data-site-theme", "dark");
-  const frame = p.frames().find((f) => f.url().startsWith("http://localhost:3100/"));
+  const frame = p
+    .frames()
+    .find((f) =>
+      f.url().startsWith((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/"),
+    );
   await frame.evaluate(() => {
     const a = document
       .getAnimations()

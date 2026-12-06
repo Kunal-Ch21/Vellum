@@ -1,3 +1,4 @@
+import { LockedFeature } from "./LockedFeature";
 import { ExportNotes } from "./ExportNotes";
 
 import { useRef, useState } from "react";
@@ -32,7 +33,11 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
           <button className="btn-ghost" aria-pressed={raw} onClick={() => setRaw((v) => !v)}>
             {raw ? "Formatted" : "Raw"}
           </button>
-          {!demo && <ExportNotes tasks={[task]} />}
+          {demo ? (
+            <LockedFeature label="Export note">Export</LockedFeature>
+          ) : (
+            <ExportNotes tasks={[task]} />
+          )}
           <TaskFind rootRef={contentRef} />
         </>
       }

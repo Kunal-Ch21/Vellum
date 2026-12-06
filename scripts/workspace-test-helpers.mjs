@@ -1,3 +1,5 @@
+import { unpackWorkspace } from "../src/lib/vlm-package.ts";
+export const decodeVlm = (bytes) => JSON.parse(unpackWorkspace(new Uint8Array(bytes)));
 export async function readWorkspace(page, key = "kanban:v6") {
   return page.evaluate(async (key) => {
     await window.vellumFlush?.();

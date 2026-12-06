@@ -182,15 +182,18 @@ function HomeContent() {
     `/screenshots/${name}${siteTheme === "dark" ? "-dark" : ""}.png`;
   const [live, setLive] = useState(false),
     [demoKey, setDemoKey] = useState(0),
-    [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs">("canvas");
+    [activeShot, setActiveShot] = useState<"canvas" | "notes" | "graphs" | "board">("canvas");
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [faq, setFaq] = useState<number | null>(0);
   const lightbox = useRef<HTMLDialogElement>(null);
   const shotTrigger = useRef<HTMLImageElement>(null);
   const [step, setStep] = useState(0);
-  const shotOrder = ["canvas", "notes", "graphs"] as const;
+  const shotOrder = ["canvas", "board", "notes", "graphs"] as const;
   const changeShot = (direction: number) =>
-    setActiveShot((current) => shotOrder[(shotOrder.indexOf(current) + direction + 3) % 3]!);
+    setActiveShot(
+      (current) =>
+        shotOrder[(shotOrder.indexOf(current) + direction + shotOrder.length) % shotOrder.length]!,
+    );
   const openGallery = () => {
     lightbox.current?.showModal();
     document.documentElement.classList.add("gallery-open");
@@ -209,6 +212,11 @@ function HomeContent() {
     return () => document.documentElement.classList.remove("gallery-open");
   }, []);
   const shots = {
+    board: {
+      src: device === "mobile" ? screenshot("canvas-mobile") : screenshot("canvas"),
+      label: "THE CONNECTED CANVAS",
+      caption: "Make space for connections. Your notes, from a different angle.",
+    },
     canvas: {
       src: device === "mobile" ? screenshot("notebook-mobile") : screenshot("notebook"),
       label: "YOUR NOTES, BEAUTIFULLY ORGANIZED",
@@ -333,6 +341,44 @@ function HomeContent() {
             <DeviceSwitch device={device} onChange={setDevice} />
           </div>
           <div
+            className={`app-collage ${device === "mobile" ? "is-mobile" : ""}`}
+            aria-label="App screenshot overview"
+          >
+            {shotOrder.map((key, i) => (
+              <button
+                className={`collage-shot collage-shot-${i}`}
+                key={key}
+                aria-label={`Enlarge ${shots[key].label.toLowerCase()} screenshot`}
+                onClick={() => {
+                  setActiveShot(key);
+                  openGallery();
+                }}
+              >
+                <img
+                  src={shots[key].src}
+                  loading="lazy"
+                  alt={`${device} ${siteTheme} Forest: ${shots[key].label.toLowerCase()}`}
+                  width={device === "mobile" ? 390 : 1440}
+                  height={device === "mobile" ? 844 : 900}
+                />
+                <span>
+                  <b>0{i + 1}</b>
+                  {key === "canvas"
+                    ? "Notes & folders"
+                    : key === "board"
+                      ? "Canvas connections"
+                      : key === "notes"
+                        ? "Tables & details"
+                        : "Graphs & ideas"}
+                  <Maximize2 size={13} />
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="collage-hint">
+            Four sides of the same notebook. Select any view for a closer look.
+          </p>
+          <div
             className={`product-window ${device === "mobile" ? "is-mobile" : ""}`}
             data-preview-device={device}
           >
@@ -345,8 +391,8 @@ function HomeContent() {
               <span>
                 vellum / {device === "mobile" ? "a little room, on the go" : "your space to think"}
               </span>
-              <a href="/app">
-                Open your notebook <ArrowUpRight size={13} />
+              <a href="#download">
+                Get the app <ArrowUpRight size={13} />
               </a>
             </div>
             <img
@@ -378,7 +424,7 @@ function HomeContent() {
             </div>
           </div>
           <div className="screenshot-tabs" role="tablist" aria-label="Explore the app">
-            {(["canvas", "notes", "graphs"] as const).map((tab, i) => (
+            {shotOrder.map((tab, i) => (
               <button
                 key={tab}
                 role="tab"
@@ -387,8 +433,9 @@ function HomeContent() {
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                     e.preventDefault();
-                    const next = (i + (e.key === "ArrowRight" ? 1 : 2)) % 3;
-                    setActiveShot((["canvas", "notes", "graphs"] as const)[next]!);
+                    const next =
+                      (i + (e.key === "ArrowRight" ? 1 : shotOrder.length - 1)) % shotOrder.length;
+                    setActiveShot(shotOrder[next]!);
                     (e.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
                   }
                 }}
@@ -396,9 +443,11 @@ function HomeContent() {
                 <span>0{i + 1}</span>
                 {tab === "canvas"
                   ? "The big picture"
-                  : tab === "notes"
-                    ? "The little details"
-                    : "The curious questions"}
+                  : tab === "board"
+                    ? "The connected canvas"
+                    : tab === "notes"
+                      ? "The little details"
+                      : "The curious questions"}
                 <ArrowUpRight size={14} />
               </button>
             ))}
@@ -541,15 +590,6 @@ function HomeContent() {
                   >
                     <RotateCcw size={15} />
                   </button>
-                  <a
-                    href="/demo"
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Open demo in a new tab"
-                    aria-label="Open demo in a new tab"
-                  >
-                    <Maximize2 size={15} />
-                  </a>
                 </div>
               </div>
               {live ? (
@@ -600,7 +640,7 @@ function HomeContent() {
                 <Command size={14} />
                 Edit the welcome note
               </span>
-              <a href="/app">
+              <a href="#download">
                 Ready for a clean canvas? <ArrowRight size={14} />
               </a>
             </div>
@@ -681,8 +721,8 @@ function HomeContent() {
                   <p>Open your own workspace. No download needed.</p>
                 </div>
               </div>
-              <a className="site-button secondary" href="/app">
-                Open the web app <ArrowUpRight size={16} />
+              <a className="site-button secondary" href="#playground">
+                Try the interactive playground <ArrowUpRight size={16} />
               </a>
             </div>
           </div>
@@ -730,7 +770,7 @@ function HomeContent() {
           <p>
             What’s on your <em>mind?</em>
           </p>
-          <a href="/app">
+          <a href="#download">
             Let’s make a little room <ArrowUpRight size={18} />
           </a>
         </section>
@@ -763,7 +803,9 @@ function HomeContent() {
               <button onClick={() => changeShot(-1)} aria-label="Previous screenshot">
                 <ArrowRight className="arrow-previous" size={18} />
               </button>
-              <span className="gallery-count">{shotOrder.indexOf(activeShot) + 1} / 3</span>
+              <span className="gallery-count">
+                {shotOrder.indexOf(activeShot) + 1} / {shotOrder.length}
+              </span>
               <button onClick={() => changeShot(1)} aria-label="Next screenshot">
                 <ArrowRight size={18} />
               </button>
