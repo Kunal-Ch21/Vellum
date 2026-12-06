@@ -105,7 +105,7 @@ try {
   await page
     .locator(".nb-note")
     .filter({ hasText: "First thought" })
-    .dragTo(page.locator(".nb-note").filter({ hasText: "Second thought" }));
+    .dragTo(page.locator(".nb-note").filter({ hasText: "Second thought" }), {targetPosition:{x:40,y:70}});
   const order = await readBoard();
   assert.equal(order.tasks[order.noteOrder[0]].title, "Second thought");
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
@@ -115,7 +115,7 @@ try {
   await page.getByRole("menuitem", { name: "New note here", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Placed on canvas");
-  await page.getByRole("button", { name: "Create task", exact: true }).click();
+  await page.getByRole("button", { name: "Create note", exact: true }).click();
   await expect(page.locator(".react-flow__node")).toHaveCount(3);
   assert.equal(
     await page.locator(".react-flow__pane").evaluate((el) => getComputedStyle(el).cursor),
@@ -209,7 +209,7 @@ try {
     });
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Merge tasks", exact: true })
+    .getByRole("button", { name: "Merge notes", exact: true })
     .click();
   await expect(
     page.locator(".nb-note-title strong").filter({ hasText: "Beyond five megabytes" }),

@@ -96,3 +96,18 @@ The original full browser regression and 49 unit tests still pass. Native instal
 
 - `Vellum-2.1.0-Windows-x64-Setup.exe` — **105,450,005 bytes**, SHA-256 `2301590e6f3bb752ce53ab6068b31bee3cb34b081c49b18f97081ec9e0cf9a0a`.
 - `Vellum-2.1.0-Android-preview.apk` — **5,652,626 bytes**, SHA-256 `a96b907e07219744b37302b9b8d9eb739f35a57806ff8686ee3fabbaea47baa4`.
+
+## Latest same-version 2.1.0 corrections (supersedes earlier artifact hashes)
+
+- TypeScript/Vite production build passed. **74 tests / 8 files passed**, including long-chain/cyclic/disconnected directed layouts, finite legacy extents, fan-in/fan-out and delta history that retains later note text.
+- Real browser arrangement suite passed: in-list dynamic folder control; persisted keyboard/pointer pane widths; due-date ordering; pointer folder/note reorder; beside-Tags picker; selected group → target and source → selected group in the dragged direction (including target-handle start); exactly two directed layouts; left-opening submenu bounds; movement/layout undo/redo; no phantom selected connection; permanent folder purge retaining notes. Submenu pointer-travel closure was caught and corrected; repeat checks passed.
+- Export appearance suite passed in white-paper and Dark-theme modes: HTML contains actual embedded chart/graph PNGs; DOCX archive contains embedded media; printable PDF has rendered graphics and the correct white/dark background. No physical-printer claim.
+- Notebook suite passed including actual >7MiB persistence/migration; both polish suites passed including all 32 mode/palette combinations, actual Shift rectangle selection with **zero** unclicked edges, group movement, connection-only deletion, responsive panes and original typed editors.
+- Website/browser/interaction/audio/gallery and direct/cross-origin motion regression suites passed. Four fresh website screenshots were captured from the real updated app. One audio progress check failed during concurrent resource-heavy packaging; isolated rerun passed with actual Ogg playback/progress. Linux Electron runtime passed on the final native payload, including no native menu, sandbox/context isolation/scoped IPC, close/save barrier and restart persistence.
+- Windows full Electron x64 NSIS rebuilt, 7-Zip integrity passed. Android Gradle assembleDebug passed (168 tasks); final aligned APK signed with the original preview certificate; apksigner v1/v2/v3 verification passed. Exact packaged web assets are compared against native-web.
+- Version is unchanged: **2.1.0**, Android versionCode **3**. Windows remains unsigned; Android development-signed. Physical Windows/Android installation/update, native OS printing/sharing, real window-manager behavior and device audio/insets are not certified. No remote push, release upload or deployment was performed.
+
+### Final corrected artifacts
+
+- `Vellum-2.1.0-Windows-x64-Setup.exe` — **105,499,649 bytes**, SHA-256 `9f4b7f743c9a417a08c6413e095f518b117e3cbc46937229dc05e772b383815c`.
+- `Vellum-2.1.0-Android-preview.apk` — **5,202,066 bytes**, SHA-256 `b48bd6d0b67270fbca6ddbe9e9f1dc3018faf1a4bacd944954fff3e7db949d09`.

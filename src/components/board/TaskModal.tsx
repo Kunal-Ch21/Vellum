@@ -77,7 +77,7 @@ export const TaskModal = ({
 
   const submit = () => {
     if (!title.trim()) {
-      toast.error("A task needs a title.");
+      toast.error("A note needs a title.");
       return;
     }
     if (due && !isValidDueDate(due)) {
@@ -91,7 +91,7 @@ export const TaskModal = ({
 
   return (
     <Modal
-      title={task ? "Edit task" : "New task"}
+      title={task ? "Edit note" : "New note"}
       onClose={requestClose}
       closeOnEscape={false}
       baseWidth={620}
@@ -111,7 +111,7 @@ export const TaskModal = ({
             Cancel
           </button>
           <button className="btn-primary" onClick={submit}>
-            {task ? "Save changes" : "Create task"}
+            {task ? "Save changes" : "Create note"}
           </button>
         </>
       }
@@ -219,10 +219,10 @@ export const TaskModal = ({
         <AlertDialogContent className="z-[80]">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {task ? "Discard your changes?" : "Discard this new task?"}
+              {task ? "Discard your changes?" : "Discard this new note?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {task ? "Your edits haven't been saved." : "This task hasn't been created yet."} Any
+              {task ? "Your edits haven't been saved." : "This note hasn't been created yet."} Any
               new tags you made here will be dropped too.
             </AlertDialogDescription>
           </AlertDialogHeader>

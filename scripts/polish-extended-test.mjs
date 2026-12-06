@@ -101,7 +101,7 @@ try {
   await p.mouse.move(right, bottom, { steps: 12 });
   await p.mouse.up();
   await p.keyboard.up("Shift");
-  await expect(p.getByText(/2 notes · [01] connections selected/, { exact: true })).toBeVisible();
+  await expect(p.getByText(/2 notes · 0 connections selected/, { exact: true })).toBeVisible();
   const old = await readWorkspace(p);
   const box = await p.locator(".react-flow__node").first().boundingBox();
   await p.mouse.move(box.x + 4, box.y + 4);

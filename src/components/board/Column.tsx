@@ -189,8 +189,8 @@ const ColumnBase = ({
             size="icon"
             className={stacked ? "size-9" : "size-6"}
             onClick={() => onAdd(colKey)}
-            aria-label={`Add task to ${label}`}
-            title={`Add task to ${label}`}
+            aria-label={`Add note to ${label}`}
+            title={`Add note to ${label}`}
           >
             <span aria-hidden="true">+</span>
           </Button>
@@ -209,7 +209,7 @@ const ColumnBase = ({
         >
           {items}
           {!hasVisibleCards && dropIndex === null ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">No tasks here yet</p>
+            <p className="py-8 text-center text-xs text-muted-foreground">No notes here yet</p>
           ) : null}
         </div>
       ) : null}

@@ -7,11 +7,22 @@ These files replace the earlier 2.1.0 EXE/APK. Their filenames, application vers
 - **Settings → Mode:** Light or Dark only. **Color theme:** 16 palettes in a 4×4 dropdown grid, each with a named four-part color circle. Use arrow keys to move around the grid and Enter to select. The old green notebook is now the optional **Forest** palette, not forced styling.
 - **Settings → Sounds:** interaction and save/delete/restore/error sounds. No typing sounds. Storage information is at the **bottom** of Settings. A declined persistence request does not mean notes failed to save: IndexedDB still saves locally, while the browser has declined extra eviction protection.
 - Windows retains only the logo/title in the **upper custom title bar**. The duplicate inside the toolbar is hidden.
-- Use the top **Show / hide folders** control below the Notes/Canvas tabs. The bottom duplicate is removed. There is now only one search field, at the top; partial words work across titles, tags and content.
-- Each folder contains the **same notes in its list and its own Canvas**. Positions/connections and the folder's camera are retained. Switch folder from the Canvas folder dropdown. Folders are flat, never nested. **All notes** is an aggregate view; deleting a folder retains its notes in Unfiled, and its Trash entry expands to show associated notes.
-- Use list checkboxes, Ctrl/Cmd-click or Shift-range selection for multiple notes. Bulk actions include Move, Delete and Export. Choose manual, newest-created, oldest-created, last-edited or title order beside the note count. Drag reorder uses Manual order.
+- Use the dynamic icon + **Show folders / Hide folders** button at the top **inside the Notes list**. The bottom duplicate is removed. There is now only one search field, at the top; partial words work across titles, tags and content.
+- Each folder contains the **same notes in its list and its own Canvas**. Positions/connections and the folder's camera are retained. Switch folder from the Canvas folder dropdown **beside Tags**. Folders are flat, never nested. **All notes** is an aggregate view; deleting a folder retains its notes in Unfiled, and its Trash entry expands to show associated notes.
+- Use list checkboxes, Ctrl/Cmd-click or Shift-range selection for multiple notes. Bulk actions include Move, Delete and Export. Choose manual, newest-created, oldest-created, last-edited, title or due-date order beside the note count. Drag reorder uses Manual order.
 - In Canvas, hold Shift and drag a selection rectangle. The selected-items action bar offers Delete, Move, Export and Clear; Delete/Backspace works too. Group dragging persists all selected positions. Connections can also be selected/deleted separately. Deleting notes retains hidden incident connections for Trash restoration.
 - Press Enter after naming a folder to create it. Rename and Delete dialogs still require their explicit buttons, avoiding accidental destructive confirmation.
+
+## Canvas, movement and pane corrections
+
+- Canvas is now a large **bounded** workspace (48,000 × 36,000 initial coordinate area), not an endless pan surface. Existing imported far-away notes expand the initial finite bounds so their content stays reachable.
+- Right-click → **Layout** opens alongside the menu on hover or click, on whichever side has room, with the corresponding chevron. Exactly two options: **Tree · top to bottom** and **Horizontal tree**. Directed incoming/outgoing connections establish roots and children; cycles, shared descendants and disconnected notes remain safe. Multiple selected notes can be laid out together.
+- Dragging from A to B creates **A → B**, including when starting on either visible handle type. Selected source group → outside note creates every source edge; outside source → selected target group creates every target edge. Opposite directed edges are allowed. Only explicit connection clicks select connections: rectangle/group selection no longer falsely reports a selected connection.
+- **Ctrl/Cmd+Z** undoes Canvas movement, group movement or layout; **Ctrl/Cmd+Shift+Z** and **Ctrl+Y** redo. Toolbar buttons provide the same actions. Position history does not overwrite text typed later. New imported data resets stale movement history. Typing keeps native text undo.
+- Drag the separators to resize desktop **folders** and **notes-list** panes. Widths persist; focused separators accept arrows/Home/End; double-click resets. Phone layouts keep navigable panes rather than tiny desktop columns.
+- Folder/note dedicated drag grips provide pointer-captured dragging, insertion markers, a floating label and edge autoscroll; normal scrolling remains available outside the grips. Native mouse drag and existing menu/keyboard reordering remain. Manual order enables note dragging; folder dragging works independently of note sorting. All-notes cards show their folder name beside status.
+- Trash folders now have **Delete folder forever → Confirm delete folder**. This removes the folder record, not the retained notes. Notes remain recoverable/deletable separately.
+- Visible controls use **Note**, not Task. Shift-drag no longer selects toolbar/menu text.
 
 ## Write and mention
 
@@ -23,9 +34,11 @@ Type **@**, then part of another note's title. Choose it with Up/Down and Enter 
 
 Use **Export** in the selected note's footer, expanded reader or multi-selection action bar.
 
+Choose **Keep current theme colors & backgrounds** for the current palette or leave it unchecked for **clean white paper**. Both retain real content images and chart/graph graphics in PDF, HTML and Word. Word embeds chart/graph images, not editable Office charts. Custom page wallpaper is retained in PDF/HTML; Word uses the palette background. Enable background graphics in the system print dialog where available. Markdown/plain-text/JSON retain their source/data-oriented semantics.
+
 - **PDF:** open PDF preview, then **Print / Save as PDF** and choose the system's PDF destination. This is a print-based export, not a silent background PDF download. It preserves rendered tables, charts and graphs.
-- **Word (.docx):** real modern OOXML with headings, text/code, tables and embedded PNG/JPEG images. Markdown text syntax is retained; visual charts/graphs are represented by their source data/formulas, not editable Word charts. Unsupported image codecs have a placeholder; use PDF/HTML or JSON for the original content.
-- **Markdown / Plain text / HTML:** portable reading/source formats. HTML includes embedded uploaded images and tables; chart visuals are available in PDF instead.
+- **Word (.docx):** real modern OOXML with headings, text/code, tables and embedded PNG/JPEG images. Markdown text syntax is retained; charts and graphs are embedded as rendered images, not editable Word charts. Unsupported image codecs have a placeholder; use PDF/HTML or JSON for the original content.
+- **Markdown / Plain text / HTML:** portable reading/source formats. HTML includes embedded uploaded images, tables and actual chart/graph images.
 - **JSON (original data):** selected-note objects preserve all typed block data. This selected-note format is **not** a full-workspace backup/import file; use the toolbar's Download board data for a restorable v6 backup with folders/connections.
 
 Android exports use the native share/save sheet. Windows/browser files download normally.

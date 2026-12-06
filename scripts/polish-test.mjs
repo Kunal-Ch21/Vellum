@@ -40,8 +40,7 @@ try {
   await p.locator("#board-search").blur();
   assert.equal(await p.locator("#notebook-search").count(), 0);
   await p.getByRole("button", { name: "Sort notes", exact: true }).click();
-  await p.keyboard.press("End");
-  await p.keyboard.press("Enter");
+  await p.getByRole("option", {name:"Title A–Z",exact:true}).click();
   await expect(p.locator(".nb-note-title strong")).toHaveText([
     "Crimson notebook",
     "Project constellation",

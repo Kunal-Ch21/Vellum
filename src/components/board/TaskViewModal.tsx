@@ -70,9 +70,9 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
             <button
               className="btn-ghost"
               onClick={() => void printTask()}
-              title="Print the full task (Ctrl/Cmd+P or Alt+P)"
+              title="Print the full note (Ctrl/Cmd+P or Alt+P)"
             >
-              <Printer size={15} /> Print task
+              <Printer size={15} /> Print note
             </button>
           )}
           <button className="btn-ghost" onClick={onClose}>
@@ -86,7 +86,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
                 onEdit(task);
               }}
             >
-              <Pencil size={15} /> {demo ? "Edit sample note" : "Edit task"}
+              <Pencil size={15} /> {demo ? "Edit sample note" : "Edit note"}
             </button>
           )}
         </>
@@ -148,7 +148,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
             )}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Nothing in this task yet.</p>
+          <p className="text-sm text-muted-foreground">Nothing in this note yet.</p>
         )}
       </article>
     </Modal>

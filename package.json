@@ -28,6 +28,7 @@
     "test:motion": "node scripts/motion-test.mjs && node scripts/preview-motion-test.mjs",
     "test:gallery": "node scripts/gallery-test.mjs",
     "test:audio": "node scripts/audio-test.mjs",
+    "test:arrangement": "node scripts/arrangement-test.mjs",
     "test:notebook": "node scripts/notebook-test.mjs",
     "test:polish": "node scripts/polish-test.mjs && node scripts/polish-extended-test.mjs"
   },

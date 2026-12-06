@@ -205,6 +205,8 @@ export interface Board {
 }
 
 export interface Config {
+  folderWidth?:number;
+  notesWidth?:number;
   canvasViews?: Record<string, { x: number; y: number; zoom: number }>;
   colorTheme?: string;
   activeFolder?: string;

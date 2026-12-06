@@ -1,3 +1,4 @@
+import { captureExportTheme, exportThemeStyle } from "@/lib/export-theme";
 import { createPortal } from "react-dom";
 import { useState } from "react";
 import type { Task } from "@/types/board";
@@ -11,10 +12,12 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [pdf, setPdf] = useState(false);
+  const [keepTheme, setKeepTheme] = useState(false);
+  const theme = keepTheme ? captureExportTheme() : undefined;
   const save = async (format: NoteFormat) => {
     setBusy(true);
     try {
-      await exportNotes(tasks, format);
+      await exportNotes(tasks, format, theme);
       toast.success("Export ready");
     } catch {
       toast.error("Export could not be completed. Try another format.");
@@ -72,6 +75,19 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
                 {tasks.length} note{tasks.length === 1 ? "" : "s"} selected. PDF uses your system
                 print dialog—choose Save as PDF.
               </p>
+              <label className="export-theme-option">
+                <input
+                  type="checkbox"
+                  checked={keepTheme}
+                  onChange={(e) => setKeepTheme(e.target.checked)}
+                />
+                Keep current theme colors & backgrounds
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Applies to PDF, HTML and Word. Unchecked uses clean white paper; content images and
+                charts are retained. Page wallpaper is retained in PDF/HTML; Word uses the palette
+                background. For PDF, enable background graphics in your print dialog when available.
+              </p>
               <div className="flex flex-wrap gap-2 my-3">
                 <button className="btn-primary" onClick={() => setPdf(true)}>
                   PDF · preview
@@ -96,14 +112,17 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Word includes headings, text, images and tables; Markdown source is retained as
-                text. Chart data and graph formulas are included, not editable visual charts. PDF
-                preserves rendered charts/graphs. JSON preserves original block data. Selected-note
-                JSON is not a full workspace backup.
+                Word and HTML include rendered chart/graph images alongside text, tables and
+                original images. PDF preserves rendered charts/graphs. Markdown and plain text
+                retain chart data references and graph formulas rather than editable charts. JSON
+                preserves original block data. Selected-note JSON is not a full workspace backup.
               </p>
             </div>
             {pdf && (
-              <div className="export-print-sheet">
+              <div
+                className={`export-print-sheet ${keepTheme ? "export-themed" : ""}`}
+                style={exportThemeStyle(theme)}
+              >
                 {tasks.map((t) => (
                   <article key={t.id} className="export-note">
                     <h1>{t.title}</h1>

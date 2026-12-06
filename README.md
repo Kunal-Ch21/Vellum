@@ -1,3 +1,5 @@
+> **Latest same-version corrections:** bounded Canvas, directed Tree/Horizontal tree submenu, correct group arrow direction and edge selection, movement undo/redo, resizable desktop panes, due-date ordering, pointer drag feedback, permanent folder deletion and theme/white-paper exports retaining charts and images. Version remains **2.1.0**.
+
 > **Same-version 2.1.0 refresh:** 16 palettes × Light/Dark; folder-specific canvases; slash commands and note mentions; multi-selection actions; partial-word search and sorting; PDF/Word/Markdown/text/HTML/JSON note exports; Settings sound controls and corrected menus. Version remains 2.1.0. See [UPDATE-2.1.md](UPDATE-2.1.md).
 
 > **2.1.0 update:** the default workspace is now folders → notes → editor, with Canvas as an optional view. Includes custom desktop chrome, Android system/keyboard insets, folder/note organization, read/edit + formatted/raw modes and IndexedDB migration. See [UPDATE-2.1.md](UPDATE-2.1.md) for installation, shortcuts and deployment.

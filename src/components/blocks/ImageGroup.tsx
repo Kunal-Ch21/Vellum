@@ -33,7 +33,7 @@ export const ImageGroupView = ({ block }: { block: ImageBlock }) => {
           >
             <img
               src={img.src}
-              alt={img.caption || "Task image"}
+              alt={img.caption || "Note image"}
               loading="eager"
               decoding="sync"
               className={`w-full object-cover ${block.layout === "row" ? "h-32 w-48" : "h-32"}`}

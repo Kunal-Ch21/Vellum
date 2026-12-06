@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { PaneResizeHandle } from "./PaneResizeHandle";
+import { useNotebookDrag } from "@/hooks/useNotebookDrag";
 import { Dropdown } from "@/components/common/Dropdown";
 import { ExportNotes } from "./ExportNotes";
 import { comboFromEvent } from "@/lib/shortcuts";
@@ -77,7 +80,21 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(true);
   const root = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ kind: "note" | "folder"; id: string } | null>(null);
+  const dnd = useNotebookDrag((moving, target) => {
+    if (moving.kind === "folder") {
+      if (target.kind === "folder" && target.id !== "all" && target.id !== "unfiled")
+        store.reorderFolders(moving.id, target.id, target.after);
+    } else if (target.kind === "folder" && target.id !== "all") {
+      store.moveNotes(moving.ids, target.id === "unfiled" ? null : target.id);
+    } else if (target.kind === "note") {
+      store.reorderNotes(moving.ids, target.id, target.after);
+    }
+  });
+  const drag = dnd.drag;
+  const dragClass = (kind: "note" | "folder", id: string) =>
+    `${dnd.dragging?.kind === kind && dnd.dragging.ids.includes(id) ? "is-dragging" : ""} ${dnd.target?.kind === kind && dnd.target.id === id ? "is-drop-target " + (dnd.target.after ? "drop-after" : "drop-before") : ""}`;
+  const folderWidth = store.config.folderWidth ?? 220,
+    notesWidth = store.config.notesWidth ?? 310;
   const folders = (store.board.folders ?? []).filter((f) => !f.deleted);
   const folderName =
     folder === "all"
@@ -93,6 +110,8 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         ? [t]
         : [];
     });
+    if (sort === "due")
+      result.sort((a, b) => (a.due || "9999-12-31").localeCompare(b.due || "9999-12-31"));
     if (sort === "title") result.sort((a, b) => a.title.localeCompare(b.title));
     if (sort === "created") result.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
     if (sort === "edited") result.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
@@ -277,7 +296,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
       )
         return;
       const typing = (e.target as HTMLElement)?.closest(
-        'input,textarea,select,[contenteditable="true"]',
+        'input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable="true"]',
       );
       const mod = e.ctrlKey || e.metaKey;
       if (typing && !e.ctrlKey && !e.metaKey && !e.altKey) return;
@@ -347,6 +366,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         remove(selected);
       }
       if (e.key === "Escape") {
+        setMulti([]);
         setPage("list");
         setEditing(false);
       }
@@ -366,21 +386,15 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   function folderRow(id: string, label: string) {
     return (
       <button
-        className={`nb-folder ${folder === id ? "is-active" : ""}`}
+        className={`nb-folder ${folder === id ? "is-active" : ""} ${dragClass("folder", id)}`}
+        data-drag-kind="folder"
+        data-drag-id={id}
         onClick={() => {
           setFolder(id);
           setPage("list");
         }}
-        onDragOver={(e) => {
-          if (drag.current?.kind === "note") e.preventDefault();
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (drag.current?.kind === "note" && id !== "all") {
-            store.moveToFolder(drag.current.id, id === "unfiled" ? null : id);
-            drag.current = null;
-          }
-        }}
+        onDragOver={dnd.over}
+        onDrop={dnd.drop}
       >
         <FolderIcon size={17} />
         <span>{label}</span>
@@ -391,6 +405,12 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   return (
     <section
       className={`notebook ${sidebar ? "" : "nb-sidebar-hidden"}`}
+      style={
+        {
+          "--folder-width": folderWidth + "px",
+          "--notes-width": notesWidth + "px",
+        } as React.CSSProperties
+      }
       data-page={page}
       aria-label="Notes workspace"
     >
@@ -418,24 +438,26 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           {folders.map((f) => (
             <div
               key={f.id}
-              className="nb-folder-row"
-              draggable={sort === "manual"}
-              onDragStart={(e) => {
-                drag.current = { kind: "folder", id: f.id };
-                e.dataTransfer.setData("text/plain", f.id);
-              }}
-              onDragEnd={() => (drag.current = null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (drag.current?.kind === "folder") store.reorderFolder(drag.current.id, f.id);
-                else if (drag.current?.kind === "note") store.moveToFolder(drag.current.id, f.id);
-                drag.current = null;
-              }}
+              className={`nb-folder-row ${dragClass("folder", f.id)}`}
+              data-drag-kind="folder"
+              data-drag-id={f.id}
+              draggable
+              onDragStart={(e) => dnd.start(e, "folder", f.id, [f.id], f.name)}
+              onDragEnd={dnd.end}
+              onDragOver={dnd.over}
+              onDrop={dnd.drop}
               onContextMenu={(e) => showMenu(e, f.name, folderMenu(f.id))}
             >
               {folderRow(f.id, f.name)}
+              <button
+                className="nb-drag-handle folder-drag-handle"
+                aria-label={`Drag folder ${f.name}`}
+                title="Drag folder to reorder"
+                draggable={false}
+                onPointerDown={(e) => dnd.beginPointer(e, "folder", f.id, [f.id], f.name)}
+              >
+                <GripVertical size={14} />
+              </button>
               <button
                 className="nb-folder-more"
                 aria-label={`Actions for folder ${f.name}`}
@@ -465,8 +487,22 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             <span className="nb-local-dot" /> Local-first. Yours by design.
           </div>
         </div>
+        <PaneResizeHandle
+          kind="folders"
+          value={folderWidth}
+          other={notesWidth}
+          onCommit={(folderWidth) => store.setPreferences({ folderWidth })}
+        />
       </aside>
       <section className="nb-list" aria-label="Notes list">
+        <button
+          className="nb-top-folders"
+          aria-expanded={sidebar}
+          onClick={() => setSidebar((v) => !v)}
+        >
+          <PanelLeft size={15} />
+          {sidebar ? "Hide folders" : "Show folders"}
+        </button>
         <header className="nb-list-heading">
           <button className="nb-mobile-back" onClick={() => setPage("folders")}>
             <PanelLeft size={18} />
@@ -500,6 +536,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 { value: "edited", label: "Last edited" },
                 { value: "oldest", label: "Created · oldest" },
                 { value: "title", label: "Title A–Z" },
+                { value: "due", label: "Due date · soonest" },
               ]}
               onChange={(noteSort) => store.setPreferences({ noteSort })}
             />
@@ -546,21 +583,16 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           {visible.map((t) => (
             <article
               key={t.id}
-              className={`nb-note ${selected === t.id ? "is-selected" : ""} ${multi.includes(t.id) ? "is-multi-selected" : ""}`}
+              className={`nb-note ${selected === t.id ? "is-selected" : ""} ${multi.includes(t.id) ? "is-multi-selected" : ""} ${dragClass("note", t.id)}`}
+              data-drag-kind="note"
+              data-drag-id={t.id}
               draggable={sort === "manual"}
-              onDragStart={(e) => {
-                drag.current = { kind: "note", id: t.id };
-                e.dataTransfer.setData("text/plain", t.id);
-              }}
-              onDragEnd={() => (drag.current = null)}
-              onDragOver={(e) => {
-                if (drag.current?.kind === "note") e.preventDefault();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (drag.current?.kind === "note") store.reorderNote(drag.current.id, t.id);
-                drag.current = null;
-              }}
+              onDragStart={(e) =>
+                dnd.start(e, "note", t.id, multi.includes(t.id) ? multi : [t.id], t.title)
+              }
+              onDragEnd={dnd.end}
+              onDragOver={dnd.over}
+              onDrop={dnd.drop}
               onContextMenu={(e) =>
                 showMenu(
                   e,
@@ -602,6 +634,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                     anchor.current = t.id;
                   } else {
                     anchor.current = t.id;
+                    setMulti([]);
                     choose(t.id);
                   }
                 }}
@@ -628,6 +661,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                       : "Note"}
                   </span>
                   <span>{folders.find((f) => f.id === t.folderId)?.name ?? "Unfiled"}</span>
+                  {t.due && <span className="nb-due">Due {t.due}</span>}
                 </div>
               </button>
               <input
@@ -642,6 +676,25 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   );
                 }}
               />
+              {sort === "manual" && (
+                <button
+                  className="nb-drag-handle note-drag-handle"
+                  aria-label={`Drag note ${t.title}`}
+                  title="Drag note to reorder or move to a folder"
+                  draggable={false}
+                  onPointerDown={(e) =>
+                    dnd.beginPointer(
+                      e,
+                      "note",
+                      t.id,
+                      multi.includes(t.id) ? multi : [t.id],
+                      t.title,
+                    )
+                  }
+                >
+                  <GripVertical size={14} />
+                </button>
+              )}
               <div className="nb-note-actions">
                 <button
                   title="Note actions"
@@ -676,6 +729,12 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             <LayoutGrid size={15} /> Canvas view
           </button>
         </footer>
+        <PaneResizeHandle
+          kind="notes"
+          value={notesWidth}
+          other={sidebar ? folderWidth : 0}
+          onCommit={(notesWidth) => store.setPreferences({ notesWidth })}
+        />
       </section>
       <section className="nb-editor" aria-label="Note reader and editor">
         {task && !task.deleted ? (
@@ -851,6 +910,16 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         )}
       </section>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {dnd.ghost &&
+        createPortal(
+          <div className="notebook-drag-ghost" style={{ left: dnd.ghost.x, top: dnd.ghost.y }}>
+            <GripVertical size={16} />
+            {dnd.dragging?.ids.length! > 1
+              ? `${dnd.dragging?.ids.length} notes`
+              : dnd.dragging?.label}
+          </div>,
+          document.body,
+        )}
       {dialog && (
         <Modal
           title={

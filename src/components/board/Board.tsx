@@ -1,3 +1,11 @@
+import {
+  BASE_EXTENT,
+  extentFor,
+  treeLayout,
+  connectionPairs,
+  type CanvasExtent,
+} from "@/lib/canvas-layout";
+import { Undo2, Redo2, GitBranch, ArrowRight } from "lucide-react";
 import { NoteLinksContext } from "@/components/blocks/NoteTextField";
 import { Dropdown as ChoiceDropdown } from "@/components/common/Dropdown";
 import { ExportNotes } from "./ExportNotes";
@@ -14,6 +22,7 @@ import {
   Controls,
   MarkerType,
   PanOnScrollMode,
+  ConnectionMode,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -121,6 +130,10 @@ const BoardInner = () => {
   const notesLayout = !demo && store.config.layout !== "canvas";
   const { screenToFlowPosition, fitView } = useReactFlow();
   const { getNodes, setCenter, getViewport } = useReactFlow();
+  const [canvasBounds, setCanvasBounds] = useState<CanvasExtent>(BASE_EXTENT);
+  useEffect(() => {
+    if (store.isLoaded) setCanvasBounds(extentFor(Object.values(storeRef.current.board.tasks)));
+  }, [store.isLoaded]);
   const flowRef = useRef<HTMLDivElement>(null);
 
   const [search, setSearch] = useState("");
@@ -194,7 +207,7 @@ const BoardInner = () => {
       onDelete: (taskId) => {
         if (demo) return;
         storeRef.current.deleteTask(taskId);
-        toast("Task moved to trash", {
+        toast("Note moved to trash", {
           action: { label: "Undo", onClick: () => storeRef.current.restoreTasks([taskId]) },
         });
       },
@@ -224,7 +237,17 @@ const BoardInner = () => {
           id: task.id,
           type: "taskNode" as const,
           position: task.pos ?? existing?.position ?? { x: 0, y: 0 },
-          data: { task, statusColors, callbacks },
+          data: {
+            task,
+            statusColors,
+            callbacks,
+            ...(activeFolder === "all"
+              ? {
+                  folderLabel:
+                    store.board.folders?.find((f) => f.id === task.folderId)?.name ?? "Unfiled",
+                }
+              : {}),
+          },
           style: {
             width: task.width ?? NODE_WIDTH_DEFAULT,
             ...(task.height ? { height: task.height } : {}),
@@ -233,7 +256,7 @@ const BoardInner = () => {
         };
       });
     });
-  }, [visibleTasks, statusColors, callbacks]);
+  }, [visibleTasks, statusColors, callbacks, activeFolder, store.board.folders]);
 
   /* Frame the whole board once the first nodes are measured. */
   const didFit = useRef(false);
@@ -249,6 +272,7 @@ const BoardInner = () => {
       return;
     }
     const timer = window.setTimeout(() => {
+      if (didFit.current) return;
       didFit.current = true;
       fitView({
         padding: 0.25,
@@ -268,6 +292,11 @@ const BoardInner = () => {
         (e.target as HTMLElement)?.closest("input,textarea,select,[contenteditable=true]")
       )
         return;
+      if (e.key === "Escape") {
+        setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+        setSelectedEdgeIds([]);
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         (selectedNodeIds.length || selectedEdgeIds.length)
@@ -289,6 +318,34 @@ const BoardInner = () => {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [selectedNodeIds.join(), selectedEdgeIds.join(), notesLayout, demo]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        demo ||
+        document.querySelector('[role="dialog"]') ||
+        (e.target as HTMLElement)?.closest("input,textarea,[contenteditable=true]")
+      )
+        return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+        e.preventDefault();
+        if (e.shiftKey || e.key.toLowerCase() === "y") storeRef.current.redo();
+        else storeRef.current.undo();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [demo]);
+  useEffect(() => {
+    const clear = () => document.documentElement.classList.remove("canvas-selecting");
+    window.addEventListener("pointerup", clear);
+    window.addEventListener("blur", clear);
+    return () => {
+      clear();
+      window.removeEventListener("pointerup", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
   const onNodesChange = useCallback((changes: NodeChange<TaskFlowNode>[]) => {
     setNodes((ns) => applyNodeChanges(changes, ns));
   }, []);
@@ -299,16 +356,42 @@ const BoardInner = () => {
     );
   }, []);
 
-  const onConnect = useCallback((c: Connection) => {
-    if (c.source && c.target) {
-      storeRef.current.connectTasks(
-        c.source,
-        c.target,
-        c.sourceHandle ?? undefined,
-        c.targetHandle ?? undefined,
+  const connectionOrigin = useRef<{
+    id: string;
+    handle: string | null;
+    selected: string[];
+    handled: boolean;
+  } | null>(null);
+  const selectedIdsRef = useRef(selectedNodeIds);
+  selectedIdsRef.current = selectedNodeIds;
+  const onConnect = useCallback(
+    (c: Connection) => {
+      if (demo) {
+        if (c.source && c.target)
+          storeRef.current.connectTasks(
+            c.source,
+            c.target,
+            c.sourceHandle ?? undefined,
+            c.targetHandle ?? undefined,
+          );
+        return;
+      }
+      const origin = connectionOrigin.current,
+        source = origin?.id ?? c.source,
+        target = source === c.source ? c.target : c.source;
+      if (!source || !target) return;
+      if (origin) origin.handled = true;
+      const sourceHandle = origin?.handle?.replace(/^t-/, "s-") ?? c.sourceHandle ?? undefined;
+      const endHandle =
+        (source === c.source ? c.targetHandle : c.sourceHandle)?.replace(/^s-/, "t-") ?? undefined;
+      storeRef.current.connectMany(
+        connectionPairs(source, target, origin?.selected ?? selectedIdsRef.current),
+        sourceHandle,
+        endHandle,
       );
-    }
-  }, []);
+    },
+    [demo],
+  );
 
   const onReconnect = useCallback((oldEdge: Edge, connection: Connection) => {
     if (connection.source && connection.target) {
@@ -375,7 +458,7 @@ const BoardInner = () => {
     });
     const candidates = getNodes().filter((node) => node.type === "taskNode");
     if (!candidates.length) {
-      toast.info("There are no visible tasks to locate.");
+      toast.info("There are no visible notes to locate.");
       return;
     }
     const nearest = candidates.reduce(
@@ -514,8 +597,13 @@ const BoardInner = () => {
   const handleImport = useCallback(async (file: File, mode: "replace" | "merge") => {
     try {
       const result = await storeRef.current.importData(file, mode);
+      if (result.ok)
+        setTimeout(
+          () => setCanvasBounds(extentFor(Object.values(storeRef.current.board.tasks))),
+          0,
+        );
       if (result.ok && !result.issues.length) {
-        toast.success(mode === "merge" ? "Tasks added from file" : "Tasks replaced from file");
+        toast.success(mode === "merge" ? "Notes added from file" : "Notes replaced from file");
         return;
       }
       setModal({ kind: "import", fileName: file.name, ok: result.ok, issues: result.issues });
@@ -524,6 +612,42 @@ const BoardInner = () => {
     }
   }, []);
 
+  const applyLayout = (horizontal: boolean) => {
+    const tasks =
+      selectedNodeIds.length > 1
+        ? visibleTasks.filter((t) => selectedNodeIds.includes(t.id))
+        : visibleTasks;
+    const measured = new Map(nodes.map((n) => [n.id, n.measured?.height]));
+    const positions = treeLayout(
+      tasks.map((t) => ({ ...t, height: t.height ?? measured.get(t.id) ?? 240 })),
+      store.board.edges ?? [],
+      horizontal,
+    );
+    store.setPositions(positions);
+    setSelectedEdgeIds([]);
+    const preview = Object.values(store.board.tasks).map((t) => ({
+      ...t,
+      pos: positions.find((p) => p.id === t.id)?.position ?? t.pos ?? { x: 120, y: 120 },
+    }));
+    setCanvasBounds(extentFor(preview));
+    setTimeout(
+      () =>
+        void fitView({
+          padding: 0.22,
+          duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350,
+        }),
+      70,
+    );
+  };
+  const layoutItem: MenuItem = {
+    key: "layout",
+    label: "Layout",
+    icon: <GitBranch size={15} />,
+    children: [
+      { key: "tree", label: "Tree · top to bottom", onSelect: () => applyLayout(false) },
+      { key: "horizontal", label: "Horizontal tree", onSelect: () => applyLayout(true) },
+    ],
+  };
   const taskMenuItems = useCallback(
     (task: Task): MenuItem[] =>
       demo
@@ -548,13 +672,13 @@ const BoardInner = () => {
         : [
             {
               key: "expand",
-              label: "Expand task",
+              label: "Expand note",
               icon: <Maximize2 size={14} />,
               onSelect: () => setModal({ kind: "view", task }),
             },
             {
               key: "edit",
-              label: "Edit task",
+              label: "Edit note",
               icon: <Pencil size={14} />,
               onSelect: () => setModal({ kind: "task", task, status: task.status }),
             },
@@ -566,7 +690,7 @@ const BoardInner = () => {
             })),
             {
               key: "delete",
-              label: "Delete task",
+              label: "Delete note",
               icon: <Trash2 size={14} />,
               danger: true,
               onSelect: () => callbacks.onDelete(task.id),
@@ -604,7 +728,7 @@ const BoardInner = () => {
       },
       {
         key: "remove",
-        label: "Remove from task",
+        label: "Remove from note",
         icon: <Trash2 size={14} />,
         danger: true,
         onSelect: () =>
@@ -648,6 +772,49 @@ const BoardInner = () => {
         ) : (
           <>
             <TopBar
+              folderPicker={
+                !notesLayout && !demo ? (
+                  <div className="canvas-folder-picker">
+                    <ChoiceDropdown
+                      compact
+                      label="Canvas folder"
+                      value={activeFolder}
+                      options={[
+                        { value: "all", label: "All notes" },
+                        { value: "unfiled", label: "Unfiled" },
+                        ...(store.board.folders ?? [])
+                          .filter((f) => !f.deleted)
+                          .map((f) => ({ value: f.id, label: f.name })),
+                      ]}
+                      onChange={(activeFolder) => store.setPreferences({ activeFolder })}
+                    />
+                  </div>
+                ) : null
+              }
+              historyControls={
+                !demo ? (
+                  <div className="history-controls">
+                    <button
+                      className="icon-button"
+                      aria-label="Undo move"
+                      title="Undo move (Ctrl/Cmd+Z)"
+                      disabled={!store.canUndo}
+                      onClick={store.undo}
+                    >
+                      <Undo2 size={16} />
+                    </button>
+                    <button
+                      className="icon-button"
+                      aria-label="Redo move"
+                      title="Redo move (Ctrl/Cmd+Shift+Z / Ctrl+Y)"
+                      disabled={!store.canRedo}
+                      onClick={store.redo}
+                    >
+                      <Redo2 size={16} />
+                    </button>
+                  </div>
+                ) : null
+              }
               layout={notesLayout ? "notes" : "canvas"}
               onLayout={store.setLayout}
               search={search}
@@ -670,86 +837,69 @@ const BoardInner = () => {
               onOpenTask={openTaskView}
             />
 
-            {notesLayout && (
-              <button
-                className="nb-top-folders"
-                onClick={() => window.dispatchEvent(new Event("vellum:toggle-folders"))}
-              >
-                Show / hide folders
-              </button>
-            )}
-            {!notesLayout && !demo && (
-              <div className="nb-bulk">
-                <span>Folder canvas</span>
-                <ChoiceDropdown
-                  compact
-                  label="Canvas folder"
-                  value={activeFolder}
-                  options={[
-                    { value: "all", label: "All notes" },
-                    { value: "unfiled", label: "Unfiled" },
-                    ...(store.board.folders ?? [])
-                      .filter((f) => !f.deleted)
-                      .map((f) => ({ value: f.id, label: f.name })),
-                  ]}
-                  onChange={(activeFolder) => store.setPreferences({ activeFolder })}
-                />
-                {(selectedNodeIds.length > 0 || selectedEdgeIds.length > 0) && (
-                  <>
-                    <strong>
-                      {selectedNodeIds.length} notes · {selectedEdgeIds.length} connections selected
-                    </strong>
-                    <button
-                      onClick={() => {
-                        store.deleteNotes(selectedNodeIds);
-                        selectedEdgeIds.forEach((id) => {
-                          const edge = storeRef.current.board.edges?.find((e) => e.id === id);
-                          if (
-                            edge &&
-                            !selectedNodeIds.includes(edge.source) &&
-                            !selectedNodeIds.includes(edge.target)
-                          )
-                            storeRef.current.disconnectEdge(id);
-                        });
-                        setSelectedEdgeIds([]);
-                      }}
-                    >
-                      Delete selected
-                    </button>
-                    <button
-                      onClick={() => {
-                        setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
-                        setSelectedEdgeIds([]);
-                      }}
-                    >
-                      Clear selection
-                    </button>
-                    {selectedNodeIds.length > 0 && (
-                      <ChoiceDropdown
-                        compact
-                        label="Move selected canvas notes"
-                        value=""
-                        placeholder="Move to folder…"
-                        options={[
-                          { value: "unfiled", label: "Unfiled" },
-                          ...(store.board.folders ?? [])
-                            .filter((f) => !f.deleted)
-                            .map((f) => ({ value: f.id, label: f.name })),
-                        ]}
-                        onChange={(id) =>
-                          store.moveNotes(selectedNodeIds, id === "unfiled" ? null : id)
-                        }
-                      />
-                    )}
-                    {selectedNodeIds.length > 0 && (
-                      <ExportNotes
-                        tasks={selectedNodeIds.map((id) => store.board.tasks[id]!).filter(Boolean)}
-                      />
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+            {!notesLayout &&
+              !demo &&
+              (selectedNodeIds.length > 0 || selectedEdgeIds.length > 0) && (
+                <div className="nb-bulk canvas-selection-bar" aria-live="polite">
+                  {(selectedNodeIds.length > 0 || selectedEdgeIds.length > 0) && (
+                    <>
+                      <strong>
+                        {selectedNodeIds.length} notes · {selectedEdgeIds.length} connections
+                        selected
+                      </strong>
+                      <button
+                        onClick={() => {
+                          store.deleteNotes(selectedNodeIds);
+                          selectedEdgeIds.forEach((id) => {
+                            const edge = storeRef.current.board.edges?.find((e) => e.id === id);
+                            if (
+                              edge &&
+                              !selectedNodeIds.includes(edge.source) &&
+                              !selectedNodeIds.includes(edge.target)
+                            )
+                              storeRef.current.disconnectEdge(id);
+                          });
+                          setSelectedEdgeIds([]);
+                        }}
+                      >
+                        Delete selected
+                      </button>
+                      <button
+                        onClick={() => {
+                          setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+                          setSelectedEdgeIds([]);
+                        }}
+                      >
+                        Clear selection
+                      </button>
+                      {selectedNodeIds.length > 0 && (
+                        <ChoiceDropdown
+                          compact
+                          label="Move selected canvas notes"
+                          value=""
+                          placeholder="Move to folder…"
+                          options={[
+                            { value: "unfiled", label: "Unfiled" },
+                            ...(store.board.folders ?? [])
+                              .filter((f) => !f.deleted)
+                              .map((f) => ({ value: f.id, label: f.name })),
+                          ]}
+                          onChange={(id) =>
+                            store.moveNotes(selectedNodeIds, id === "unfiled" ? null : id)
+                          }
+                        />
+                      )}
+                      {selectedNodeIds.length > 0 && (
+                        <ExportNotes
+                          tasks={selectedNodeIds
+                            .map((id) => store.board.tasks[id]!)
+                            .filter(Boolean)}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             {notesLayout ? (
               <Notebook
                 store={store}
@@ -784,6 +934,76 @@ const BoardInner = () => {
                 <div ref={flowRef} className="canvas-flow min-h-0 flex-1">
                   <ReactFlow
                     key={activeFolder}
+                    translateExtent={canvasBounds}
+                    nodeExtent={canvasBounds}
+                    onSelectionStart={() => {
+                      didFit.current = true;
+                      setSelectedEdgeIds([]);
+                      document.documentElement.classList.add("canvas-selecting");
+                      window.getSelection()?.removeAllRanges();
+                    }}
+                    onSelectionEnd={() => {
+                      document.documentElement.classList.remove("canvas-selecting");
+                      window.getSelection()?.removeAllRanges();
+                    }}
+                    onNodeClick={() => setSelectedEdgeIds([])}
+                    onPaneClick={() => setSelectedEdgeIds([])}
+                    onEdgeClick={(event, edge) => {
+                      event.stopPropagation();
+                      setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+                      setSelectedEdgeIds((ids) =>
+                        event.shiftKey || event.ctrlKey || event.metaKey
+                          ? ids.includes(edge.id)
+                            ? ids.filter((id) => id !== edge.id)
+                            : [...ids, edge.id]
+                          : [edge.id],
+                      );
+                    }}
+                    onConnectStart={(_, params) => {
+                      didFit.current = true;
+                      connectionOrigin.current = params.nodeId
+                        ? {
+                            id: params.nodeId,
+                            handle: params.handleId,
+                            selected: [...selectedIdsRef.current],
+                            handled: false,
+                          }
+                        : null;
+                    }}
+                    onConnectEnd={(event) => {
+                      const origin = connectionOrigin.current;
+                      connectionOrigin.current = null;
+                      if (
+                        !origin ||
+                        origin.handled ||
+                        demo ||
+                        origin.selected.includes(origin.id) ||
+                        origin.selected.length < 2
+                      )
+                        return;
+                      const pointer = "changedTouches" in event ? event.changedTouches[0] : event;
+                      if (!pointer) return;
+                      const point = screenToFlowPosition({
+                          x: pointer.clientX,
+                          y: pointer.clientY,
+                        }),
+                        group = nodes.filter((n) => origin.selected.includes(n.id));
+                      if (!group.length) return;
+                      const x1 = Math.min(...group.map((n) => n.position.x)),
+                        y1 = Math.min(...group.map((n) => n.position.y)),
+                        x2 = Math.max(
+                          ...group.map((n) => n.position.x + (n.measured?.width ?? 248)),
+                        ),
+                        y2 = Math.max(
+                          ...group.map((n) => n.position.y + (n.measured?.height ?? 240)),
+                        );
+                      if (point.x >= x1 && point.x <= x2 && point.y >= y1 && point.y <= y2)
+                        storeRef.current.connectMany(
+                          origin.selected.map((target) => ({ source: origin.id, target })),
+                          origin.handle?.replace(/^t-/, "s-") ?? undefined,
+                          "t-left",
+                        );
+                    }}
                     defaultViewport={
                       store.config.canvasViews?.[activeFolder] ?? { x: 0, y: 0, zoom: 1 }
                     }
@@ -824,28 +1044,20 @@ const BoardInner = () => {
                           at: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
                         });
                     }}
+                    connectionMode={ConnectionMode.Loose}
                     onConnect={onConnect}
                     onReconnect={onReconnect}
                     edgesReconnectable
                     deleteKeyCode={null}
                     zoomOnDoubleClick={false}
                     panOnScroll
-                    panOnScrollMode={PanOnScrollMode.Vertical}
+                    panOnScrollMode={PanOnScrollMode.Free}
                     multiSelectionKeyCode={["Shift", "Control", "Meta"]}
                     selectionOnDrag={false}
-                    onEdgesChange={(changes) =>
-                      setSelectedEdgeIds((ids) => {
-                        const selected = new Set(ids);
-                        for (const change of changes) {
-                          if (change.type === "select") {
-                            if (change.selected) selected.add(change.id);
-                            else selected.delete(change.id);
-                          }
-                          if (change.type === "remove") selected.delete(change.id);
-                        }
-                        return [...selected];
-                      })
-                    }
+                    onEdgesChange={(changes) => {
+                      for (const change of changes)
+                        if (change.type === "remove") storeRef.current.disconnectEdge(change.id);
+                    }}
                     minZoom={0.15}
                     maxZoom={2.5}
                     connectionRadius={32}
@@ -871,8 +1083,8 @@ const BoardInner = () => {
                         </button>
                         <button
                           className="icon-button"
-                          aria-label="Find nearest task"
-                          title="Find nearest task"
+                          aria-label="Find nearest note"
+                          title="Find nearest note"
                           onClick={findNearestTask}
                         >
                           <LocateFixed size={17} />
@@ -898,6 +1110,7 @@ const BoardInner = () => {
                 heading="Your canvas"
                 onClose={() => setMenu(null)}
                 items={[
+                  layoutItem,
                   {
                     key: "new",
                     label: "New note here",
@@ -946,6 +1159,7 @@ const BoardInner = () => {
                 items={
                   selectedNodeIds.includes(menu.task.id) && selectedNodeIds.length > 1
                     ? [
+                        ...(!demo ? [layoutItem] : []),
                         {
                           key: "delete-selected",
                           label: `Delete ${selectedNodeIds.length} selected notes`,
@@ -953,7 +1167,7 @@ const BoardInner = () => {
                           onSelect: () => store.deleteNotes(selectedNodeIds),
                         },
                       ]
-                    : taskMenuItems(menu.task)
+                    : [...taskMenuItems(menu.task), ...(!demo ? [layoutItem] : [])]
                 }
                 onClose={() => setMenu(null)}
               />
@@ -1073,14 +1287,15 @@ const BoardInner = () => {
                 allNotes={Object.values(store.board.tasks)}
                 folders={(store.board.folders ?? []).filter((f) => f.deleted)}
                 onRestoreFolder={store.restoreFolder}
+                onPurgeFolder={store.purgeFolder}
                 onRestore={(ids) => {
                   store.restoreTasks(ids);
-                  toast.success(`Restored ${ids.length} task${ids.length === 1 ? "" : "s"}`);
+                  toast.success(`Restored ${ids.length} note${ids.length === 1 ? "" : "s"}`);
                 }}
                 onPurge={(ids) => {
                   store.purgeTasks(ids);
                   toast.success(
-                    `Deleted ${ids.length} task${ids.length === 1 ? "" : "s"} permanently`,
+                    `Deleted ${ids.length} note${ids.length === 1 ? "" : "s"} permanently`,
                   );
                 }}
                 onClose={() => setModal(null)}

@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface TopBarProps {
+  folderPicker?: React.ReactNode;
+  historyControls?: React.ReactNode;
   layout?: "notes" | "canvas";
   onLayout?: (layout: "notes" | "canvas") => void;
   search: string;
@@ -161,6 +163,8 @@ const menuItemClass = (selected: boolean) =>
   }`;
 
 export const TopBar = ({
+  folderPicker,
+  historyControls,
   layout = "canvas",
   onLayout,
   search,
@@ -226,12 +230,13 @@ export const TopBar = ({
           <button
             onClick={onAddTask}
             className="btn-primary h-[2.375rem] shrink-0 px-3 shadow-card"
-            title="Add new task"
+            title="Add new note"
           >
             <Plus size={18} strokeWidth={2.6} />
-            <span className="hidden md:inline">{layout === "notes" ? "New note" : "New task"}</span>
+            <span className="hidden md:inline">{layout === "notes" ? "New note" : "New note"}</span>
           </button>
 
+          {historyControls}
           <div className="relative min-w-0 flex-1">
             <Search
               size={16}
@@ -262,9 +267,9 @@ export const TopBar = ({
                   setFocused(false);
                 }
               }}
-              placeholder="Search tasks, tags, notes…"
+              placeholder="Search notes, tags, content…"
               className="field h-[2.375rem] pl-9 pr-9"
-              aria-label="Search tasks"
+              aria-label="Search notes"
             />
             {search ? (
               <button
@@ -408,6 +413,7 @@ export const TopBar = ({
             )}
           </Dropdown>
 
+          {folderPicker}
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button onClick={onTrash} className="icon-button relative" title="Trash">
               <Trash2 size={17} />
@@ -444,9 +450,9 @@ export const TopBar = ({
         <AlertDialog open={!!pendingFile} onOpenChange={(o) => !o && setPendingFile(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Import tasks</AlertDialogTitle>
+              <AlertDialogTitle>Import notes</AlertDialogTitle>
               <AlertDialogDescription>
-                Choose whether to add these tasks to your board or replace its task list. Your
+                Choose whether to add these notes to your board or replace its note list. Your
                 current settings stay unchanged; tags with matching names are reused.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -462,7 +468,7 @@ export const TopBar = ({
                   setPendingFile(null);
                 }}
               >
-                Merge tasks
+                Merge notes
               </button>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -471,7 +477,7 @@ export const TopBar = ({
                   setPendingFile(null);
                 }}
               >
-                Replace tasks
+                Replace notes
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

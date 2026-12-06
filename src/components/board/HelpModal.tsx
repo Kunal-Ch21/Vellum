@@ -31,45 +31,45 @@ interface HelpModalProps {
 const DESKTOP_TIPS = [
   ["Drag a card", "Move it between columns or reorder it inside a column"],
   ["Right-click a card", "Open actions to expand, edit, move or delete it"],
-  ["Double-click a card", "Open the same task actions without right-clicking"],
-  ["Click a task title", "Open the full-screen task view"],
+  ["Double-click a card", "Open the same note actions without right-clicking"],
+  ["Click a note title", "Open the full-screen note view"],
   ["Edit / Delete", "Use the buttons at the bottom of a card for quick changes"],
   ["Drag a dialog corner", "Resize a non-fullscreen dialog; its size is remembered on this device"],
   [
     "Click outside or press Esc",
-    "Close most dialogs and menus; task edits ask before discarding changes",
+    "Close most dialogs and menus; note edits ask before discarding changes",
   ],
 ];
 
 const MOBILE_TIPS = [
   ["Scroll the board", "Todo, In Progress and Done stack vertically"],
   ["Scroll inside a list", "Each list scrolls independently"],
-  ["Move a task", "Open its actions to send it to another column"],
+  ["Move a note", "Open its actions to send it to another column"],
   ["Double-tap a card", "Open actions to expand, edit, move or delete it"],
-  ["Move from task actions", "Send a task to another column without dragging"],
-  ["Tap a task title or Read more…", "Open the full-screen task view"],
-  ["Tap a tag", "Filter by it, change its colors or remove it from that task"],
+  ["Move from note actions", "Send a note to another column without dragging"],
+  ["Tap a note title or Read more…", "Open the full-screen note view"],
+  ["Tap a tag", "Filter by it, change its colors or remove it from that note"],
 ];
 
 const BOARD_TIPS = [
   [
-    "Create a task",
-    "Use + New task, enter a title, and optionally add a due date, tags or content",
+    "Create a note",
+    "Use + New note, enter a title, and optionally add a due date, tags or content",
   ],
-  ["Find tasks", "Search titles, tags and notes, or filter by priority and several tags at once"],
+  ["Find notes", "Search titles, tags and notes, or filter by priority and several tags at once"],
   ["Active filters", "Remove individual tag chips or use Clear filters to show everything again"],
   [
     "Card details",
-    "Priority, due date, tags and a preview of the task content appear on each card",
+    "Priority, due date, tags and a preview of the note content appear on each card",
   ],
   [
     "Tag actions",
-    "Select a tag on a card to filter, recolor it everywhere or remove it from that task",
+    "Select a tag on a card to filter, recolor it everywhere or remove it from that note",
   ],
-  ["Deleted tasks", "Deletion moves a task to Trash and briefly offers Undo"],
+  ["Deleted notes", "Deletion moves a note to Trash and briefly offers Undo"],
   [
-    "Print a task",
-    "Open its expanded view, then choose Print task or press Ctrl/Cmd+P. Alt+P also works when shortcuts are enabled.",
+    "Print a note",
+    "Open its expanded view, then choose Print note or press Ctrl/Cmd+P. Alt+P also works when shortcuts are enabled.",
   ],
 ];
 
@@ -87,10 +87,10 @@ const CONTENT_TIPS = [
     "Upload several, add captions, choose grid, row or stack, and select one to enlarge it",
   ],
   [
-    "Task details",
+    "Note details",
     "Choose priority, destination column, due date and existing or newly colored tags",
   ],
-  ["Unsaved changes", "Closing a changed task asks you to keep editing or discard the changes"],
+  ["Unsaved changes", "Closing a changed note asks you to keep editing or discard the changes"],
 ];
 
 const DATA_BLOCK_TIPS = [
@@ -123,9 +123,9 @@ const SETTINGS_TIPS = [
   ["Themes", "Choose Light or Dark mode and one of 16 color palettes in Settings"],
   ["Background", "Remove an existing board background image in Settings"],
   ["Column colors", "Choose a color for each column or restore the defaults"],
-  ["Tag colors", "Change a tag and text color across every task using it"],
-  ["Unused tags", "Tags disappear automatically when no task uses them"],
-  ["Trash", "Select tasks to restore or delete forever, or empty the entire Trash"],
+  ["Tag colors", "Change a tag and text color across every note using it"],
+  ["Unused tags", "Tags disappear automatically when no note uses them"],
+  ["Trash", "Select notes to restore or delete forever, or empty the entire Trash"],
 ];
 
 const FORMATTING = [
@@ -312,15 +312,15 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
 
           <AccordionItem value="printing">
             <AccordionTrigger>
-              <HelpHeading icon={<Printer size={16} />}>Printing tasks</HelpHeading>
+              <HelpHeading icon={<Printer size={16} />}>Printing notes</HelpHeading>
             </AccordionTrigger>
             <AccordionContent>
               <p className="text-sm text-muted-foreground">
-                Open a task in the expanded view and select Print task. Ctrl+P (Cmd+P on Mac) also
-                prints that task. Alt+P is the customizable shortcut when shortcuts are enabled. The
+                Open a note in the expanded view and select Print note. Ctrl+P (Cmd+P on Mac) also
+                prints that note. Alt+P is the customizable shortcut when shortcuts are enabled. The
                 print layout includes all content blocks across pages and preserves the selected
                 theme’s colors; enable background graphics in your browser’s print settings for the
-                closest match. From the board, ordinary browser printing is not a task export.
+                closest match. From the board, ordinary browser printing is not a note export.
               </p>
             </AccordionContent>
           </AccordionItem>
@@ -345,7 +345,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
 
           <AccordionItem value="content">
             <AccordionTrigger>
-              <HelpHeading icon={<Blocks size={16} />}>Tasks & content blocks</HelpHeading>
+              <HelpHeading icon={<Blocks size={16} />}>Notes & content blocks</HelpHeading>
             </AccordionTrigger>
             <AccordionContent>
               <TipList items={CONTENT_TIPS} />
@@ -406,7 +406,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
               ],
               [
                 "Search can handle rough wording",
-                "It checks all task content and understands shortened or slightly misspelled words.",
+                "It checks all note content and understands shortened or slightly misspelled words.",
               ],
               [
                 "Blocks and images can be moved",
@@ -417,7 +417,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
                 "Point to the space between blocks and select the + button.",
               ],
               [
-                "Deleted tasks are recoverable",
+                "Deleted notes are recoverable",
                 "They stay in Trash until you choose to remove them forever.",
               ],
               [

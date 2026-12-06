@@ -1,3 +1,12 @@
+# 2.1.0 correction pass — same version
+
+- Moved dynamic Show/Hide folders inside the Notes list; Canvas folder picker is beside Tags. Added persisted pointer/keyboard resizing for both desktop panes, due-date sorting and All-notes folder badges.
+- Replaced endless panning with a large finite workspace, retaining imported distant notes. Added exactly two directed layouts in a side-opening hover/click submenu: Tree and Horizontal tree, with safe disconnected/cyclic handling.
+- Corrected visible-handle direction, group fan-out/fan-in and explicit edge selection; rectangle selection no longer counts an unclicked connection. Added delta-based movement/group/layout undo/redo and text-selection guards.
+- Added theme-vs-white-paper PDF/HTML/Word exports, keeping actual content images and rendered chart/graph images in both. HTML/PDF also retain custom page wallpaper; Word uses the palette background.
+- Added permanent folder removal from Trash without deleting its retained notes, improved native/pointer drag insertion feedback/ghost/autoscroll and completed Note terminology. Stable modal Escape listener prevents rerenders from swallowing dismissal.
+- Added directed-layout/history tests plus real browser checks for pane persistence, both group connection directions, two layout options and submenu sides, note/folder grip dragging, folder purge and export appearance/embedded graphics. No package-version bump.
+
 # 2.1.0 refresh — same version, expanded notebook experience
 
 This replaces the prior 2.1.0 preview assets without changing package versions or Android versionCode 3.

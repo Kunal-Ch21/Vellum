@@ -9,6 +9,7 @@ interface TrashModalProps {
   tasks: Task[];
   allNotes?: Task[];
   folders?: Folder[];
+  onPurgeFolder?: (id: string) => void;
   onRestoreFolder?: (id: string) => void;
   onRestore: (ids: string[]) => void;
   onPurge: (ids: string[]) => void;
@@ -22,10 +23,12 @@ export const TrashModal = ({
   allNotes = [],
   folders = [],
   onRestoreFolder,
+  onPurgeFolder,
   onRestore,
   onPurge,
   onClose,
 }: TrashModalProps) => {
+  const [purgeFolder, setPurgeFolder] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
 
   const toggle = (id: string) =>
@@ -92,10 +95,38 @@ export const TrashModal = ({
                   )}
                 </div>
               </details>
-              <button className="btn-ghost" onClick={() => onRestoreFolder?.(f.id)}>
-                <RotateCcw size={15} />
-                Restore folder
-              </button>
+              <div className="folder-trash-actions">
+                {purgeFolder === f.id ? (
+                  <>
+                    <span className="text-xs">
+                      Remove folder permanently? Notes stay in Unfiled/Trash.
+                    </span>
+                    <button
+                      className="btn-danger"
+                      onClick={() => {
+                        onPurgeFolder?.(f.id);
+                        setPurgeFolder(null);
+                      }}
+                    >
+                      Confirm delete folder
+                    </button>
+                    <button className="btn-ghost" onClick={() => setPurgeFolder(null)}>
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="btn-ghost text-destructive"
+                    onClick={() => setPurgeFolder(f.id)}
+                  >
+                    Delete folder forever
+                  </button>
+                )}
+                <button className="btn-ghost" onClick={() => onRestoreFolder?.(f.id)}>
+                  <RotateCcw size={15} />
+                  Restore folder
+                </button>
+              </div>
             </div>
           ))}
           <p className="text-xs text-muted-foreground">

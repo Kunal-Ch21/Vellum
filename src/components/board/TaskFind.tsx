@@ -181,8 +181,8 @@ export const TaskFind = ({ rootRef }: TaskFindProps) => {
                   close();
                 }
               }}
-              placeholder="Find in this task"
-              aria-label="Find in this task"
+              placeholder="Find in this note"
+              aria-label="Find in this note"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
@@ -214,8 +214,8 @@ export const TaskFind = ({ rootRef }: TaskFindProps) => {
       ) : (
         <button
           className="icon-button size-8"
-          aria-label="Find in task"
-          title="Find in task (Ctrl+F)"
+          aria-label="Find in note"
+          title="Find in note (Ctrl+F)"
           onClick={() => setOpen(true)}
         >
           <Search size={15} />

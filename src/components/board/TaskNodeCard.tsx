@@ -34,6 +34,7 @@ export interface TaskNodeCallbacks {
 
 export interface TaskNodeData extends Record<string, unknown> {
   task: Task;
+  folderLabel?: string;
   statusColors: Record<Task["status"], string>;
   callbacks: TaskNodeCallbacks;
 }
@@ -186,6 +187,11 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
           </span>
           <ChevronDown size={11} className="shrink-0 opacity-80" />
         </button>
+        {data.folderLabel && (
+          <span className="canvas-folder-badge" title={data.folderLabel}>
+            {data.folderLabel}
+          </span>
+        )}
         <span
           className={`ml-auto shrink-0 rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase ${priorityBadgeClass(task.priority)}`}
         >

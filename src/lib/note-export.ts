@@ -1,3 +1,5 @@
+import { captureExportGraphics, type ExportGraphics } from "./export-graphics";
+import type { ExportTheme } from "./export-theme";
 import { stripMarkdown } from "./board-helpers";
 import type { Task } from "@/types/board";
 import { saveExport } from "./platform";
@@ -45,7 +47,7 @@ const esc = (v: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-export const noteHTML = (t: Task) =>
+export const noteHTML = (t: Task, graphics?: ExportGraphics) =>
   `<article><h1>${esc(t.title)}</h1>` +
   t.blocks
     .map((b) => {
@@ -62,15 +64,22 @@ export const noteHTML = (t: Task) =>
           .join("");
       if (b.type === "table")
         return `<h3>${esc(b.name)}</h3><table><thead><tr>${b.columns.map((c) => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => "<tr>" + b.columns.map((c) => `<td>${esc(r.cells[c.id] ?? "")}</td>`).join("") + "</tr>").join("")}</tbody></table>`;
+      const image = graphics?.get(t.id + ":" + b.id);
+      if (image)
+        return `<figure><h3>${esc(b.title)}</h3><img src="${image}" alt="${esc(b.title || b.type)}"></figure>`;
       return `<pre>${esc(b.type === "graph" ? b.title + "\n" + b.series.map((s) => s.expr).join("\n") : `${b.title} (${b.kind}) — see source table data`)}</pre>`;
     })
     .join("") +
   "</article>";
-export async function exportNotes(tasks: Task[], format: NoteFormat) {
+export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: ExportTheme) {
   const name =
     (tasks.length === 1 ? tasks[0]!.title : "Vellum notes")
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
       .slice(0, 90) || "Vellum notes";
+  const graphics =
+    format === "docx" || format === "html"
+      ? await captureExportGraphics(tasks, theme)
+      : new Map<string, string>();
   let blob: Blob;
   if (format === "docx") {
     const {
@@ -143,6 +152,25 @@ export async function exportNotes(tasks: Task[], format: NoteFormat) {
             }
             if (image.caption) children.push(new Paragraph(image.caption));
           }
+        } else if ((b.type === "chart" || b.type === "graph") && graphics.has(t.id + ":" + b.id)) {
+          const data = graphics.get(t.id + ":" + b.id)!;
+          const image = new Image();
+          image.src = data;
+          await image.decode();
+          const width = 550,
+            height = Math.round((width * image.naturalHeight) / image.naturalWidth);
+          children.push(
+            new Paragraph({ text: b.title, heading: HeadingLevel.HEADING_2 }),
+            new Paragraph({
+              children: [
+                new ImageRun({
+                  type: "png",
+                  data: Uint8Array.from(atob(data.split(",")[1]!), (c) => c.charCodeAt(0)),
+                  transformation: { width, height },
+                }),
+              ],
+            }),
+          );
         } else if (b.type === "heading")
           children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
         else {
@@ -168,7 +196,33 @@ export async function exportNotes(tasks: Task[], format: NoteFormat) {
         }
       }
     }
-    blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
+    blob = await Packer.toBlob(
+      new Document({
+        sections: [{ children }],
+        ...(theme
+          ? {
+              background: { color: theme.background.slice(1) },
+              styles: {
+                default: { document: { run: { color: theme.foreground.slice(1) } } },
+                paragraphStyles: [
+                  {
+                    id: "Title",
+                    name: "Title",
+                    basedOn: "Normal",
+                    run: { color: theme.accent.slice(1) },
+                  },
+                  {
+                    id: "Heading2",
+                    name: "Heading 2",
+                    basedOn: "Normal",
+                    run: { color: theme.accent.slice(1) },
+                  },
+                ],
+              },
+            }
+          : {}),
+      }),
+    );
   } else if (format === "json")
     blob = new Blob(
       [JSON.stringify({ format: "vellum-note-selection", version: 1, notes: tasks }, null, 2)],
@@ -180,7 +234,10 @@ export async function exportNotes(tasks: Task[], format: NoteFormat) {
         '<!doctype html><html><head><meta charset="utf-8"><title>' +
           esc(name) +
           "</title><style>body{max-width:850px;margin:40px auto;padding:24px;font:16px/1.7 system-ui;color:#20242a}article+article{break-before:page;border-top:1px solid #ccc}img{max-width:100%}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:15px}a{color:#254ca0}</style></head><body>" +
-          tasks.map(noteHTML).join("\n") +
+          (theme
+            ? `<style>body{background:${theme.background};color:${theme.foreground};${theme.backgroundImage ? `background-image:${theme.backgroundImage};background-size:cover;background-position:center;` : ""}}pre,th{background:${theme.elevated}}td,th,article+article{border-color:${theme.border}}a,h1,h2,h3{color:${theme.accent}}</style>`
+            : "") +
+          tasks.map((t) => noteHTML(t, graphics)).join("\n") +
           "</body></html>",
       ],
       { type: "text/html" },

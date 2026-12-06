@@ -1,3 +1,4 @@
+import { boardHistory, applyHistory, type BoardHistoryEntry } from "@/lib/board-history";
 import { applyPalette } from "@/lib/palettes";
 import { playUISound } from "@/lib/ui-audio";
 import { isDemo as isDemoStorage } from "@/lib/demo-board";
@@ -80,6 +81,41 @@ export const useBoardStore = () => {
     [saveBoard],
   );
 
+  const history = useRef<{ past: BoardHistoryEntry[]; future: BoardHistoryEntry[] }>({
+    past: [],
+    future: [],
+  });
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const commitBoard = useCallback(
+    (fn: (b: Board) => Board) => {
+      const before = boardRef.current,
+        after = fn(before),
+        entry = boardHistory(before, after);
+      if (entry) {
+        history.current.past.push(entry);
+        history.current.past = history.current.past.slice(-60);
+        history.current.future = [];
+        setHistoryVersion((v) => v + 1);
+      }
+      saveBoard(after);
+    },
+    [saveBoard],
+  );
+  const undo = () => {
+    const entry = history.current.past.pop();
+    if (!entry) return;
+    history.current.future.push(entry);
+    saveBoard(applyHistory(boardRef.current, entry, "before"));
+    setHistoryVersion((v) => v + 1);
+  };
+  const redo = () => {
+    const entry = history.current.future.pop();
+    if (!entry) return;
+    history.current.past.push(entry);
+    saveBoard(applyHistory(boardRef.current, entry, "after"));
+    setHistoryVersion((v) => v + 1);
+  };
+  void historyVersion;
   /* ---------- theme ---------- */
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -265,38 +301,38 @@ export const useBoardStore = () => {
   /* ---------- canvas positions, widths and connections ---------- */
   const setPosition = useCallback(
     (taskId: string, pos: { x: number; y: number }) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const task = b.tasks[taskId];
         if (!task) return b;
         if (task.pos && task.pos.x === pos.x && task.pos.y === pos.y) return b;
         return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, pos } } };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const setTaskWidth = useCallback(
     (taskId: string, width: number) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const task = b.tasks[taskId];
         if (!task) return b;
         if (task.width === width) return b;
         return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, width } } };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const setTaskSize = useCallback(
     (taskId: string, size: { width: number; height: number }) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const task = b.tasks[taskId];
         if (!task) return b;
         if (task.width === size.width && task.height === size.height) return b;
         return { ...b, tasks: { ...b.tasks, [taskId]: { ...task, ...size } } };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const connectTasks = useCallback(
@@ -306,15 +342,11 @@ export const useBoardStore = () => {
       sourceHandle?: string | undefined,
       targetHandle?: string | undefined,
     ) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         const from = b.tasks[source];
         const to = b.tasks[target];
         if (!from || from.deleted || !to || to.deleted || source === target) return b;
-        const exists = (b.edges ?? []).some(
-          (e) =>
-            (e.source === source && e.target === target) ||
-            (e.source === target && e.target === source),
-        );
+        const exists = (b.edges ?? []).some((e) => e.source === source && e.target === target);
         if (exists) return b;
         const edge: BoardEdge = {
           id: "E" + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
@@ -326,13 +358,13 @@ export const useBoardStore = () => {
         return { ...b, edges: [...(b.edges ?? []), edge] };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   const disconnectEdge = useCallback(
     (edgeId: string) =>
-      updateBoard((b) => ({ ...b, edges: (b.edges ?? []).filter((e) => e.id !== edgeId) })),
-    [updateBoard],
+      commitBoard((b) => ({ ...b, edges: (b.edges ?? []).filter((e) => e.id !== edgeId) })),
+    [commitBoard],
   );
 
   const reconnectEdge = useCallback(
@@ -340,7 +372,7 @@ export const useBoardStore = () => {
       edgeId: string,
       next: { source: string; target: string; sourceHandle?: string; targetHandle?: string },
     ) => {
-      updateBoard((b) => {
+      commitBoard((b) => {
         if (next.source === next.target) return b;
         const from = b.tasks[next.source];
         const to = b.tasks[next.target];
@@ -361,7 +393,7 @@ export const useBoardStore = () => {
         };
       });
     },
-    [updateBoard],
+    [commitBoard],
   );
 
   /* ---------- tags ---------- */
@@ -449,6 +481,8 @@ export const useBoardStore = () => {
               mode === "merge"
                 ? mergeImportedTasks(boardRef.current, result.board, configRef.current)
                 : replaceImportedTasks(result.board, configRef.current);
+            history.current = { past: [], future: [] };
+            setHistoryVersion((v) => v + 1);
             saveBoard(imported.board);
             saveConfig(imported.config);
           }
@@ -481,13 +515,13 @@ export const useBoardStore = () => {
   const removeFolder = (id: string) => updateBoard((b) => changeFolder(b, id));
   const restoreFolder = (id: string) => updateBoard((b) => changeFolder(b, id, false));
   const reorderFolder = (id: string, target: string) =>
-    updateBoard((b) => {
+    commitBoard((b) => {
       const ids = (b.folders ?? []).map((f) => f.id);
       const next = shiftItem(ids, id, target);
       return { ...b, folders: next.map((k) => b.folders!.find((f) => f.id === k)!) };
     });
   const moveToFolder = (id: string, folderId: string | null) =>
-    updateBoard((b) => {
+    commitBoard((b) => {
       const next = moveNote(b, id, folderId);
       if (next === b) return b;
       return {
@@ -496,7 +530,7 @@ export const useBoardStore = () => {
       };
     });
   const reorderNote = (id: string, target: string) =>
-    updateBoard((b) => ({ ...b, noteOrder: shiftItem(notebookOrder(b), id, target) }));
+    commitBoard((b) => ({ ...b, noteOrder: shiftItem(notebookOrder(b), id, target) }));
   const deleteNotes = (ids: string[]) => {
     playUISound("delete");
     const selected = new Set(ids);
@@ -514,14 +548,81 @@ export const useBoardStore = () => {
     }));
   };
   const moveNotes = (ids: string[], folderId: string | null) =>
-    updateBoard((b) => ids.reduce((next, id) => moveNote(next, id, folderId), b));
+    commitBoard((b) => ids.reduce((next, id) => moveNote(next, id, folderId), b));
+  const reorderNotes = (ids: string[], target: string, after = false) =>
+    commitBoard((b) => {
+      const order = notebookOrder(b),
+        moving = order.filter((id) => ids.includes(id));
+      if (ids.includes(target)) return b;
+      const rest = order.filter((id) => !ids.includes(id)),
+        index = rest.indexOf(target);
+      if (index < 0) return b;
+      rest.splice(index + (after ? 1 : 0), 0, ...moving);
+      return { ...b, noteOrder: rest };
+    });
+  const reorderFolders = (id: string, target: string, after = false) =>
+    commitBoard((b) => {
+      if (id === target) return b;
+      const folders = [...(b.folders ?? [])],
+        from = folders.find((f) => f.id === id),
+        rest = folders.filter((f) => f.id !== id),
+        index = rest.findIndex((f) => f.id === target);
+      if (!from || index < 0) return b;
+      rest.splice(index + (after ? 1 : 0), 0, from);
+      return { ...b, folders: rest };
+    });
+  const purgeFolder = (id: string) =>
+    updateBoard((b) => ({
+      ...b,
+      folders: (b.folders ?? []).filter((f) => f.id !== id || !f.deleted),
+      tasks: Object.fromEntries(
+        Object.entries(b.tasks).map(([key, t]) => [
+          key,
+          t.previousFolderId === id ? { ...t, previousFolderId: undefined } : t,
+        ]),
+      ),
+    }));
+  const connectMany = (
+    pairs: { source: string; target: string }[],
+    sourceHandle?: string,
+    targetHandle?: string,
+  ) =>
+    commitBoard((b) => {
+      const edges = [...(b.edges ?? [])];
+      for (const pair of pairs) {
+        if (
+          pair.source === pair.target ||
+          !b.tasks[pair.source] ||
+          !b.tasks[pair.target] ||
+          b.tasks[pair.source]!.deleted ||
+          b.tasks[pair.target]!.deleted ||
+          edges.some((e) => e.source === pair.source && e.target === pair.target)
+        )
+          continue;
+        edges.push({
+          ...pair,
+          id: crypto.randomUUID(),
+          ...(sourceHandle ? { sourceHandle } : {}),
+          ...(targetHandle ? { targetHandle } : {}),
+        });
+      }
+      return { ...b, edges };
+    });
   const setPreferences = (patch: Partial<Config>) => saveConfig({ ...configRef.current, ...patch });
   return {
+    undo,
+    redo,
+    canUndo: history.current.past.length > 0,
+    canRedo: history.current.future.length > 0,
+    reorderNotes,
+    reorderFolders,
+    purgeFolder,
+    connectMany,
     setPreferences,
     deleteNotes,
     moveNotes,
     setPositions: (positions: { id: string; position: { x: number; y: number } }[]) =>
-      updateBoard((b) => ({
+      commitBoard((b) => ({
         ...b,
         tasks: {
           ...b.tasks,

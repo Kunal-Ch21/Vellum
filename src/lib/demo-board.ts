@@ -102,7 +102,7 @@ const tasks = [
       {
         id: "p3",
         type: "text",
-        text: "Start with a wave. Change the amplitude. Plot a derivative, shade an integral, and watch a pattern emerge.\n\nOpen **Edit task** to try the graph tools.",
+        text: "Start with a wave. Change the amplitude. Plot a derivative, shade an integral, and watch a pattern emerge.\n\nOpen **Edit note** to try the graph tools.",
       },
       {
         id: "sample-graph",

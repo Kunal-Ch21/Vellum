@@ -47,7 +47,7 @@ function TagEditor({
   }, [current?.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!tags.length) {
-    return <p className="text-xs text-muted-foreground">No tags yet — create one from a task.</p>;
+    return <p className="text-xs text-muted-foreground">No tags yet — create one from a note.</p>;
   }
 
   return (

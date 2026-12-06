@@ -50,13 +50,13 @@ try {
     "Trash",
     "Download board data",
     "Upload board data",
-    "Add new task",
+    "Add new note",
   ])
     await expect(frame.getByTitle(title, { exact: true })).toHaveCount(0);
   await expect(frame.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
   await frame.getByRole("button", { name: "A little room for big ideas", exact: true }).click();
   await expect(frame.getByRole("dialog")).toBeVisible();
-  await expect(frame.getByRole("button", { name: "Print task", exact: true })).toHaveCount(0);
+  await expect(frame.getByRole("button", { name: "Print note", exact: true })).toHaveCount(0);
   await frame
     .getByRole("dialog")
     .getByRole("button", { name: "Edit sample note", exact: true })

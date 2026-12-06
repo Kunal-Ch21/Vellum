@@ -288,6 +288,8 @@ export const normalizeConfig = (raw: unknown): Config => {
         : "light";
   return {
     theme,
+    folderWidth:typeof c.folderWidth==='number'&&Number.isFinite(c.folderWidth)?Math.min(420,Math.max(170,c.folderWidth)):220,
+    notesWidth:typeof c.notesWidth==='number'&&Number.isFinite(c.notesWidth)?Math.min(620,Math.max(240,c.notesWidth)):310,
     canvasViews: normalizeCanvasViews(c.canvasViews),
     colorTheme:
       typeof c.colorTheme === "string"

@@ -2,6 +2,7 @@ import { isDemo } from "@/lib/demo-board";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useId,
@@ -20,7 +21,7 @@ interface ModalProps {
   resizable?: boolean;
   /** Remembers the user's resized dimensions under this key. */
   sizeKey?: string;
-  /** Fill the whole screen (used by "Expand task"). */
+  /** Fill the whole screen (used by "Expand note"). */
   fullscreen?: boolean;
   /** Set false to keep Escape from closing the dialog. */
   closeOnEscape?: boolean;
@@ -117,7 +118,11 @@ export const Modal = ({
     };
   }, []);
 
-  useEffect(() => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const escapeRef = useRef(closeOnEscape);
+  escapeRef.current = closeOnEscape;
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const dialogs = [...document.querySelectorAll('[role="dialog"]')];
       if (dialogs.at(-1) !== panelRef.current) return;
@@ -147,11 +152,11 @@ export const Modal = ({
           first.focus();
         }
       }
-      if (e.key === "Escape" && closeOnEscape) onClose();
+      if (e.key === "Escape" && escapeRef.current) closeRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, closeOnEscape]);
+  }, []);
 
   const caps = useCallback(() => {
     const maxW = Math.min(window.innerWidth - 24, 960);

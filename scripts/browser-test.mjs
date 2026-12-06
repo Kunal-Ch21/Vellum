@@ -58,11 +58,11 @@ try {
   await expect(page.locator(".notebook")).toBeVisible();
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(page.locator(".react-flow__node")).toHaveCount(0);
-  await page.getByTitle("Add new task", { exact: true }).click();
+  await page.getByTitle("Add new note", { exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder("What needs doing?").fill("A real private note");
-  await dialog.getByRole("button", { name: "Create task", exact: true }).click();
+  await dialog.getByRole("button", { name: "Create note", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "A real private note", exact: true }),
   ).toBeVisible();
@@ -82,13 +82,13 @@ try {
   assert.ok(await page.getByRole("dialog").evaluate((el) => el.contains(document.activeElement)));
   await page.keyboard.press("Shift+Tab");
   assert.ok(await page.getByRole("dialog").evaluate((el) => el.contains(document.activeElement)));
-  await page.getByRole("button", { name: "Edit task", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Edit task", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit note", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Edit note", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "A little room for big ideas", exact: true }).dblclick();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("Edit task", { exact: true })).toBeVisible();
+  await expect(page.getByText("Edit note", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(1300, 780);
   const node = page.locator(".react-flow__node").filter({
@@ -106,7 +106,7 @@ try {
   await page.waitForTimeout(450);
   saved = await readWorkspace(page);
   assert.equal(saved.tasks.weekend.height, 255);
-  await page.getByRole("button", { name: "Find nearest task", exact: true }).click();
+  await page.getByRole("button", { name: "Find nearest note", exact: true }).click();
   await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
   await page.getByRole("button", { name: "Go to start coordinates", exact: true }).click();
   await page.waitForTimeout(550);
@@ -132,7 +132,7 @@ try {
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Merge tasks", exact: true })
+    .getByRole("button", { name: "Merge notes", exact: true })
     .click();
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
   await page.evaluate(() => window.vellumFlush?.());
@@ -175,7 +175,7 @@ try {
   await page.evaluate(() => window.vellumFlush?.());
   await navigate(root + "/app");
   await expect(page.locator(".react-flow__node")).toHaveCount(6);
-  await page.getByTitle("Add new task", { exact: true }).click();
+  await page.getByTitle("Add new note", { exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   const bounds = await page.getByRole("dialog").boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391);

@@ -18,14 +18,14 @@ describe("editor Find", () => {
     );
     const textarea = screen.getByRole("textbox", { name: "Task code" });
     textarea.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByRole("button", { name: "Find in task" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Find in this task" }), {
+    fireEvent.click(screen.getByRole("button", { name: "Find in note" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Find in this note" }), {
       target: { value: "print" },
     });
     expect(screen.getByText("2 found")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next match" }));
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
-    const findInput = screen.getByRole("textbox", { name: "Find in this task" });
+    const findInput = screen.getByRole("textbox", { name: "Find in this note" });
     expect(findInput).toHaveFocus();
     fireEvent.change(findInput, { target: { value: "other" } });
     expect((textarea as HTMLTextAreaElement).value).toBe("print(name)\nprint(other)");
@@ -36,6 +36,6 @@ describe("editor Find", () => {
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
     expect((textarea as HTMLTextAreaElement).value).toBe("print(name)\nprint(other)");
     fireEvent.click(screen.getByRole("button", { name: "Close find" }));
-    expect(screen.queryByRole("textbox", { name: "Find in this task" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Find in this note" })).toBeNull();
   });
 });

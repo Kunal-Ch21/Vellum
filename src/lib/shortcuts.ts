@@ -32,7 +32,7 @@ export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
   { id: "expandNote", label: "Expand selected note" },
   { id: "toggleLayout", label: "Switch notes / canvas layout" },
   { id: "save", label: "Save pending changes" },
-  { id: "newTask", label: "New task" },
+  { id: "newTask", label: "New note" },
   { id: "search", label: "Focus search" },
   { id: "clearFilters", label: "Clear filters" },
   { id: "settings", label: "Open settings" },
@@ -40,7 +40,7 @@ export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
   { id: "trash", label: "Open trash" },
   { id: "export", label: "Download backup" },
   { id: "cycleTheme", label: "Switch theme" },
-  { id: "printTask", label: "Print expanded task" },
+  { id: "printTask", label: "Print expanded note" },
 ];
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
