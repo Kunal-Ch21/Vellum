@@ -19,11 +19,11 @@ try {
   await expect(page.locator('.vellum-prose a[href^="#wiki:"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/desktop.png' });
   // Live formulas and chart inputs.
-  const b1 = page.getByRole('textbox', { name: 'B1', exact: true });
+  const b1 = page.getByLabel('B1', {exact:true});
   await b1.fill('2.5');
   await b1.blur();
   await expect(b1).toHaveValue('2.5');
-  await expect(page.getByRole('textbox', { name: 'B7', exact: true })).toHaveValue('8.58');
+  await expect(page.getByLabel('B7', {exact:true})).toHaveValue('8.58');
   await chooseOption(page,'Chart type','line');
   await expect(page.locator('.recharts-line')).toHaveCount(1);
   // Raw / formatted sync.

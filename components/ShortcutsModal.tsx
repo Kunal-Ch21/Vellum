@@ -33,7 +33,7 @@ export default function ShortcutsModal({ overrides, onSave, onClose }: { overrid
     </div>)}</section>)}</div>
     {!filtered.length && <p className="empty-state">No shortcuts found.</p>}
     <div className="shortcut-feedback" role="status" aria-live="polite">{hint || 'Select a shortcut to record a new combination. Changes apply when saved.'}</div>
-    <div className="shortcut-notes"><Command size={16}/><p><strong>Your keyboard, your pace.</strong> Ctrl on Windows/Linux, ⌘ on macOS. Escape closes menus and exits note fullscreen. Type <kbd>/</kbd> for blocks or <kbd>[[</kbd> for wiki links. Browser and OS shortcuts may take precedence; use the interface if a combination cannot be captured.</p></div>
+    <div className="shortcut-notes"><Command size={16}/><p><strong>Your keyboard, your pace.</strong> Ctrl on Windows/Linux, ⌘ on macOS. Escape closes menus and exits note fullscreen. Type <kbd>/</kbd> for blocks or <kbd>/link</kbd> to link a note. Browser and OS shortcuts may take precedence; use the interface if a combination cannot be captured.</p></div>
     <div className="modal-footer shortcut-save-footer"><span>{conflicts.length ? `${conflicts.length} duplicate combination${conflicts.length === 1 ? '' : 's'} to resolve` : 'No duplicate shortcuts'}</span><button className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={conflicts.length > 0 || !!recording} onClick={() => { if (onSave(draft)) onClose(); }}><Check size={15}/>Save shortcuts</button></div>
   </Modal>;
 }

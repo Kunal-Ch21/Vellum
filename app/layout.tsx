@@ -5,6 +5,7 @@ import './studio-glass.css';
 import './workspace-refined.css';
 import './interaction-polish.css';
 import './organization.css';
+import './studio-fluid.css';
 export const metadata: Metadata = {
   title: 'Vellum — A little space for big ideas',
   description: 'A local-first notes studio for code, data, and curious thinking.',

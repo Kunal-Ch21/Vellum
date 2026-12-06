@@ -568,62 +568,21 @@ export function HistoryModal({
     </Modal>
   );
 }
-export function TrashModal({
-  notes,
-  onRestore,
-  onDelete,
-  onClose,
-}: {
-  notes: Note[];
-  onRestore: (id: string) => void;
-  onDelete: (id: string) => void;
-  onClose: () => void;
-}) {
+export function TrashModal({notes,onRestore,onDelete,onClose}:{notes:Note[];onRestore:(ids:string[])=>void;onDelete:(ids:string[])=>Promise<void>;onClose:()=>void}){
   const askDialog=useDialog();
-  return (
-    <Modal
-      title="Room for second thoughts."
-      subtitle="Deleted notes stay here for 30 days, just in case."
-      onClose={onClose}
-    >
-      <div className="trash-list">
-        {notes
-          .filter((n) => n.deletedAt)
-          .map((n) => (
-            <div className="trash-item" key={n.id}>
-              <FileText size={21} />
-              <div>
-                <strong>{n.title}</strong>
-                <small>
-                  {Math.max(0, 30 - Math.floor((Date.now() - n.deletedAt!) / 86400000))} days
-                  remaining
-                </small>
-              </div>
-              <button className="icon-button" title="Restore note" onClick={() => onRestore(n.id)}>
-                <RotateCcw size={16} />
-              </button>
-              <button
-                className="icon-button danger"
-                title="Delete permanently"
-                onClick={async () => {
-                  if(await askDialog({title:'Delete note permanently?',message:`“${n.title}” and its history will be deleted from this device. This cannot be undone.`,confirmLabel:'Delete permanently',danger:true}))onDelete(n.id);
-                }}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
-        {!notes.some((n) => n.deletedAt) && (
-          <div className="empty-trash">
-            <Trash2 size={30} />
-            <h3>A clean slate.</h3>
-            <p>No notes in the trash. A lovely place to be.</p>
-          </div>
-        )}
-      </div>
-      <div className="search-footer">
-        <ShieldCheck size={13} /> Notes are automatically removed after 30 days.
-      </div>
-    </Modal>
-  );
+  const [selected,setSelected]=useState<string[]>([]),[busy,setBusy]=useState(false);
+  const trashed=notes.filter(note=>note.deletedAt),ids=trashed.map(note=>note.id),chosen=selected.filter(id=>ids.includes(id));
+  const remove=async(targets:string[])=>{
+    if(!targets.length||busy)return;
+    const message=targets.length===1?`“${trashed.find(note=>note.id===targets[0])?.title}” and its history will be deleted from this device. This cannot be undone.`:`${targets.length} notes and their histories will be permanently deleted from this device. This cannot be undone.`;
+    if(!await askDialog({title:targets.length===1?'Delete note permanently?':'Delete notes permanently?',message,confirmLabel:'Delete permanently',danger:true}))return;
+    setBusy(true);try{await onDelete(targets);setSelected(current=>current.filter(id=>!targets.includes(id)));}finally{setBusy(false);}
+  };
+  const restore=(targets:string[])=>{onRestore(targets);setSelected(current=>current.filter(id=>!targets.includes(id)));};
+  return <Modal title="Room for second thoughts." subtitle="Select notes to restore or permanently delete. Deleted notes stay here for 30 days." onClose={onClose}>
+    {!!trashed.length&&<div className="trash-bulk-toolbar"><label><input type="checkbox" aria-label="Select all trashed notes" checked={chosen.length===ids.length} onChange={event=>setSelected(event.target.checked?ids:[])}/>{chosen.length?`${chosen.length} selected`:`${ids.length} notes`}</label><button className="secondary-button" disabled={!chosen.length||busy} onClick={()=>restore(chosen)}>Restore selected</button><button className="secondary-button danger" disabled={!chosen.length||busy} onClick={()=>void remove(chosen)}>Delete selected</button></div>}
+    <div className="trash-list">{trashed.map(note=><div className={`trash-item ${chosen.includes(note.id)?'selected':''}`} key={note.id}><input type="checkbox" aria-label={`Select ${note.title}`} checked={chosen.includes(note.id)} onChange={event=>setSelected(current=>event.target.checked?[...current,note.id]:current.filter(id=>id!==note.id))}/><FileText size={20}/><div><strong>{note.title}</strong><small>{Math.max(0,30-Math.floor((Date.now()-note.deletedAt!)/86400000))} days remaining</small></div><button className="icon-button" title="Restore note" disabled={busy} onClick={()=>restore([note.id])}><RotateCcw size={16}/></button><button className="icon-button danger" title="Delete permanently" disabled={busy} onClick={()=>void remove([note.id])}><Trash2 size={16}/></button></div>)}{!trashed.length&&<div className="empty-trash"><Trash2 size={30}/><h3>A clean slate.</h3><p>No notes in the trash.</p></div>}</div>
+    {!!trashed.length&&<div className="trash-all-actions"><button className="secondary-button" disabled={busy} onClick={()=>restore(ids)}><RotateCcw size={15}/>Restore all</button><button className="secondary-button danger" disabled={busy} onClick={()=>void remove(ids)}><Trash2 size={15}/>Delete all</button></div>}
+    <div className="search-footer"><ShieldCheck size={13}/>{busy?'Deleting notes…':'Notes are automatically removed after 30 days.'}</div>
+  </Modal>;
 }

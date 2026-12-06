@@ -13,6 +13,10 @@ export interface Equation {
   visible: boolean;
 }
 export interface GraphData {
+  showGrid?: boolean;
+  showAxes?: boolean;
+  degrees?: boolean;
+  lineWidth?: number;
   equations: Equation[];
   a: number;
 }

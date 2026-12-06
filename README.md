@@ -38,7 +38,7 @@ node scripts/offline-test.mjs
 ## A tour
 
 - **Editor:** Tiptap, selection formatting bubble, desktop formatting strip, mobile bottom toolbar, headings, bold/italic/underline/strike, lists, checklists, quotes, links, images, files, dividers, and collapsible toggle blocks. All insertion and formatting have UI controls.
-- **Insert:** type `/` for a searchable, keyboard-navigable block menu. `[[` opens wiki-link autocomplete. Wiki links resolve to other notes; backlinks collect at the bottom.
+- **Insert:** type `/` for a searchable, keyboard-navigable block menu. `/link` opens a searchable note picker (existing `[[Title]]` links still load). Wiki links resolve to other notes; backlinks collect at the bottom.
 - **Modes:** Formatted, Markdown, Split, Read only. Raw Markdown synchronizes in both directions. Split stacks on small phones. Read-only removes editing controls and sets titles, table cells, equations, and the editor to non-editable, avoiding soft keyboard activation.
 - **Code:** lowlight syntax highlighting, auto-detection, language selector, line numbers, copy button. Notes do **not** execute code.
 - **Data:** editable tables with cell selection and formula bar. Supports `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, ranges, references, and arithmetic, with circular-reference detection. Add rows with the table footer. Chart blocks bind to a table using their source dropdown and switch between bar, line, area, and pie.
@@ -176,3 +176,18 @@ The implementation uses Vellum-specific styling and follows the functional, cons
 - **Search focus:** note search, shortcut search, and move-destination search use one rounded outer focus treatment, without an extra rectangular input outline. Find/replace fields keep a deliberate field-level focus treatment.
 
 Run `npm run test:organization` against the production server (`VELLUM_TEST_URL` supported) for real desktop drag/drop, menu moves, safe deletion, persistence, mobile move controls, and custom prompt/search-focus regression tests.
+
+
+## Vellum 1.5 — data studio and glass controls
+
+- **Trash:** select individual notes or select all; restore or permanently delete selected notes, restore all, or delete all. Permanent deletion has a custom confirmation and also removes associated history snapshots.
+- **Quieter workspace:** spacious document rows, translucent floating tools and dialogs, rounded controls, responsive layouts, and reduced-motion/transparency support.
+- **Keyboard dropdowns:** Arrow keys, Home/End, type-to-find, Enter, and Escape; the highlighted option scrolls within its own list, not the document.
+- **Tables:** drag or Shift-click for a rectangular range; Shift+arrows to extend; Tab/Shift+Tab and Enter/Shift+Enter to navigate. F2 or double-click enters text editing. Ctrl/Cmd+A selects the table. Copy/paste tab-separated ranges; app-internal copies preserve and translate relative/absolute references. The formula bar has function suggestions. Table actions include fill down/right, clear, row/column insertion/deletion, sorting, and renaming. Range summaries show sum/average. Limits: 10,000 cells, 1,000 rows, 100 columns.
+- **Formula helpers:** SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, SQRT, FLOOR, CEIL. Use ordinary A1 references, ranges for aggregates, and `$` to lock references when copying/filling. This is a lightweight spreadsheet-style table, not a full spreadsheet engine: structural row/column edits and sorting do not rewrite dependent formulas. F2 allows native text copy/paste inside a cell; otherwise copy/paste acts on the selected range.
+- **Charts:** bar, line, area, pie, donut, scatter, radar, stacked bars; source-table and label/value selectors, title, color, grid, legend, labels, second series, smoothing. Some controls apply only to chart types that support them; the optional second series uses the next column.
+- **Graphs:** per-curve colors, expression suggestions, presets, grid/axes, degree mode, line width, curve selector, value/slope inspector, SVG and sampled CSV export, pan/zoom/trace. Embedded graph blocks share the note's graph data, as before.
+- **Document blocks:** hover/focus a table, chart, or graph for its drag handle, move-up/down controls, full-width reset, delete, and lower-right resize handle. Width/height/order and chart settings survive Markdown round trips and reloads. These are in-document blocks, not a free-position canvas.
+- **Link notes:** type `/link`, press Enter, search a note, then press Enter again. `/web-link` uses the validated web-link dialog. Old wiki links remain compatible.
+
+Run `npm run test:data` for the dedicated data-studio browser regression (set `VELLUM_TEST_URL` to the running production preview, or it defaults to port 3001).

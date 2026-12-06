@@ -120,6 +120,7 @@ declare global {
 }
 export default function Studio() {
   const askDialog=useDialog();
+  const permanentlyDeleted=useRef(new Set<string>());
   const [moving,setMoving]=useState<LibraryItem|null>(null);
   const [notes, setNotes] = useState<Note[]>(seedNotes),
     [folders, setFolders] = useState<FolderType[]>(seedFolders),
@@ -347,12 +348,12 @@ export default function Studio() {
     if (!ready) return;
     const t = setTimeout(async () => {
       try {
-        await persistLibrary(notes, folders);
+        await persistLibrary(notes.filter(note=>!permanentlyDeleted.current.has(note.id)), folders);
         setSaved(true);
         const now = Date.now();
         for (const n of notes) {
           if (
-            !n.deletedAt &&
+            !permanentlyDeleted.current.has(n.id) && !n.deletedAt &&
             n.updatedAt > (lastSnapshots.current[n.id] ?? 0) &&
             now - (lastSnapshots.current[n.id] ?? 0) > 30000
           ) {
@@ -396,7 +397,7 @@ export default function Studio() {
   }, [sidebar, sidebarHidden, focusMode]);
   useEffect(() => {
     const save = () => {
-      if (readyRef.current) void persistLibrary(notesRef.current,foldersRef.current).catch(()=>{});
+      if (readyRef.current) void persistLibrary(notesRef.current.filter(note=>!permanentlyDeleted.current.has(note.id)),foldersRef.current).catch(()=>{});
     };
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
@@ -587,7 +588,7 @@ export default function Studio() {
         else setCompanionOpen(v=>!v);
         break;
       case 'save':
-        void persistLibrary(notes,folders)
+        void persistLibrary(notes.filter(note=>!permanentlyDeleted.current.has(note.id)),folders)
           .then(() => {
             setSaved(true);
             notify('Everything saved on this device.');
@@ -608,7 +609,7 @@ export default function Studio() {
   };
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (document.querySelector('.select-popover,.action-dialog-overlay')) return;
+      if (document.querySelector('.select-popover,.action-dialog-overlay,.formula-suggestions')) return;
       if (e.key === 'Escape') {
         if (context) return;
         if (modal || moving) return;
@@ -768,7 +769,7 @@ export default function Studio() {
     setMore(false);
   };
   const backlinks = notes.filter(
-    (n) => !n.deletedAt && n.id !== note.id && n.content.includes(`[[${note.title}]]`),
+    (n) => !n.deletedAt && n.id !== note.id && (n.content.includes(`[[${note.title}]]`)||n.content.includes(`#wiki:${encodeURIComponent(note.title)}`)),
   );
   const Icon = noteIcons[note.icon] || FileText;
   return (
@@ -1439,15 +1440,16 @@ export default function Studio() {
         {modal === 'trash' && (
           <TrashModal
             notes={notes}
-            onRestore={(id) => {
-              setNotes((v) => v.map((n) => (n.id === id ? { ...n, deletedAt: undefined } : n)));
-              notify('Your note is back where it belongs.');
+            onRestore={(ids) => {
+              setNotes(current=>current.map(note=>ids.includes(note.id)?{...note,deletedAt:undefined}:note));setSaved(false);
+              notify(`${ids.length} note${ids.length===1?'':'s'} restored.`);
             }}
-            onDelete={async (id) => {
-              const removed=notes.find(note=>note.id===id);
-              setNotes(current=>current.filter(note=>note.id!==id));
-              try{await db.transaction('rw',db.notes,db.snapshots,async()=>{await db.notes.delete(id);await db.snapshots.where('noteId').equals(id).delete();});}
-              catch{if(removed)setNotes(current=>[...current,removed]);notify('Could not delete this note. Please try again.');}
+            onDelete={async(ids)=>{
+              const targets=notesRef.current.filter(note=>ids.includes(note.id)&&note.deletedAt),targetIds=targets.map(note=>note.id);
+              targetIds.forEach(id=>permanentlyDeleted.current.add(id));
+              setNotes(current=>current.filter(note=>!targetIds.includes(note.id)));
+              try{await db.transaction('rw',db.notes,db.snapshots,async()=>{await db.notes.bulkDelete(targetIds);await db.snapshots.where('noteId').anyOf(targetIds).delete();});notify(`${targetIds.length} note${targetIds.length===1?'':'s'} permanently deleted.`);}
+              catch{targetIds.forEach(id=>permanentlyDeleted.current.delete(id));setNotes(current=>[...current,...targets]);notify('Could not delete the selected notes. Please try again.');}
             }}
             onClose={() => setModal(null)}
           />

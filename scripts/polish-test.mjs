@@ -113,7 +113,7 @@ try{
   await page.getByRole('button',{name:/Midnight OLED/}).click();
   await page.getByRole('button',{name:'All set',exact:true}).click();
   await page.getByRole('combobox',{name:'View mode',exact:true}).click();
-  await expect(page.locator('.select-popover')).toHaveCSS('background-color','rgb(39, 39, 42)');
+  await expect(page.locator('.select-popover')).toHaveCSS('background-color','rgba(36, 39, 47, 0.9)');
   await screenshot('polish-dark-picker');
   await page.keyboard.press('Escape');
   await page.emulateMedia({reducedMotion:'reduce'});

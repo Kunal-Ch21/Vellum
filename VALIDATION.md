@@ -73,3 +73,18 @@ Validated on the final production build:
 - `/app/version` returned HTTP 200 JSON, and every production integrity entry was independently rehashed.
 
 Desktop drag/drop uses native HTML drag events. Touch and keyboard use the equivalent menu and Move-dialog operations. Browser/OS-controlled installation dialogs are not replaced. Windows executable/signing/native-runtime limitations remain unchanged. Preview stays on port 3000; no remote push or deployment was performed.
+
+
+## Vellum 1.5 data studio
+
+Validated against the production preview on port 3000:
+
+- TypeScript, Electron main/preload compilation, and Next.js production static export passed.
+- 14 core tests passed, including rectangular paste expansion, limits, relative/absolute reference translation, safe expanded formulas, and degree-mode trig.
+- New `npm run test:data` passed: custom bulk Trash confirmation/cancel, selected/all restore and delete, durable deletion after reload, native pointer drag between blocks, rectangular selection, fill down with formula translation, internal clipboard paste with table expansion, formula autocomplete, long dropdown End-key scrolling with bounding-box assertions, `/link` note picker, all eight chart types, title/color configuration, resize and move-up controls, persisted block sizing/order/config through Markdown and reload, graph expression helpers/colors/degrees/presets, SVG/CSV downloads, mobile width, and read-only controls. No page errors.
+- Existing UI, smoke, polish, organization, and refined-layout Chromium suites passed again. These cover seven responsive widths, theme/shortcut persistence, reduced motion, fullscreen editing/reading, folder organization, search, links, history, and menus.
+- Actual MD, HTML, TXT, DOCX, PDF downloads generated and signature-checked. VLM binary export was checked by the smoke suite. Production offline reload passed.
+- `/app/version` responded with JSON; all 43 listed output assets were independently rehashed and matched.
+- Embedded graph resize was additionally exercised with real pointer input; both width and SVG height changed. Chart resize/reorder persistence is covered by the dedicated browser suite.
+
+Boundaries: tables are spreadsheet-style, not a full spreadsheet replacement; row/column structural changes and sorting do not rewrite dependent formulas. Optional chart controls are type-specific; second series uses the next data column. Graph blocks share note graph data. The app remains local-first, without cloud synchronization. Windows installer build/signing/native installation were not performed in this Linux workspace; no compiled or Windows-tested executable is included.

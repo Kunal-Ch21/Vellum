@@ -84,11 +84,15 @@ function block(name: string, type: string, component: React.ComponentType<ReactN
     name,
     group: 'block',
     atom: true,
+    draggable: true,
     addAttributes() {
       return {
         id: { default: '', parseHTML: (el) => el.getAttribute('data-id') },
         chart: { default: 'bar', parseHTML: (el) => el.getAttribute('data-chart') },
         name: { default: 'Attachment', parseHTML: (el) => el.getAttribute('data-name') },
+        width: {default:100,parseHTML:el=>Number(el.getAttribute('data-width')??100)},
+        height: {default:320,parseHTML:el=>Number(el.getAttribute('data-height')??320)},
+        config: {default:'{}',parseHTML:el=>el.getAttribute('data-config')??'{}'},
       };
     },
     parseHTML() {
@@ -102,6 +106,9 @@ function block(name: string, type: string, component: React.ComponentType<ReactN
           'data-id': HTMLAttributes.id,
           'data-chart': HTMLAttributes.chart,
           'data-name': HTMLAttributes.name,
+          'data-width': HTMLAttributes.width,
+          'data-height': HTMLAttributes.height,
+          'data-config': HTMLAttributes.config,
         }),
       ];
     },
@@ -121,7 +128,7 @@ function block(name: string, type: string, component: React.ComponentType<ReactN
                 (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]!,
               );
             state.write(
-              `<div data-type="${type}" data-id="${esc(node.attrs.id)}" data-chart="${esc(node.attrs.chart)}" data-name="${esc(node.attrs.name)}"></div>`,
+              `<div data-type="${type}" data-id="${esc(node.attrs.id)}" data-chart="${esc(node.attrs.chart)}" data-name="${esc(node.attrs.name)}" data-width="${esc(node.attrs.width??'100')}" data-height="${esc(node.attrs.height??'320')}" data-config="${esc(node.attrs.config??'{}')}"></div>`,
             );
             state.closeBlock(node);
           },
@@ -134,9 +141,11 @@ function block(name: string, type: string, component: React.ComponentType<ReactN
 export const getMarkdown = (editor: EditorType) =>
   (editor.storage.markdown.getMarkdown() as string).replace(
     /\[(?:\\.|[^\]])*\]\(#wiki:([^)]+)\)/g,
-    (_, encoded: string) => `[[${decodeURIComponent(encoded)}]]`,
+    (_, encoded: string) => `[${decodeURIComponent(encoded)}](#wiki:${encoded})`,
   );
 const commands = [
+  {id:'link',label:'Link to note',description:'Find and link another note',icon:Link2},
+  {id:'web-link',label:'Web link',description:'Insert a web address',icon:Link2},
   { id: 'h1', label: 'Heading 1', description: 'A big idea starts here', icon: Heading1 },
   { id: 'h2', label: 'Heading 2', description: 'Give your thoughts structure', icon: Heading2 },
   { id: 'h3', label: 'Heading 3', description: 'A little more detail', icon: Heading3 },
@@ -295,11 +304,11 @@ export default function Editor({
       const { from, $from } = e.state.selection;
       const text = $from.parent.textBetween(0, $from.parentOffset, '\n');
       const slash = text.match(/(?:^|\s)\/([^/\n]*)$/);
-      const wiki = text.match(/\[\[([^\]]*)$/);
+      const wiki = text.match(/(?:^|\s)\/link\s+([^\n]*)$/i);
       const found = wiki ?? slash;
       if (found) {
         const kind = wiki ? 'wiki' : 'slash';
-        const length = found[1].length + (wiki ? 2 : 1);
+        const length = found[1].length + (wiki ? 6 : 1);
         const coords = e.view.coordsAtPos(from);
         setInsert({
           kind,
@@ -355,6 +364,8 @@ export default function Editor({
     .slice(0, 7);
   const run = (id: string) => {
     if (!editor || mode === 'readonly') return;
+    if(id==='link'&&insert){editor.chain().focus().deleteRange({from:insert.from,to:insert.to}).insertContent('/link ').run();setActive(0);return;}
+    if(id==='web-link'){if(insert)editor.chain().focus().deleteRange({from:insert.from,to:insert.to}).run();setInsert(null);window.dispatchEvent(new CustomEvent('vellum:editor-action',{detail:'format:link'}));return;}
     if (insert) editor.chain().focus().deleteRange({ from: insert.from, to: insert.to }).run();
     setInsert(null);
     const chain = editor.chain().focus();
@@ -415,7 +426,7 @@ export default function Editor({
       .deleteRange({ from: insert.from, to: insert.to })
       .insertContent({
         type: 'text',
-        text: `[[${n.title}]]`,
+        text: n.title,
         marks: [{ type: 'link', attrs: { href: '#wiki:' + encodeURIComponent(n.title) } }],
       })
       .insertContent(' ')
@@ -444,6 +455,12 @@ export default function Editor({
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [insert, active, filtered, wikiMatches]);
+  useEffect(()=>{
+    const list=document.querySelector<HTMLElement>('.insert-menu-items'),item=list?.querySelector<HTMLElement>('button.active');
+    if(!list||!item)return;
+    if(item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight;
+    else if(item.offsetTop<list.scrollTop)list.scrollTop=item.offsetTop;
+  },[active,insert?.kind]);
   const upload = async (file: File | undefined, isImage: boolean) => {
     if (!file || !editor) return;
     if (file.size > 25 * 1024 * 1024) {

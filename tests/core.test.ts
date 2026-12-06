@@ -220,3 +220,20 @@ test('library organization: folder nesting, boundaries, cycles, and safe removal
   assert.equal(result.notes[1].deletedAt,notes[1].deletedAt);
   assert.equal(result.notes[0].content,notes[0].content);
 });
+
+test('spreadsheet helpers: rectangular paste and relative/absolute fill references',async()=>{
+ const {pasteCells,translateFormula,cellRange}=await import('../lib/spreadsheet');
+ assert.deepEqual(cellRange([3,4],[1,2]),{top:1,bottom:3,left:2,right:4});
+ assert.equal(translateFormula('=SUM(A1:$B$3)+C$2+$D4',2,1),'=SUM(B3:$B$3)+D$2+$D6');
+ assert.equal(translateFormula('=A1',-1,0),'=#REF!');
+ const pasted=pasteCells([['1']],['A'],[1,1],[['2','3'],['4','5']]);
+ assert.equal(pasted.rows.length,3);assert.equal(pasted.headers.length,3);assert.equal(pasted.rows[2][2],'5');
+ assert.throws(()=>pasteCells([['']],['A'],[1000,0],[['1']]),/10,000/);
+});
+test('expanded formulas stay restricted and graph angles support degrees',()=>{
+ const rows=[['1.234','=ROUND(A1,2)','=SQRT(16)','=ABS(-5)','=FLOOR(2.9)','=CEIL(2.1)']];
+ assert.equal(evaluateCell(rows,0,1),1.23);assert.equal(evaluateCell(rows,0,2),4);assert.equal(evaluateCell(rows,0,3),5);assert.equal(evaluateCell(rows,0,4),2);assert.equal(evaluateCell(rows,0,5),3);
+ assert.equal(evaluateCell([['=import("x")']],0,0),'#ERROR!');
+ assert.equal(evaluateCell([['=a=1']],0,0),'#ERROR!');
+ assert.ok(Math.abs(compileExpression('sin(x)',true)(90,1)-1)<1e-10);
+});

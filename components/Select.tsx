@@ -61,9 +61,10 @@ export default function Select({ children, value, onChange, className = '', disa
     const list=popup.current;
     const option=list?.querySelector(`#${CSS.escape(id)}-option-${active}`);
     if(!open||!list||!option)return;
-    const item=option.getBoundingClientRect(),box=list.getBoundingClientRect();
-    if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom;
-    else if(item.top<box.top)list.scrollTop-=box.top-item.top;
+    const element=option as HTMLElement;
+    const top=element.offsetTop,bottom=top+element.offsetHeight;
+    if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
+    else if(top<list.scrollTop)list.scrollTop=top;
   }, [active, open, id]);
   return <>
     <button ref={trigger} id={props.id} style={props.style} tabIndex={props.tabIndex} aria-describedby={props['aria-describedby']} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={props['aria-label'] ?? props.title ?? 'Choose option'} title={props.title} disabled={disabled} className={`vellum-select ${className}`} data-open={open} data-value={String(value)} onMouseDown={event => event.preventDefault()} onClick={() => setOpen(!open)} onKeyDown={event => {
@@ -88,7 +89,7 @@ export default function Select({ children, value, onChange, className = '', disa
           if (match >= 0) setActive(match);
         }
       }}>
-        {options.map((option, index) => <div id={`${id}-option-${index}`} key={option.value} role="option" data-value={option.value} aria-selected={option.value === String(value)} aria-disabled={option.disabled || undefined} className={`select-option ${index === active ? 'highlighted' : ''}`} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}><span>{option.label}</span>{option.value === String(value) && <Check size={15}/>}</div>)}
+        {options.map((option, index) => <div id={`${id}-option-${index}`} key={option.value} role="option" data-value={option.value} aria-selected={option.value === String(value)} aria-disabled={option.disabled || undefined} className={`select-option ${index === active ? 'highlighted' : ''}`} onPointerMove={event => {if(event.movementX||event.movementY)setActive(index);}} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}><span>{option.label}</span>{option.value === String(value) && <Check size={15}/>}</div>)}
       </div>
     </div>, document.body)}
   </>;

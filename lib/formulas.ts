@@ -30,7 +30,7 @@ export function evaluateCell(
   try {
     let expr = raw
       .slice(1)
-      .toUpperCase()
+      .toUpperCase().replace(/\$/g,'')
       .replace(/(SUM|AVERAGE|MIN|MAX|COUNT)\(([^()]*)\)/g, (_, fn: string, args: string) => {
         const values: number[] = [];
         for (const item of args.split(',')) {
@@ -68,14 +68,19 @@ export function evaluateCell(
         const a = address(s);
         return String(ref(a.r, a.c));
       });
-    if (!/^[\d\s+\-*/().%^eE]+$/.test(expr)) return '#ERROR!';
-    const value = evaluate(expr);
+    expr=expr.replace(/\b(ROUND|ABS|SQRT|FLOOR|CEIL)\b/g,name=>name.toLowerCase());
+    const parsed=parse(expr);
+    parsed.traverse(node=>{
+      if(['AssignmentNode','FunctionAssignmentNode','BlockNode','AccessorNode','ObjectNode','ArrayNode','IndexNode'].includes(node.type))throw Error('Unsafe formula');
+      if(node.type==='SymbolNode'&&!['round','abs','sqrt','floor','ceil','e','E'].includes(node.toString()))throw Error('Unknown formula function');
+    });
+    const value=parsed.compile().evaluate();
     return Number.isFinite(value) ? Math.round(value * 10000) / 10000 : '#ERROR!';
   } catch (e) {
     return String(e).includes('#CYCLE!') ? '#CYCLE!' : '#ERROR!';
   }
 }
-export function compileExpression(expression: string) {
+export function compileExpression(expression: string, degrees=false) {
   const clean = expression.replace(/^y\s*=\s*/i, '').replace(/π/g, 'pi');
   const node = parse(clean);
   node.traverse((n) => {
@@ -117,7 +122,8 @@ export function compileExpression(expression: string) {
   });
   const compiled = node.compile();
   return (x: number, a: number) => {
-    const n = compiled.evaluate({ x, a });
+    const angle=degrees?Math.PI/180:1;
+    const n = compiled.evaluate({ x, a, sin:(n:number)=>Math.sin(n*angle),cos:(n:number)=>Math.cos(n*angle),tan:(n:number)=>Math.tan(n*angle),asin:(n:number)=>Math.asin(n)/angle,acos:(n:number)=>Math.acos(n)/angle,atan:(n:number)=>Math.atan(n)/angle });
     return typeof n === 'number' ? n : NaN;
   };
 }
