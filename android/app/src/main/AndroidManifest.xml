@@ -28,10 +28,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:mimeType="application/vnd.vellum.workspace" />
                 <data android:scheme="file" android:mimeType="application/vnd.vellum.workspace" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias android:name=".NoteFileActivity" android:targetActivity=".MainActivity" android:exported="true" android:icon="@drawable/nlm_file" android:label="Vellum note">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:mimeType="application/vnd.vellum.note" />
                 <data android:scheme="file" android:mimeType="application/vnd.vellum.note" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"

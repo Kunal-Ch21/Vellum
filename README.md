@@ -1,12 +1,4 @@
-> **Current 2.6.0 · build 2026120505:** keyboard-scrollable, viewport-bounded dropdowns; Ctrl+Space formatting arrows isolated from note navigation; one aligned Light/Dark switch; searchable Settings with shortcuts shown/edited inline; current Notes/Canvas/storage/help wording. See [UPDATE-2.6.md](UPDATE-2.6.md) and [VALIDATION-2.6.md](VALIDATION-2.6.md). Earlier feature notes remain historical where superseded.
-
-> **Latest same-version corrections:** bounded Canvas, directed Tree/Horizontal tree submenu, correct group arrow direction and edge selection, movement undo/redo, resizable desktop panes, due-date ordering, pointer drag feedback, permanent folder deletion and theme/white-paper exports retaining charts and images. Version remains **2.1.0**.
-
-> **Same-version 2.1.0 refresh:** 16 palettes × Light/Dark; folder-specific canvases; slash commands and note mentions; multi-selection actions; partial-word search and sorting; PDF/Word/Markdown/text/HTML/JSON note exports; Settings sound controls and corrected menus. Version remains 2.1.0. See [UPDATE-2.1.md](UPDATE-2.1.md).
-
-> **2.1.0 update:** the default workspace is now folders → notes → editor, with Canvas as an optional view. Includes custom desktop chrome, Android system/keyboard insets, folder/note organization, read/edit + formatted/raw modes and IndexedDB migration. See [UPDATE-2.1.md](UPDATE-2.1.md) for installation, shortcuts and deployment.
-
-> **2.0.1 update:** see [CHANGELOG.md](CHANGELOG.md) for the guided playground, non-nesting iframe, animated identity, site-wide hover tiles, interactive website, and installer compression changes.
+> **Current stable 1.0.0 · internal build 2026120507:** improved Notes editing/properties, spacious responsive editors, remembered modes, visible block borders and hover states, complete downloadable Help, distinct violet `.nlm` icon, Settings layout fix and six rotating welcomes. Normal-file storage, additive imports and custom Windows setup retained. See [UPDATE-1.0.md](UPDATE-1.0.md), [VALIDATION-1.0.md](VALIDATION-1.0.md), and [the complete app guide](docs/Vellum-1.0.0-Guide.md). Earlier 2.x documents describe superseded development builds; the intentional public version reset does not reset the internal updater build.
 
 # Vellum — connected notes, tasks, and data
 
@@ -42,7 +34,7 @@ The uploaded app is the implementation baseline. Its canvas, task types, calcula
 - All seven content block types: Markdown text, headings, highlighted code, image groups, typed tables, charts, and function graphs. Block reorder/delete, image crop/layout/captions, and original data editing controls remain.
 - Spreadsheet formulas, cell selection, column types, variables and sliders; all ten chart kinds: bar, horizontal bar, line, area, step, scatter, pie, donut, radar, radial.
 - Graph functions, points from tables, variables, derivatives/second derivatives and derivative orders, key points, shaded integrals, graph sizing and view controls.
-- Light/Dark with 16 named palettes, backgrounds/cropping, custom shortcuts, .vlm backup download, merge/replace import with validation, Trash selection/restore/permanent removal, undo feedback.
+- Light/Dark with 16 named palettes, backgrounds/cropping, custom shortcuts, .vlm collection backup download, additive validated .nlm/.vlm import (each package creates a separate top-level folder), Trash selection/restore/permanent removal, undo feedback.
 - Automatic migration of legacy `kanban:v6` board and `kanban:cfg:v2` config from localStorage into IndexedDB, with v6 JSON import/export compatibility.
 
 No original product feature was intentionally removed. The hosting-only TanStack Start/Lovable server scaffolding was replaced with a static Vite + TanStack Router entry so the **same client app can be bundled offline** for Electron and Capacitor. This app did not use remote server functions for its workspace features. This is not the earlier Tiptap/VLM Vellum implementation; it does not claim that older, unrelated export set.

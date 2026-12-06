@@ -75,7 +75,7 @@ Function VellumCanvas
   ${NSD_CreateLabel} 0 0 100% 7u ""
   Pop $0
   SetCtlColors $0 BDE3BA BDE3BA
-  ${NSD_CreateLabel} 18u 20u 270u 12u "V E L L U M     /     D E S K T O P   2.6"
+  ${NSD_CreateLabel} 18u 20u 270u 12u "V E L L U M     /     D E S K T O P   1.0"
   Pop $0
   SetCtlColors $0 BDE3BA 14251F
   SendMessage $0 ${WM_SETFONT} $VellumSmallFont 0

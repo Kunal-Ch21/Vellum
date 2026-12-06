@@ -5,19 +5,19 @@ const releases = [];
 for (const item of [
   {
     platform: "windows",
-    source: "release/Vellum-2.6.0-Windows-x64-Setup.exe",
-    file: "Vellum-2.6.0-Windows-x64-Setup.exe",
+    source: "release/Vellum-1.0.0-Windows-x64-Setup.exe",
+    file: "Vellum-1.0.0-Windows-x64-Setup.exe",
     label: "Windows x64 installer",
     notice:
-      "Unsigned preview installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
+      "Unsigned installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
   },
   {
     platform: "android",
     source: "android/app/build/outputs/apk/debug/app-debug.apk",
-    file: "Vellum-2.6.0-Android-preview.apk",
-    label: "Android preview APK",
+    file: "Vellum-1.0.0-Android.apk",
+    label: "Android APK",
     notice:
-      "Development-signed preview APK. Allow installation from this source. Not yet tested on a physical Android device.",
+      "Development-signed APK. Allow installation from this source. Not yet tested on a physical Android device.",
   },
 ]) {
   try {
@@ -37,13 +37,13 @@ for (const item of [
     console.warn(`No publishable ${item.platform} build: ${error.message}`);
   }
 }
-const local = { version: "2.6.0", releases };
+const local = { version: "1.0.0", releases };
 const hosted = {
   ...local,
   releases: releases.map((r) => ({
     ...r,
     file:
-      "https://github.com/Kunal-Ch21/Vellum/releases/download/v2.6.0-preview.1/" +
+      "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.0.0/" +
       r.file.split("/").at(-1),
   })),
 };
@@ -54,7 +54,7 @@ await writeFile(
   "public/downloads/releases.json",
   JSON.stringify(process.argv.includes("--local") ? local : hosted, null, 2) + "\n",
 );
-const update = { version: "2.6.0", build: 2026120506 };
+const update = { version: "1.0.0", build: 2026120507 };
 for (const item of hosted.releases)
   update[item.platform] = { url: item.file, bytes: item.bytes, sha256: item.sha256 };
 await writeFile("public/downloads/update.json", JSON.stringify(update, null, 2) + "\n");

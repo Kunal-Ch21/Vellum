@@ -1,3 +1,6 @@
+import { useEditorChoice, launchQuote } from "@/lib/editor-preferences";
+import { TagPicker } from "./TagPicker";
+import { COLUMNS, type ColumnKey, type Priority } from "@/types/board";
 import { useReorderMotion } from "@/hooks/useReorderMotion";
 import { createPortal } from "react-dom";
 import { PaneResizeHandle } from "./PaneResizeHandle";
@@ -20,7 +23,7 @@ import {
   FolderPlus,
   GripVertical,
   LayoutGrid,
-  List,
+  SquarePen,
   Maximize2,
   MoreHorizontal,
   PanelLeft,
@@ -57,8 +60,8 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   const anchor = useRef<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<"folders" | "list" | "editor">("list");
-  const [sidebar, setSidebar] = useState(true);
-  const [listHidden, setListHidden] = useState(false);
+  const [sidebar, setSidebar] = useEditorChoice("folders-visible", true);
+  const [listHidden, setListHidden] = useEditorChoice("notes-list-hidden");
   useEffect(() => {
     const toggle = () => {
       if (window.innerWidth < 768) setPage((p) => (p === "folders" ? "list" : "folders"));
@@ -67,8 +70,9 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     window.addEventListener("vellum:toggle-folders", toggle);
     return () => window.removeEventListener("vellum:toggle-folders", toggle);
   }, []);
-  const [editing, setEditing] = useState(false);
-  const [source, setSource] = useState(false);
+  const [editing, setEditing] = useEditorChoice("notes-editing");
+  const [quote] = useState(launchQuote);
+  const [source, setSource] = useEditorChoice("notes-source");
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -156,7 +160,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   }, []);
   function choose(id: string) {
     setSelected(id);
-    setEditing(false);
     setPage("editor");
   }
   function change(updates: Partial<Task>) {
@@ -177,7 +180,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     });
     setSelected(id);
     setEditing(true);
-    setSource(false);
     setPage("editor");
   }
   function remove(id: string) {
@@ -205,7 +207,10 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         key: "read",
         label: "Read note",
         icon: <BookOpen size={15} />,
-        onSelect: () => choose(t.id),
+        onSelect: () => {
+          choose(t.id);
+          setEditing(false);
+        },
       },
       {
         key: "edit",
@@ -303,7 +308,9 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
-        document.querySelector('[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]')
+        document.querySelector(
+          '[role="listbox"],[role="menu"],[data-keyboard-menu],[data-shortcut-recording]',
+        )
       )
         return;
       if (
@@ -337,7 +344,6 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         },
         readNote: () => {
           setEditing(false);
-          setSource(false);
         },
         toggleSidebar: () => setSidebar((v) => !v),
         moveNote: () => {
@@ -682,7 +688,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                       : "Note"}
                   </span>
                   <span>{folders.find((f) => f.id === t.folderId)?.name ?? "Unfiled"}</span>
-                  {t.due && <span className="nb-due">Due {t.due}</span>}
+                  {editing && t.due && <span className="nb-due">Due {t.due}</span>}
                 </div>
               </button>
               <input
@@ -801,7 +807,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   title="Open note editor"
                   onClick={() => onMetadata(task)}
                 >
-                  <List size={16} />
+                  <SquarePen size={16} />
                 </button>
                 <button
                   aria-label="Selected note actions"
@@ -833,10 +839,10 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
               </div>
             </div>
             <div className="nb-document-scroll" ref={root}>
-              <article className="nb-document task-print-sheet" key={task.id}>
-                <div className="nb-document-eyebrow">
-                  {editing ? "MAKE ROOM FOR YOUR THOUGHTS" : "BETWEEN THE MARGINS"}
-                </div>
+              <article
+                className={`nb-document task-print-sheet ${editing ? "is-editing" : ""}`}
+                key={task.id}
+              >
                 {editing ? (
                   <input
                     className="nb-title-input"
@@ -851,22 +857,67 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 ) : (
                   <h2>{task.title || "Untitled note"}</h2>
                 )}
-                <div className="nb-document-meta">
-                  <span>
-                    {task.status === "done"
-                      ? "Completed"
-                      : task.status === "inprogress"
-                        ? "In progress"
-                        : "To do"}
-                  </span>
-                  <span>{task.priority} priority</span>
-                  {task.due && <span>Due {task.due}</span>}
-                  {task.tags.map((tag) => (
-                    <span key={tag.name} style={{ color: tag.textColor, background: tag.color }}>
-                      {tag.name}
+                {!editing && (
+                  <div className="nb-document-meta">
+                    <span>
+                      {task.status === "done"
+                        ? "Completed"
+                        : task.status === "inprogress"
+                          ? "In progress"
+                          : "To do"}
                     </span>
-                  ))}
-                </div>
+                    <span>{task.priority} priority</span>
+                    {task.tags.map((tag) => (
+                      <span key={tag.name} style={{ color: tag.textColor, background: tag.color }}>
+                        {tag.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {editing && (
+                  <aside className="nb-inline-properties" aria-label="Note properties">
+                    <label>
+                      <span>Status</span>
+                      <Dropdown
+                        label="Note status"
+                        value={task.status}
+                        options={COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
+                        onChange={(status) => change({ status: status as ColumnKey })}
+                      />
+                    </label>
+                    <label>
+                      <span>Priority</span>
+                      <Dropdown
+                        label="Note priority"
+                        value={task.priority}
+                        options={["low", "medium", "high"].map((value) => ({
+                          value,
+                          label: value[0]!.toUpperCase() + value.slice(1),
+                        }))}
+                        onChange={(priority) => change({ priority: priority as Priority })}
+                      />
+                    </label>
+                    <label>
+                      <span>Due date</span>
+                      <input
+                        aria-label="Note due date"
+                        type="date"
+                        className="field"
+                        value={task.due}
+                        onChange={(e) => change({ due: e.target.value })}
+                      />
+                    </label>
+                    <div className="nb-inline-tags">
+                      <span>Tags</span>
+                      <TagPicker
+                        tags={task.tags}
+                        allTags={store.config.allTags}
+                        onChange={(tags) => change({ tags })}
+                        onAddTag={store.addTag}
+                      />
+                    </div>
+                  </aside>
+                )}
                 <div className="nb-content">
                   {editing ? (
                     <>
@@ -943,16 +994,16 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
               <i />
               <i />
             </div>
-            <span className="nb-eyebrow">YOUR SPACE TO THINK</span>
+            <span className="nb-eyebrow">{quote[0]}</span>
             <h2>
-              Good things
+              {quote[1]}
               <br />
-              <em>start on a page.</em>
+              <em>{quote[2]}</em>
             </h2>
             <p>
-              Select a note, or make room for a new idea.
+              {quote[3]}
               <br />
-              Your canvas is still here whenever you need it.
+              {quote[4]}
             </p>
             <button className="btn-primary" onClick={newNote}>
               <Plus size={16} /> Create a note
@@ -1106,6 +1157,16 @@ export function RawNote({
         Raw text and code are editable below. Use Formatted to edit images, tables, charts and
         graphs without losing their structure.
       </p>
+      {!task.blocks.length && (
+        <textarea
+          aria-label="Raw text"
+          rows={8}
+          placeholder="Start writing…"
+          onChange={(e) =>
+            onChange([{ id: crypto.randomUUID(), type: "text", text: e.target.value }])
+          }
+        />
+      )}
       {task.blocks.map((b) => (
         <div key={b.id}>
           <label>{b.type}</label>

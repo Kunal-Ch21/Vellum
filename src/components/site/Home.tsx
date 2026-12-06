@@ -244,11 +244,11 @@ function HomeContent() {
     ],
     [
       "Can I bring my existing Task Board data?",
-      "Yes. The original v6 board format and storage keys are preserved. Export a .vlm backup from your existing app and use Import in Vellum to merge or replace your board. Browser data does not automatically move between websites or into an installer.",
+      "Yes. The original v6 board format and storage keys are preserved. Export a .vlm backup from your existing app and use Import in Vellum to add its notes in a separate top-level folder. Existing notes are never replaced. Browser data does not automatically move between websites or into an installer.",
     ],
     [
       "What is included in the installers?",
-      "The same canvas and rich block tools, bundled locally. Windows builds use Electron and Android builds use Capacitor. Preview installers are unsigned or development-signed and have not been verified on physical Windows or Android devices. See the notice beside each download.",
+      "The same canvas and rich block tools, bundled locally. Windows builds use Electron and Android builds use Capacitor. Windows installers are unsigned and Android APKs are development-signed and have not been verified on physical Windows or Android devices. See the notice beside each download.",
     ],
     [
       "Can I use it offline?",

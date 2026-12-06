@@ -1,3 +1,4 @@
+import { useEditorChoice } from "@/lib/editor-preferences";
 import { RawNote } from "./Notebook";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -40,7 +41,7 @@ export const TaskModal = ({
   onSave,
   onClose,
 }: TaskModalProps) => {
-  const [raw, setRaw] = useState(false);
+  const [raw, setRaw] = useEditorChoice("dialog-source");
   const [title, setTitle] = useState(task?.title ?? "");
   const [blocks, setBlocks] = useState<Block[]>(() => normalizeBlocks(task?.blocks));
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "medium");

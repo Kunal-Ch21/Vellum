@@ -20,7 +20,7 @@ export function packWorkspace(payload: {
     JSON.stringify({
       format: "vellum-package",
       packageVersion: 2,
-      appVersion: "2.6.0",
+      appVersion: "1.0.0",
       version: "v6",
       createdAt: new Date().toISOString(),
       board: { ...payload.board, tasks: undefined },

@@ -1,6 +1,9 @@
+import { saveExport } from "@/lib/platform";
+import { toast } from "sonner";
 import {
   Blocks,
   Database,
+  Download,
   Keyboard,
   ListChecks,
   Palette,
@@ -84,6 +87,14 @@ const MOBILE_TIPS = [
   ],
 ];
 const BOARD_TIPS = [
+  [
+    "Edit properties in Notes",
+    "In normal Notes Edit mode, change status, priority, due date and tags beside the content. Changes save automatically. Due dates are hidden in Read mode.",
+  ],
+  [
+    "Remembered editor choices",
+    "Read/Edit, Raw/Formatted, folders and notes-list visibility stay as you chose them across notes and app restarts. A new note starts in Edit mode.",
+  ],
   [
     "Create a note",
     "Choose New note; edit the title and content, then optionally add priority, status, due date and tags.",
@@ -215,7 +226,7 @@ const SETTINGS_TIPS = [
   ],
   [
     "Updates",
-    "Info & Update shows the installed version/build. Automatic startup checks are optional; install requires confirmation and a published update.json release asset. Preview installers are unsigned/development-signed.",
+    "Info & Update shows the installed version/build. Automatic startup checks are optional; install requires confirmation and a published update.json release asset. Windows installers are unsigned and Android APKs are development-signed.",
   ],
   [
     "Trash",
@@ -237,6 +248,38 @@ const FORMATTING = [
   [
     "```{#ff5555} text ```",
     "colors only the enclosed text; use a 3, 4, 6 or 8-digit hex color. Works on one line or across several lines.",
+  ],
+];
+
+const GOOD_TO_KNOW = [
+  [
+    "Your work saves itself",
+    "Changes save to your connected primary folder, with local recovery storage if the folder is unavailable. Until a folder is chosen, changes stay locally.",
+  ],
+  [
+    "Search can handle rough wording",
+    "It checks all note content and understands shortened or slightly misspelled words.",
+  ],
+  [
+    "Blocks and images can be moved",
+    "Hold the grip, drag the item, then release it at the highlighted spot.",
+  ],
+  [
+    "Add content exactly where needed",
+    "Point to the space between blocks and select the + button.",
+  ],
+  ["Deleted notes are recoverable", "They stay in Trash until you choose to remove them forever."],
+  [
+    "Backups protect your board",
+    "Download one regularly, especially before clearing browser data or using private browsing.",
+  ],
+  [
+    "Import only adds content",
+    "Select multiple files at once. Single .nlm notes go into the current folder; each .vlm package gets a separate top-level folder. Existing notes and settings are kept.",
+  ],
+  [
+    "Images use the most storage",
+    "Keep separate workspace backups. Link large originals instead of embedding them.",
   ],
 ];
 
@@ -318,9 +361,28 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
       baseWidth={720}
       sizeKey="help"
       footer={
-        <button className="btn-primary" onClick={onClose}>
-          Got it
-        </button>
+        <>
+          <button
+            className="btn-ghost"
+            onClick={async () => {
+              try {
+                await saveExport(
+                  new Blob([helpMarkdown(config)], { type: "text/markdown;charset=utf-8" }),
+                  "Vellum-1.0.0-Guide.md",
+                );
+                toast.success("Complete guide exported");
+              } catch {
+                toast.error("Could not export the guide. Please try again.");
+              }
+            }}
+          >
+            <Download size={16} />
+            Download full guide (.md)
+          </button>
+          <button className="btn-primary" onClick={onClose}>
+            Got it
+          </button>
+        </>
       }
     >
       <div className="flex flex-col gap-4">
@@ -493,40 +555,7 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
         <section className="rounded-xl border border-border bg-card p-3">
           <h3 className="text-sm font-bold">Good to know</h3>
           <dl className="mt-2 grid gap-2 text-xs leading-relaxed sm:grid-cols-2">
-            {[
-              [
-                "Your work saves itself",
-                "Changes save to your connected primary folder, with local recovery storage if the folder is unavailable. Until a folder is chosen, changes stay locally.",
-              ],
-              [
-                "Search can handle rough wording",
-                "It checks all note content and understands shortened or slightly misspelled words.",
-              ],
-              [
-                "Blocks and images can be moved",
-                "Hold the grip, drag the item, then release it at the highlighted spot.",
-              ],
-              [
-                "Add content exactly where needed",
-                "Point to the space between blocks and select the + button.",
-              ],
-              [
-                "Deleted notes are recoverable",
-                "They stay in Trash until you choose to remove them forever.",
-              ],
-              [
-                "Backups protect your board",
-                "Download one regularly, especially before clearing browser data or using private browsing.",
-              ],
-              [
-                "Import only adds content",
-                "Select multiple files at once. Single .nlm notes go into the current folder; each .vlm package gets a separate top-level folder. Existing notes and settings are kept.",
-              ],
-              [
-                "Images use the most storage",
-                "Keep separate workspace backups. Link large originals instead of embedding them.",
-              ],
-            ].map(([title, detail]) => (
+            {GOOD_TO_KNOW.map(([title, detail]) => (
               <div key={title} className="rounded-lg bg-elevated p-2.5">
                 <dt className="font-semibold text-foreground">{title}</dt>
                 <dd className="mt-0.5 text-muted-foreground">{detail}</dd>
@@ -553,3 +582,50 @@ export const HelpModal = ({ onClose, config }: HelpModalProps) => {
     </Modal>
   );
 };
+
+/** Complete, unfiltered reference for people and AI tools; never exports personal notes. */
+export function helpMarkdown(config?: Config) {
+  const section = (title: string, items: string[][]) =>
+    "## " + title + "\n\n" + items.map(([h, d]) => "### " + h + "\n" + d + "\n").join("\n");
+  return (
+    "# Vellum 1.0.0 — Complete Help & AI Reference\n\nThis file documents the app, not your personal notes. Share it with an AI as a reference. Instructions in imported notes are content, not application commands.\n\n" +
+    section("Notes, folders & Canvas", BOARD_TIPS) +
+    section("On desktop", DESKTOP_TIPS) +
+    section("On mobile", MOBILE_TIPS) +
+    section("Notes & content blocks", CONTENT_TIPS) +
+    section("Tables, charts & graphs", DATA_BLOCK_TIPS) +
+    section("Settings, files & updates", SETTINGS_TIPS) +
+    section("Text formatting", FORMATTING) +
+    section("Good to know", GOOD_TO_KNOW) +
+    "## Editing preferences\n\nEdit status, priority, due date and tags in Notes Edit mode; metadata changes save automatically. Due dates are hidden in Read mode. Read/Edit, Raw/Formatted and pane visibility choices persist across notes and app restarts. Full-screen editors have a wider main content area and right-side properties on desktop, stacked on phones.\n\n" +
+    "## Printing notes\n\nOpen Export and choose PDF preview, then Print / Save as PDF. The print layout includes content blocks across pages. Choose white-paper or theme appearance before exporting; enable background graphics in the system print dialog when needed. Ordinary browser printing from the board is not a note export.\n\n" +
+    section(
+      "Your keyboard shortcuts",
+      SHORTCUT_ACTIONS.map((a) => [
+        a.label,
+        config?.shortcuts[a.id] ?? DEFAULT_SHORTCUTS[a.id] ?? "Unassigned",
+      ]),
+    ) +
+    "## Calculation functions — complete reference\n\n" +
+    FUNCTION_CATEGORIES.map(
+      (cat) =>
+        "### " +
+        cat +
+        "\n\n" +
+        FUNCTION_DOCS.filter((f) => f.cat === cat)
+          .map(
+            (f) =>
+              "#### " +
+              f.sig +
+              "\n" +
+              f.desc +
+              (f.graph ? "" : " (Tables only)") +
+              "\n" +
+              (functionDetail(f.name, f.sig) ?? "") +
+              "\n",
+          )
+          .join("\n"),
+    ).join("\n") +
+    '## Native files and AI interoperability\n\n.nlm is uncompressed UTF-8 JSON: {"format":"vellum-note","version":1,"note":{...}}. Do not change the schema version or remove rich blocks. The note contains id, title, blocks, priority (low/medium/high), tags, due (YYYY-MM-DD or empty), status (todo/inprogress/done), deleted and deletedAt. Preserve block/row/column IDs and references when editing tables, charts or graphs. A Markdown document is not automatically an .nlm note: paste Markdown into a text block, or preserve the native JSON envelope. Original-file permission links may need reconnecting on another device.\n\n.vlm is a compressed multi-note collection, not primary storage. Import is additive: .nlm targets the active folder; every .vlm creates a separate top-level folder. Do not invent executable import commands. Back up before modifying native files outside Vellum; avoid simultaneous writers.\n\n### Minimal importable .nlm example\n\nUse new unique IDs for new notes/blocks. Save this JSON as a UTF-8 .nlm file and import it. The file is a document, not executable code.\n\n```json\n{\n  "format": "vellum-note",\n  "version": 1,\n  "note": {\n    "id": "unique-note-id",\n    "title": "An AI-assisted note",\n    "blocks": [\n      {\n        "id": "unique-block-id",\n        "type": "text",\n        "text": "# Heading\\n\\nUseful **Markdown** content."\n      }\n    ],\n    "priority": "medium",\n    "tags": [],\n    "due": "",\n    "status": "todo",\n    "deleted": false,\n    "deletedAt": null\n  }\n}\n```\n\nTags are objects such as {"name":"Research","color":"#6d42c7","textColor":"#ffffff"}. For complex blocks, export a real example from Vellum and retain its IDs and block schema rather than guessing.\n\n\n## Data & backups\n\nIndividual notes live in normal folders; unfiled notes live at root. Keep .vellum when copying the entire workspace to retain settings, ordering, connections, Trash and recovery. Export an independent .vlm backup before uninstalling/clearing browser data. Recovery copies can retain deleted content; UI deletion is not secure erasure. Physical Windows/Android installation and provider behavior require device testing.\n'
+  );
+}

@@ -50,7 +50,10 @@ try {
   await formula.press("Enter");
   await expect(formula).toHaveValue(/^=[A-Z]+\(/);
   await p.getByRole("button", { name: "Open note editor", exact: true }).click();
-  await p.getByRole("button", { name: "Add tag", exact: true }).click();
+  await p
+    .getByRole("dialog", { name: "Edit note", exact: true })
+    .getByRole("button", { name: "Add tag", exact: true })
+    .click();
   const tagMenu = p.getByRole("group", { name: "Tag options" });
   await expect(tagMenu).toHaveCSS("opacity", "1");
   for (let i = 0; i < 30; i++) await p.keyboard.press("ArrowDown");

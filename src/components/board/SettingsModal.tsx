@@ -327,7 +327,7 @@ export const SettingsModal = ({
               hidden={
                 !show(
                   "info",
-                  "info update updates version build auto check automatically download install Vellum 2.6.0",
+                  "info update updates version build auto check automatically download install Vellum 1.0.0",
                 )
               }
             >
