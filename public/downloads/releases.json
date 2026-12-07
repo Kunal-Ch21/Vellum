@@ -1,21 +1,21 @@
 {
-  "version": "1.0.0",
+  "version": "1.5.0",
   "releases": [
     {
       "platform": "windows",
-      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.0.0/Vellum-1.0.0-Windows-x64-Setup.exe",
+      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Windows-x64-Setup.exe",
       "label": "Windows x64 installer",
       "notice": "Unsigned installer. Windows may show SmartScreen. Not yet tested on a physical Windows device.",
-      "bytes": 105621369,
-      "sha256": "fecdd6d1a7af1c7d943ce69e55cdcf95d300ac892d37de92fee3ad21982f047d"
+      "bytes": 105637553,
+      "sha256": "7c5c2fced2351419d179addd8254bbe3c0371d2fe7ad6ecec4c13378f2d600ad"
     },
     {
       "platform": "android",
-      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.0.0/Vellum-1.0.0-Android.apk",
+      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Android-Canvas-Fix.apk",
       "label": "Android APK",
-      "notice": "Development-signed APK. Allow installation from this source. Not yet tested on a physical Android device.",
-      "bytes": 5718233,
-      "sha256": "1cb425b82d546b02ef7fce501ce47dc4e0b66e2bdcf4dd3578a5a1d7cb4d4593"
+      "notice": "Development-signed APK. Physical Android installation/upgrade testing remains outstanding; Play Protect clearance is not established.",
+      "bytes": 4676051,
+      "sha256": "6867fdb14413209c7eadccee8943d02b1da6504c05bed392154b738ac8d9577d"
     }
   ]
 }
