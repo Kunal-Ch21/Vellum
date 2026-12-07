@@ -1,14 +1,16 @@
 {
-  "version": "1.0.0",
-  "build": 2026120507,
+  "version": "1.5.0",
+  "build": 2026120514,
   "windows": {
-    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.0.0/Vellum-1.0.0-Windows-x64-Setup.exe",
-    "bytes": 105621369,
-    "sha256": "fecdd6d1a7af1c7d943ce69e55cdcf95d300ac892d37de92fee3ad21982f047d"
+    "build": 2026120513,
+    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Windows-x64-Setup.exe",
+    "bytes": 105637553,
+    "sha256": "7c5c2fced2351419d179addd8254bbe3c0371d2fe7ad6ecec4c13378f2d600ad"
   },
   "android": {
-    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.0.0/Vellum-1.0.0-Android.apk",
-    "bytes": 5718233,
-    "sha256": "1cb425b82d546b02ef7fce501ce47dc4e0b66e2bdcf4dd3578a5a1d7cb4d4593"
+    "build": 2026120514,
+    "url": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Android.apk",
+    "bytes": 4676051,
+    "sha256": "6867fdb14413209c7eadccee8943d02b1da6504c05bed392154b738ac8d9577d"
   }
 }
