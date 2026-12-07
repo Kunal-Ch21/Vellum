@@ -11,7 +11,7 @@
     },
     {
       "platform": "android",
-      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Android-Canvas-Fix.apk",
+      "file": "https://github.com/Kunal-Ch21/Vellum/releases/download/v1.5.0/Vellum-1.5.0-Android.apk",
       "label": "Android APK",
       "notice": "Development-signed APK. Physical Android installation/upgrade testing remains outstanding; Play Protect clearance is not established.",
       "bytes": 4676051,
