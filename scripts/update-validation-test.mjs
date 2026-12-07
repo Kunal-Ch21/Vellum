@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { createRequire } from "node:module";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";

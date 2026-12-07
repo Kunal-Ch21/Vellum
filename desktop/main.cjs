@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 const { app, BrowserWindow, shell, dialog, Menu, ipcMain } = require("electron");
 const http = require("node:http"),
   fs = require("node:fs"),

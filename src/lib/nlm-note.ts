@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import type { Task } from "@/types/board";
 export const noteText = (note: Task) =>
   JSON.stringify({ format: "vellum-note", version: 1, note }, null, 2) + "\n";

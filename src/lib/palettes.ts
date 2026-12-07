@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 export const PALETTES = [
   { id: "slate", name: "Slate", hue: 215, chroma: 0.45 },
   { id: "forest", name: "Forest", hue: 155 },

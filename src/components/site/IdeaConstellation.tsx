@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useState } from "react";
 import { FileText, ChartNoAxesCombined, Check, Code2, MousePointer2 } from "lucide-react";
 import { LogoMark } from "./LogoMark";

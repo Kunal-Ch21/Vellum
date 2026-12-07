@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import type { Board, Block, Task, Tag } from "@/types/board";
 const idea: Tag = { name: "IDEAS", color: "#e1eee5", textColor: "#376d50" },
   research: Tag = { name: "RESEARCH", color: "#e4ecf7", textColor: "#476c9d" },

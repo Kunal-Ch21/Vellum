@@ -4,5 +4,9 @@
   "main": "main.cjs",
   "description": "Vellum local-first visual notebook",
   "author": "KUNAL CHERALA",
-  "private": true
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kunal-Ch21/Vellum.git"
+  }
 }

@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import{chromium,expect}from'@playwright/test';import assert from'node:assert/strict';import{DEMO_BOARD}from'../src/lib/demo-board.ts';import{writeWorkspace,readWorkspace}from'./workspace-test-helpers.mjs';
 const browser=await chromium.launch({args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});const errors=[];p.on('pageerror',e=>errors.push(e.message));const root=process.env.VELLUM_TEST_URL||'http://localhost:3200';
 try{await p.goto(root+'/app');await expect(p.locator('.notebook')).toBeVisible();await p.getByRole('button',{name:'Dismiss folder reminder'}).click();await p.getByRole('button',{name:'Create note',exact:true}).click();await p.getByRole('textbox',{name:'Note title',exact:true}).fill('Slash first');const text=p.locator('[data-block-type=text] textarea').first();await text.fill('/');await expect(p.getByRole('listbox',{name:'Slash commands'})).toBeVisible();await expect(text).toHaveValue('/');await text.press('Escape');await expect(text).toHaveValue('/');await text.fill('/head');await p.getByRole('option',{name:'Heading',exact:true}).click();await expect(p.locator('[data-block-type=heading]')).toHaveCount(1);assert.equal(await p.getByRole('button',{name:'Add block (Ctrl+Enter)',exact:true}).count(),0);

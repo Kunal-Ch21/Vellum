@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { decodeVlm, readWorkspace, writeWorkspace } from "./workspace-test-helpers.mjs";
 import { DEMO_BOARD } from "../src/lib/demo-board.ts";
 import { chromium, expect } from "@playwright/test";

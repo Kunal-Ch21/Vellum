@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import type { Task, BoardEdge } from "@/types/board";
 export type CanvasExtent = [[number, number], [number, number]];
 export const BASE_EXTENT: CanvasExtent = [

@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { revealMenuItem } from "@/lib/menu-navigation";
 import { createContext, useContext, useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { Task, BlockType } from "@/types/board";

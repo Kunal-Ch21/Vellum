@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import type { Board, Config, Task, Folder } from "@/types/board";
 import { normalizeBoard, normalizeConfig, DEFAULT_CONFIG } from "./board-helpers";
 import { noteText, parseNote } from "./nlm-note";

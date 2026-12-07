@@ -1,6 +1,13 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Maximize2, Pause, Play } from "lucide-react";
 
+const SLIDE_DURATION_MS = 4000;
 export const SCREENSHOT_ORDER = ["canvas", "board", "notes", "graphs"] as const;
 export type ScreenshotKey = (typeof SCREENSHOT_ORDER)[number];
 type Props = {
@@ -44,6 +51,11 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [pageActive, setPageActive] = useState(!document.hidden);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const elapsed = useRef(0);
+  const running =
+    !paused && !hovered && !focused && !reduced && visible && pageActive && !galleryOpen;
   const index = SCREENSHOT_ORDER.indexOf(active);
   const move = (direction: number, manual = true) => {
     const next = SCREENSHOT_ORDER[(index + direction + 4) % 4]!;
@@ -67,24 +79,54 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
     };
   }, []);
   useEffect(() => {
-    if (paused || hovered || focused || reduced || !visible) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !document.querySelector(".screenshot-lightbox[open]"))
+    const visibility = () => setPageActive(!document.hidden);
+    const gallery = () => setGalleryOpen(!!document.querySelector(".screenshot-lightbox[open]"));
+    document.addEventListener("visibilitychange", visibility);
+    const observer = new MutationObserver(gallery);
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    gallery();
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      observer.disconnect();
+    };
+  }, []);
+  useEffect(() => {
+    elapsed.current = 0;
+    root.current?.style.setProperty("--slide-progress", "0");
+  }, [active, device, theme]);
+  useEffect(() => {
+    if (!running) return;
+    let previous = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      elapsed.current = Math.min(SLIDE_DURATION_MS, elapsed.current + now - previous);
+      previous = now;
+      root.current?.style.setProperty(
+        "--slide-progress",
+        String(elapsed.current / SLIDE_DURATION_MS),
+      );
+      if (elapsed.current >= SLIDE_DURATION_MS) {
         onSelect(SCREENSHOT_ORDER[(index + 1) % SCREENSHOT_ORDER.length]!);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, [paused, hovered, focused, reduced, visible, index, onSelect]);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running, index, device, theme, onSelect]);
   return (
     <div
       ref={root}
       className={`screenshot-collage ${device === "mobile" ? "is-mobile" : ""}`}
       data-preview-device={device}
+      data-playing={running}
       role="region"
       aria-roledescription="carousel"
       aria-label="App screenshot collage"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
+      onFocusCapture={(e) => {
+        const target = e.target as HTMLElement;
+        setFocused(target.matches(":focus-visible") && !target.closest(".collage-pause"));
+      }}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
@@ -102,6 +144,8 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
       </div>
       <div
         className="collage-stage"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         onPointerDown={(e) => {
           pointer.current = { x: e.clientX, y: e.clientY };
           swiped.current = false;
@@ -228,7 +272,11 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
               type="button"
               className="collage-pause"
               aria-label={paused ? "Play slideshow" : "Pause slideshow"}
-              onClick={() => setPaused(!paused)}
+              aria-pressed={paused}
+              onClick={() => {
+                setPaused(!paused);
+                setFocused(false);
+              }}
             >
               {paused ? <Play size={14} /> : <Pause size={14} />}
             </button>

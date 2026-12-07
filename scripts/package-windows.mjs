@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { spawnSync } from "node:child_process";
 // 7-Zip's latest ultra preset can need gigabytes. Solid level 5 is deliberately
 // memory-bounded while still using a much larger dictionary than delta packages.

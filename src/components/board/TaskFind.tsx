@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import {createPortal} from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowDown, ArrowUp, Search, X } from "lucide-react";

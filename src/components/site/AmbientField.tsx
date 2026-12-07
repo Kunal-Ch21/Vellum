@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useEffect, useRef } from "react";
 /** One non-intercepting canvas, not hundreds of animated DOM nodes. Tracks hover site-wide. */
 export function AmbientField() {

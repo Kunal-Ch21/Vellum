@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { ScreenshotCollage } from "./ScreenshotCollage";
 import { IdeaConstellation } from "./IdeaConstellation";
 import { useContext, useEffect, useRef, useState } from "react";

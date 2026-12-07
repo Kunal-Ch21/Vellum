@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { Volume2, VolumeX } from "lucide-react";
 import { playUISound, setUISounds, useUISounds, setUIVolume, useUIVolume } from "@/lib/ui-audio";
 export function SoundToggle({ className = "site-sound" }: { className?: string }) {

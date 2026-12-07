@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { captureExportTheme, exportThemeStyle } from "@/lib/export-theme";
 import { createPortal } from "react-dom";
 import { useState } from "react";

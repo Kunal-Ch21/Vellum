@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 package com.kcstudio.vellum;
 import android.content.Intent;import android.net.Uri;import android.os.Build;import android.provider.Settings;import androidx.core.content.FileProvider;import com.getcapacitor.*;import com.getcapacitor.annotation.*;import org.json.*;import java.io.*;import java.net.*;import java.security.MessageDigest;import java.util.concurrent.*;
 @CapacitorPlugin(name="VellumUpdates") public class VellumUpdatesPlugin extends Plugin{

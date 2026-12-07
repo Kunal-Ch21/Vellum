@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import { handleMenuKeys } from "@/lib/menu-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

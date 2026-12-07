@@ -1,1 +1,7 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import{chromium,expect}from'@playwright/test';const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({serviceWorkers:'block'});try{await p.goto((process.env.VELLUM_TEST_URL||'http://localhost:3200')+'/app');await expect(p.locator('.notebook')).toBeVisible();await p.getByRole('button',{name:'Create note',exact:true}).click();const title=p.getByRole('textbox',{name:'Note title',exact:true});await title.fill('Original title');await title.fill('Edited title');await p.getByRole('button',{name:'Canvas',exact:true}).click();await expect(p.getByRole('button',{name:'Edited title',exact:true})).toBeVisible();await p.getByRole('button',{name:'Undo move',exact:true}).click();await expect(p.getByRole('button',{name:'Original title',exact:true})).toBeVisible();await p.getByRole('button',{name:'Redo move',exact:true}).click();await expect(p.getByRole('button',{name:'Edited title',exact:true})).toBeVisible();await p.getByRole('button',{name:'Notes',exact:true}).click();await expect(p.locator('.nb-note-title strong')).toHaveText(['Edited title']);console.log('PASS cross-view metadata undo/redo: edit in Notes, undo/redo in Canvas, same resulting note in Notes.');}finally{await b.close();}

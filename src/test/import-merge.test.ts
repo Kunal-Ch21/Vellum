@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { describe, expect, it } from "vitest";
 import { mergeImportedTasks, replaceImportedTasks } from "@/lib/import-merge";
 import type { Board, Config, Task } from "@/types/board";

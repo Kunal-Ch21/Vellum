@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { unpackWorkspace } from "../src/lib/vlm-package.ts";
 export const decodeVlm = (bytes) => JSON.parse(unpackWorkspace(new Uint8Array(bytes)));
 export async function readWorkspace(page, key = "kanban:v6") {

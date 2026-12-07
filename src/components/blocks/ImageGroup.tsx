@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GripVertical, ImagePlus, Trash2, X } from "lucide-react";

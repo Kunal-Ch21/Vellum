@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { SoundToggle } from "./SoundToggle";
 import { useLiquidTheme } from "./useLiquidTheme";
 import { ThemeGlyph } from "./ThemeGlyph";
@@ -142,7 +148,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <a href="/#download">
               Downloads <ArrowDownToLine size={12} />
             </a>
-            <a href="https://github.com/Kunal-Ch21/public" target="_blank" rel="noreferrer">
+            <a href="https://github.com/Kunal-Ch21/Vellum" target="_blank" rel="noreferrer">
               Source origin <ArrowUpRight size={12} />
             </a>
             <a href="https://kccubes.vercel.app/" target="_blank" rel="noreferrer">

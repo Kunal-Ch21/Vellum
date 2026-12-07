@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 // Filesystem adapter for the shared directory workspace codec. Never follows symlinks.
 const fs = require("node:fs/promises"),
   path = require("node:path"),

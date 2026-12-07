@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { liquidFront } from "./liquidGeometry";
 
 /** Static, isolated old-theme sheet for embedded previews and browsers without VT.

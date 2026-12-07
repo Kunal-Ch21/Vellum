@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { noteText, parseNote } from "./nlm-note.ts";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import type { Board, Config, Task } from "@/types/board";

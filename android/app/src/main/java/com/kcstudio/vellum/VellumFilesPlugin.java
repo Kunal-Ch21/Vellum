@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 package com.kcstudio.vellum;
 import android.app.Activity;import android.content.Intent;import android.content.SharedPreferences;import android.net.Uri;import android.provider.DocumentsContract;import android.database.Cursor;import android.provider.OpenableColumns;import android.util.Base64;import com.getcapacitor.*;import com.getcapacitor.annotation.*;import androidx.activity.result.ActivityResult;import org.json.*;import java.io.*;import java.nio.charset.StandardCharsets;import java.util.UUID;
 @CapacitorPlugin(name="VellumFiles") public class VellumFilesPlugin extends Plugin{

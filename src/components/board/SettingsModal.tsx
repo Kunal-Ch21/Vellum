@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { PALETTES } from "@/lib/palettes";
 import { SHORTCUT_ACTIONS } from "@/lib/shortcuts";
 import { WorkspaceSettings, UpdateSettings } from "./WorkspaceSettings";

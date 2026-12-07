@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 const { contextBridge, ipcRenderer } = require("electron");
 // Deliberately narrow bridge: no Node, arbitrary IPC or filesystem exposure.
 contextBridge.exposeInMainWorld("vellumWindow", {

@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useId } from "react";
 /** One disc becomes a crescent; the rays retract instead of swapping two icons. */
 export function ThemeGlyph({ dark }: { dark: boolean }) {

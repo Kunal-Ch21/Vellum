@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 export type Priority = "low" | "medium" | "high";
 export type ColumnKey = "todo" | "inprogress" | "done";
 /** Built-in theme ids. */

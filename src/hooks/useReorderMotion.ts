@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useLayoutEffect, useRef, type RefObject } from "react";
 /** FLIP animation changes only visual transforms, never saved item coordinates. */
 export function useReorderMotion(root: RefObject<HTMLElement | null>, order: string) {

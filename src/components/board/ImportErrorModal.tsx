@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { Modal } from "./Modal";
 import type { ImportIssue } from "@/lib/import-validate";

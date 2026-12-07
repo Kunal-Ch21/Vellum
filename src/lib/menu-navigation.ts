@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 /** Scroll only the menu, never the page or a surrounding dialog. */
 export function revealMenuItem(
   container: HTMLElement | null,

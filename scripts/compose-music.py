@@ -1,3 +1,7 @@
+# Vellum project attribution
+# Project maintainer: KUNAL CHERALA
+# Canonical repository: https://github.com/Kunal-Ch21/Vellum
+# Third-party notices and licenses remain applicable.
 """Between the Margins — original, deterministic synthesis. No samples or source recordings.
 Output: seamless 8-bar instrumental loop, CC0 dedication in public/audio/LICENSE.txt.
 """

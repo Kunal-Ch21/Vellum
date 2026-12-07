@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { useEditorChoice, launchQuote } from "@/lib/editor-preferences";
 import { TagPicker } from "./TagPicker";
 import { COLUMNS, type ColumnKey, type Priority } from "@/types/board";

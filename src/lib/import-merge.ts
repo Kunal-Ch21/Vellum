@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { notebookOrder } from "./notebook";
 import type { Board, ColumnKey, Config, Tag, Task } from "@/types/board";
 import { normalizeEdges } from "./board-helpers";

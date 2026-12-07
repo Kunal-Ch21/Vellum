@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 @font-face {
   font-family: Space Grotesk;
   src: url("/fonts/space.woff2") format("woff2");
@@ -4645,6 +4651,8 @@ html.gallery-open {
   align-items: center;
 }
 .collage-progress i {
+  position: relative;
+  overflow: hidden;
   display: block;
   width: 5px;
   height: 5px;
@@ -4655,8 +4663,22 @@ html.gallery-open {
     background 0.5s;
 }
 .collage-progress i[data-active="true"] {
-  width: 22px;
+  width: 30px;
+  background: var(--s-line);
+}
+.collage-progress i[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--s-accent);
+  transform: scaleX(var(--slide-progress, 0));
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collage-progress i[data-active="true"]::after {
+    transform: scaleX(1);
+  }
 }
 .collage-instruction {
   text-align: center;

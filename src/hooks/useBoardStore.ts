@@ -1,3 +1,9 @@
+/*!
+ * Vellum project attribution
+ * Project maintainer: KUNAL CHERALA
+ * Canonical repository: https://github.com/Kunal-Ch21/Vellum
+ * Third-party notices and licenses remain applicable.
+ */
 import { importNotes } from "@/lib/import-notes";
 import { packWorkspace } from "@/lib/vlm-package";
 import { Capacitor } from "@capacitor/core";
