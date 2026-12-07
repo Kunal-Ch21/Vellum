@@ -33,11 +33,13 @@ try {
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-site-theme", "dark");
   await page.getByRole("button", { name: "Switch to light theme" }).click();
-  for (const name of ["The big picture", "The little details", "The curious questions"]) {
-    await page.getByRole("tab", { name: new RegExp(name) }).click();
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole("button", { name: "Next collage image", exact: true }).click();
     await expect
       .poll(() =>
-        page.locator(".product-window>img").evaluate((el) => el.complete && el.naturalWidth > 0),
+        page
+          .locator(".collage-slide[data-active=true] .capture-desktop")
+          .evaluate((el) => el.complete && el.naturalWidth > 0),
       )
       .toBe(true);
   }

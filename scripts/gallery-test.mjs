@@ -61,9 +61,7 @@ try {
     await p.keyboard.press("Escape");
     await expect(d).not.toBeVisible();
     await expect(p.locator("html")).not.toHaveClass(/gallery-open/);
-    await expect(
-      p.getByRole("button", { name: "Enlarge app screenshot", exact: true }),
-    ).toBeFocused();
+    await expect(p.locator(".collage-device").first()).toBeFocused();
   }
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.goto((process.env.VELLUM_TEST_URL || "http://localhost:3100") + "/");

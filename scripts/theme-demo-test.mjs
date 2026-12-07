@@ -51,13 +51,17 @@ try {
         .locator(".preview-device-bar")
         .getByRole("button", { name: device, exact: true })
         .click();
-      await expect(p.locator(".product-window>img")).toHaveAttribute(
+      await expect(
+        p.locator(`.collage-slide[data-active=true] .capture-${device.toLowerCase()}`),
+      ).toHaveAttribute(
         "src",
         `/screenshots/notebook${device === "Mobile" ? "-mobile" : ""}${theme === "dark" ? "-dark" : ""}.png`,
       );
       await expect
         .poll(() =>
-          p.locator(".product-window>img").evaluate((el) => el.complete && el.naturalWidth),
+          p
+            .locator(`.collage-slide[data-active=true] .capture-${device.toLowerCase()}`)
+            .evaluate((el) => el.complete && el.naturalWidth),
         )
         .toBe(device === "Mobile" ? 390 : 1440);
     }
@@ -78,7 +82,7 @@ try {
   await expect(f.locator(".guided-demo-strip")).toHaveAttribute("data-demo-theme", "dark");
   await expect(f.locator(".react-flow__node")).toHaveCount(5);
   await p.reload();
-  await expect(p.locator(".product-window>img")).toHaveAttribute(
+  await expect(p.locator(".collage-slide[data-active=true] .capture-desktop")).toHaveAttribute(
     "src",
     "/screenshots/notebook-dark.png",
   );

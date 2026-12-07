@@ -20,17 +20,21 @@ try {
         .locator(".preview-device-bar")
         .getByRole("button", { name: device, exact: true })
         .click();
-      await expect(p.locator(".product-window")).toHaveAttribute(
+      await expect(p.locator(" .screenshot-collage")).toHaveAttribute(
         "data-preview-device",
         device.toLowerCase(),
       );
       for (const [name, file] of [
-        ["The big picture", "notebook"],
-        ["The little details", "notes"],
-        ["The curious questions", "graphs"],
+        ["Notes & folders", "notebook"],
+        ["Rich notes & tables", "notes"],
+        ["Graphs & possibilities", "graphs"],
       ]) {
-        await p.getByRole("tab", { name: new RegExp(name) }).click();
-        const img = p.locator(".product-window>img");
+        const target = p
+          .locator(".collage-slide")
+          .filter({ has: p.locator(`img[src="/screenshots/${file}.png"]`) });
+        while ((await target.getAttribute("data-active")) !== "true")
+          await p.getByRole("button", { name: "Next collage image", exact: true }).click();
+        const img = target.locator(device === "Mobile" ? ".capture-mobile" : ".capture-desktop");
         await expect(img).toHaveAttribute(
           "src",
           `/screenshots/${file}${device === "Mobile" ? "-mobile" : ""}.png`,

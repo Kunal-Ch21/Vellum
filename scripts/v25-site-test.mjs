@@ -11,7 +11,7 @@ try {
     errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto(root);
-  await expect(p.locator(".collage-shot")).toHaveCount(4);
+  await expect(p.locator(".collage-slide")).toHaveCount(4);
   for (const size of [
     { width: 1440, height: 1000 },
     { width: 390, height: 844 },
@@ -27,15 +27,20 @@ try {
           .locator(".preview-device-bar")
           .getByRole("button", { name: "Mobile", exact: true })
           .click();
-      for (const shot of await p.locator(".collage-shot").all()) {
+      for (const shot of await p.locator(".collage-slide").all()) {
         await shot.scrollIntoViewIfNeeded();
         await expect
-          .poll(() => shot.locator("img").evaluate((i) => i.complete && i.naturalWidth > 0))
+          .poll(() =>
+            shot
+              .locator(size.width === 390 ? ".capture-mobile" : ".capture-desktop")
+              .evaluate((i) => i.complete && i.naturalWidth > 0),
+          )
           .toBe(true);
         assert.notEqual(await shot.evaluate((e) => getComputedStyle(e).transform), "none");
       }
       assert.equal(await p.locator("body").evaluate((e) => e.scrollWidth <= innerWidth), true);
-      await p.locator(".collage-shot").nth(1).click();
+      await p.locator(".collage-slide").nth(1).locator("button").click();
+      await p.getByRole("button", { name: "Enlarge app screenshot", exact: true }).click();
       await expect(p.getByRole("dialog", { name: "Vellum screenshot gallery" })).toBeVisible();
       await expect(p.locator(".gallery-count")).toContainText("4");
       await p.keyboard.press("Escape");

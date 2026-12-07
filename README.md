@@ -1,3 +1,5 @@
+> **Website collage update:** one sliding four-image collage replaces the old overview + screenshot tabs. Angled neighboring frames straighten as they move forward, and Desktop/Mobile transitions reshape the frames while crossfading real device-specific screenshots. See [WEBSITE-COLLAGE.md](WEBSITE-COLLAGE.md). Native 1.0.0 installers are unchanged.
+
 > **Current stable 1.0.0 · internal build 2026120507:** improved Notes editing/properties, spacious responsive editors, remembered modes, visible block borders and hover states, complete downloadable Help, distinct violet `.nlm` icon, Settings layout fix and six rotating welcomes. Normal-file storage, additive imports and custom Windows setup retained. See [UPDATE-1.0.md](UPDATE-1.0.md), [VALIDATION-1.0.md](VALIDATION-1.0.md), and [the complete app guide](docs/Vellum-1.0.0-Guide.md). Earlier 2.x documents describe superseded development builds; the intentional public version reset does not reset the internal updater build.
 
 # Vellum — connected notes, tasks, and data

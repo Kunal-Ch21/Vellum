@@ -1,3 +1,4 @@
+import { ScreenshotCollage } from "./ScreenshotCollage";
 import { IdeaConstellation } from "./IdeaConstellation";
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -7,7 +8,6 @@ import {
   ArrowDownToLine,
   Play,
   RotateCcw,
-  Maximize2,
   Plus,
   Minus,
   Check,
@@ -186,7 +186,7 @@ function HomeContent() {
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [faq, setFaq] = useState<number | null>(0);
   const lightbox = useRef<HTMLDialogElement>(null);
-  const shotTrigger = useRef<HTMLImageElement>(null);
+  const shotTrigger = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState(0);
   const shotOrder = ["canvas", "board", "notes", "graphs"] as const;
   const changeShot = (direction: number) =>
@@ -340,118 +340,16 @@ function HomeContent() {
             </p>
             <DeviceSwitch device={device} onChange={setDevice} />
           </div>
-          <div
-            className={`app-collage ${device === "mobile" ? "is-mobile" : ""}`}
-            aria-label="App screenshot overview"
-          >
-            {shotOrder.map((key, i) => (
-              <button
-                className={`collage-shot collage-shot-${i}`}
-                key={key}
-                aria-label={`Enlarge ${shots[key].label.toLowerCase()} screenshot`}
-                onClick={() => {
-                  setActiveShot(key);
-                  openGallery();
-                }}
-              >
-                <img
-                  src={shots[key].src}
-                  loading="lazy"
-                  alt={`${device} ${siteTheme} Forest: ${shots[key].label.toLowerCase()}`}
-                  width={device === "mobile" ? 390 : 1440}
-                  height={device === "mobile" ? 844 : 900}
-                />
-                <span>
-                  <b>0{i + 1}</b>
-                  {key === "canvas"
-                    ? "Notes & folders"
-                    : key === "board"
-                      ? "Canvas connections"
-                      : key === "notes"
-                        ? "Tables & details"
-                        : "Graphs & ideas"}
-                  <Maximize2 size={13} />
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="collage-hint">
-            Four sides of the same notebook. Select any view for a closer look.
-          </p>
-          <div
-            className={`product-window ${device === "mobile" ? "is-mobile" : ""}`}
-            data-preview-device={device}
-          >
-            <div className="product-chrome">
-              <div>
-                <i />
-                <i />
-                <i />
-              </div>
-              <span>
-                vellum / {device === "mobile" ? "a little room, on the go" : "your space to think"}
-              </span>
-              <a href="#download">
-                Get the app <ArrowUpRight size={13} />
-              </a>
-            </div>
-            <img
-              key={siteTheme + device + activeShot}
-              ref={shotTrigger}
-              onClick={openGallery}
-              role="button"
-              tabIndex={0}
-              aria-label="Enlarge app screenshot"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  openGallery();
-                }
-              }}
-              src={shots[activeShot].src}
-              width={device === "mobile" ? 390 : 1440}
-              height={device === "mobile" ? 844 : 900}
-              loading="lazy"
-              alt={`Actual Vellum ${device} app screenshot in Forest green: ${shots[activeShot].label.toLowerCase()}`}
-            />
-            <div className="screenshot-caption">
-              <span>
-                <i />
-                {shots[activeShot].label}
-              </span>
-              <p>{shots[activeShot].caption}</p>
-              <small>{device === "mobile" ? "Mobile" : "Desktop"} · Forest</small>
-            </div>
-          </div>
-          <div className="screenshot-tabs" role="tablist" aria-label="Explore the app">
-            {shotOrder.map((tab, i) => (
-              <button
-                key={tab}
-                role="tab"
-                aria-selected={activeShot === tab}
-                onClick={() => setActiveShot(tab)}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    const next =
-                      (i + (e.key === "ArrowRight" ? 1 : shotOrder.length - 1)) % shotOrder.length;
-                    setActiveShot(shotOrder[next]!);
-                    (e.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
-                  }
-                }}
-              >
-                <span>0{i + 1}</span>
-                {tab === "canvas"
-                  ? "The big picture"
-                  : tab === "board"
-                    ? "The connected canvas"
-                    : tab === "notes"
-                      ? "The little details"
-                      : "The curious questions"}
-                <ArrowUpRight size={14} />
-              </button>
-            ))}
-          </div>
+          <ScreenshotCollage
+            device={device}
+            theme={siteTheme}
+            active={activeShot}
+            onSelect={setActiveShot}
+            onEnlarge={(trigger) => {
+              shotTrigger.current = trigger;
+              openGallery();
+            }}
+          />
           <div className="site-features">
             {features.map(({ icon: Icon, title, text, n }) => (
               <article key={n}>

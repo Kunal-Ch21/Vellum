@@ -30,7 +30,8 @@
     "test:audio": "node scripts/audio-test.mjs",
     "test:arrangement": "node scripts/arrangement-test.mjs",
     "test:notebook": "node scripts/notebook-test.mjs",
-    "test:polish": "node scripts/polish-test.mjs && node scripts/polish-extended-test.mjs"
+    "test:polish": "node scripts/polish-test.mjs && node scripts/polish-extended-test.mjs",
+    "test:collage": "node scripts/collage-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
