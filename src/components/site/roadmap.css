@@ -1,0 +1,292 @@
+/* An open notebook on a desk. Only the turning leaf moves, using transforms. */
+.vellum-site .nbk {
+  --paper: #fffdf6;
+  --ink: #243a32;
+  --rule: #cfe0d8;
+  --desk: #e8ece3;
+  padding: 26px 20px 60px;
+  background: var(--desk);
+  color: var(--ink);
+  position: relative;
+  z-index: 1;
+}
+[data-site-theme="dark"] .vellum-site .nbk {
+  --paper: #1b2723;
+  --ink: #e6f2ec;
+  --rule: #31453d;
+  --desk: #0b1311;
+}
+.nbk header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+.vellum-site .nbk h1 {
+  font-size: clamp(34px, 4.4vw, 52px);
+  line-height: 1.05;
+  margin: 8px 0 10px;
+}
+.nbk-tabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.nbk [data-ink="0"] {
+  --tab: #e9a23b;
+}
+.nbk [data-ink="1"] {
+  --tab: #e96a52;
+}
+.nbk [data-ink="2"] {
+  --tab: #4f7dff;
+}
+.nbk [data-ink="3"] {
+  --tab: #8b64e8;
+}
+.nbk [data-ink="4"] {
+  --tab: #1fa477;
+}
+.nbk-tabs button {
+  padding: 9px 18px 12px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--tab) 45%, var(--desk));
+  color: var(--ink);
+  font:
+    700 13px "JetBrains Mono",
+    monospace;
+  cursor: pointer;
+  translate: 0 5px;
+  transition: translate 0.2s;
+}
+.nbk-tabs button:hover {
+  translate: 0 1px;
+}
+.nbk-tabs button[aria-current] {
+  background: var(--tab);
+  color: #10150f;
+  translate: 0 0;
+}
+.nbk-book {
+  position: relative;
+  max-width: 1040px;
+  height: clamp(520px, calc(100vh - 190px), 660px);
+  margin: 0 auto;
+  perspective: 2400px;
+  touch-action: pan-y;
+  border-radius: 18px;
+  /* The cover boards peeking out around the paper. */
+  box-shadow:
+    0 0 0 10px #1d5443,
+    0 40px 70px -20px #0009;
+}
+.nbk-spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+}
+.nbk-page {
+  height: 100%;
+  overflow: auto;
+  padding: 44px 46px;
+  background: var(--paper);
+  color: var(--ink);
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.nbk-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 14px 0 0 14px;
+  box-shadow: inset -28px 0 30px -28px #0007;
+}
+.nbk-changes {
+  border-radius: 0 14px 14px 0;
+  box-shadow: inset 28px 0 30px -28px #0007;
+}
+.nbk-chapter,
+.nbk-cover time {
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.nbk-cover > strong {
+  font:
+    700 clamp(70px, 10vw, 136px) / 1 "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.07em;
+  color: var(--tab);
+  margin: 26px 0 18px;
+}
+.vellum-site .nbk h2 {
+  font-size: 36px;
+  line-height: 1.12;
+  margin: 0 0 14px;
+}
+.vellum-site .nbk-cover p {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.nbk-stamp {
+  margin: auto 0 14px;
+  padding: 8px 16px;
+  border: 3px double var(--tab);
+  border-radius: 10px;
+  color: var(--tab);
+  font:
+    700 13px "JetBrains Mono",
+    monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  rotate: -5deg;
+}
+.vellum-site .nbk h3 {
+  font-size: 24px;
+  margin: 0 0 18px;
+}
+.nbk-changes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nbk-changes li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.nbk mark {
+  margin-right: 6px;
+  padding: 0 6px;
+  font:
+    700 10px "JetBrains Mono",
+    monospace;
+  text-transform: uppercase;
+  color: #10201a;
+  background: #a8efc9;
+  border-radius: 3px;
+}
+.nbk mark[data-type="fixed"] {
+  background: #ffd98a;
+}
+.nbk mark[data-type="polish"] {
+  background: #d8c6ff;
+}
+.nbk-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 2;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.nbk-leaf > div {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.nbk-leaf > div + div {
+  transform: rotateY(180deg);
+}
+.nbk-leaf[data-turn="forward"] {
+  left: 50%;
+  transform-origin: left;
+  animation: nbk-forward 0.9s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+}
+.nbk-leaf[data-turn="back"] {
+  left: 0;
+  transform-origin: right;
+  animation: nbk-back 0.9s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+}
+.nbk-turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  margin-top: 40px;
+  font:
+    700 14px "JetBrains Mono",
+    monospace;
+}
+.nbk-turn button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 40px;
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font:
+    700 14px "DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+.nbk-turn button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+@keyframes nbk-forward {
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes nbk-back {
+  to {
+    transform: rotateY(180deg);
+  }
+}
+/* Phones show one page above the other, and the new page swings in. */
+@media (max-width: 760px) {
+  .nbk-book {
+    height: auto;
+    box-shadow:
+      0 0 0 6px #1d5443,
+      0 24px 40px -18px #0009;
+  }
+  .nbk-spread {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    transform-origin: left;
+    animation: nbk-swing 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .nbk-page {
+    height: auto;
+    padding: 28px 22px;
+  }
+  .nbk-cover {
+    border-radius: 12px 12px 0 0;
+  }
+  .nbk-changes {
+    border-radius: 0 0 12px 12px;
+    border-top: 2px dashed var(--rule);
+  }
+  .nbk-stamp {
+    margin: 18px 0 14px;
+  }
+  .vellum-site .nbk h2 {
+    font-size: 28px;
+  }
+  .nbk-leaf {
+    display: none;
+  }
+}
+@keyframes nbk-swing {
+  from {
+    opacity: 0.2;
+    transform: perspective(1200px) rotateY(-24deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nbk-spread {
+    animation: none;
+  }
+}

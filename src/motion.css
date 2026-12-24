@@ -2,10 +2,10 @@
 @view-transition {
   navigation: auto;
 }
-::view-transition-old(root) {
+html:not([data-theme-engine])::view-transition-old(root) {
   animation: page-out 0.22s ease both;
 }
-::view-transition-new(root) {
+html:not([data-theme-engine])::view-transition-new(root) {
   animation: page-in 0.4s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes page-out {
@@ -80,8 +80,8 @@
     opacity: 1;
     translate: none;
   }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
+  html:not([data-theme-engine])::view-transition-old(root),
+  html:not([data-theme-engine])::view-transition-new(root) {
     animation: none;
   }
 }
@@ -127,4 +127,9 @@
     opacity: 0;
     scale: 0.92;
   }
+}
+
+/* Solid page colours replace the old tiled backdrop. */
+.vellum-site .ambient-field {
+  display: none;
 }

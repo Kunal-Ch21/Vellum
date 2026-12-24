@@ -39,11 +39,20 @@
       "date": "2026-12-23",
       "title": "Colour and comfort",
       "kind": "feature",
-      "summary": "An in-app colour picker and tidier phone controls.",
+      "summary": "A themed colour picker, coloured priorities and tidier Canvas layouts.",
       "changes": [
-        ["added", "Custom colour picker with hex, presets and recent colours"],
-        ["fixed", "Priority colours in Notes and button outlines on phones"],
-        ["polish", "Compact, centred Canvas layouts"]
+        [
+          "added",
+          "Themed colour picker with hue, saturation and brightness, hex entry, 24 presets and recent colours"
+        ],
+        ["added", "Green, amber and red priority colours in Notes, matching the Canvas"],
+        [
+          "polish",
+          "Compact Tree, Horizontal tree and Radial layouts on desktop and Android, fully undoable"
+        ],
+        ["fixed", "Disconnected notes no longer stretch a layout into one long strip"],
+        ["fixed", "Button and Read/Edit outlines restored on phones"],
+        ["fixed", "Android PDF export uses the full page width"]
       ]
     },
     {
@@ -51,34 +60,49 @@
       "date": "2026-12-13",
       "title": "Find your way back",
       "kind": "feature",
-      "summary": "Better navigation on narrow windows and phones.",
+      "summary": "Easier navigation on phones and narrow windows, plus better imports and touch controls.",
       "changes": [
         ["fixed", "The selected note is remembered between Notes, Canvas and restarts"],
-        ["added", "One-finger hold menus on the Canvas"],
-        ["polish", "Settings navigation stays put while its content scrolls"]
+        ["fixed", "The editor stays visible when a window narrows with the notes list hidden"],
+        ["polish", "Imported notes appear first in Manual order, dated at upload time"],
+        ["added", "Touch and hold the Canvas or a connection to open its menu"],
+        ["polish", "Settings search and navigation stay put while content scrolls"],
+        ["polish", "Clearer editor controls, breadcrumbs and Settings on phones"],
+        [
+          "fixed",
+          "Queue, graph and expanded-note toolbar problems in data-structure and diagram blocks"
+        ]
       ]
     },
     {
       "version": "1.5.0",
       "date": "2026-12-07",
-      "title": "Room to grow",
+      "title": "Android polish",
       "kind": "feature",
-      "summary": "Structures, documents and a more capable editor.",
+      "summary": "A smoother phone app, with fixes for dragging and selecting on the Canvas.",
       "changes": [
-        ["added", "Data structure and algorithm blocks"],
-        ["added", "Focal zoom, find in note and richer exports"]
+        ["added", "Bottom navigation for Notes and Canvas on Android"],
+        ["added", "Select notes mode and collapsible note details"],
+        ["polish", "Larger touch targets, readable editor text and full-screen phone dialogs"],
+        ["polish", "Drag a Canvas card by its body or title on Android"],
+        ["added", "Pan and Select modes to select and move several cards"],
+        ["fixed", "Selection on Windows no longer includes empty space below a card"],
+        ["fixed", "Menus close reliably, and blank note titles can no longer be saved"]
       ]
     },
     {
       "version": "1.0.0",
       "date": "2026-12-07",
-      "title": "The first page",
+      "title": "The first stable release",
       "kind": "launch",
       "summary": "Notes, folders and a connected Canvas for Windows, Android and the web.",
       "changes": [
-        ["added", "Rich notes with tables, charts, graphs and code"],
-        ["added", "A visual Canvas that connects the same notes"],
-        ["added", "Local-first storage with no account"]
+        ["added", "Folders, a notes list and a reader and editor, with Read and Edit modes"],
+        ["added", "A Canvas showing the same notes, with connections and tree layouts"],
+        ["added", "Text, headings, code, images, tables, charts and function graphs"],
+        ["added", "Notes saved as ordinary files in a folder you choose, with no account"],
+        ["added", "Import and export, including PDF, Word, HTML and Markdown"],
+        ["added", "Light and dark modes with 16 colour palettes, keyboard shortcuts and Trash"]
       ]
     }
   ]

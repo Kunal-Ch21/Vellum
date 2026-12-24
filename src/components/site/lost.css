@@ -1,0 +1,295 @@
+/* The 404 page: a small radio station somewhere off the page. */
+.vellum-site main.not-found.lost-frequency {
+  --lost-bg: #fff3e4;
+  --lost-glow: #ffb59a;
+  --lost-glow2: #c9b4ff;
+  --lost-four: #ff6b4a;
+  --lost-four2: #6a4be0;
+  --lost-star: #7a52e8;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  max-width: none;
+  margin: 0;
+  padding-inline: max(20px, calc((100% - 1100px) / 2));
+  background:
+    radial-gradient(700px 520px at 12% 22%, var(--lost-glow), transparent 70%),
+    radial-gradient(760px 560px at 90% 38%, var(--lost-glow2), transparent 70%), var(--lost-bg);
+}
+[data-site-theme="dark"] .vellum-site main.not-found.lost-frequency {
+  --lost-bg: #0c0822;
+  --lost-glow: #4a1f4f;
+  --lost-glow2: #14406b;
+  --lost-four: #ff8a6b;
+  --lost-four2: #b9a1ff;
+  --lost-star: #fff1b8;
+}
+.lost-decor {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lost-star {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lost-star);
+  animation: lost-twinkle 4.2s ease-in-out infinite;
+}
+.lost-comet {
+  position: absolute;
+  top: 12%;
+  left: -160px;
+  width: 140px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--lost-star));
+  rotate: 16deg;
+  animation: lost-comet 7s ease-in infinite;
+}
+.lost-comet.second {
+  top: 44%;
+  animation-delay: 3.5s;
+}
+/* The outer span follows the pointer; the card inside drifts by itself. */
+.lost-paper {
+  position: absolute;
+  translate: calc(var(--px, 0) * var(--depth) * 1px) calc(var(--py, 0) * var(--depth) * 1px);
+  transition: translate 0.4s ease-out;
+}
+.vellum-site .lost-paper em {
+  display: block;
+  padding: 16px 20px 34px;
+  border-radius: 12px;
+  background: #fffdf6;
+  color: #243a32;
+  font:
+    700 12px "JetBrains Mono",
+    monospace;
+  box-shadow: 0 18px 40px #00000030;
+  animation: lost-drift 8s ease-in-out infinite;
+}
+.paper-0 {
+  left: 5%;
+  top: 160px;
+  rotate: -9deg;
+  --depth: -46;
+}
+.paper-1 {
+  right: 6%;
+  top: 140px;
+  rotate: 8deg;
+  --depth: 60;
+}
+.paper-2 {
+  left: 10%;
+  top: 430px;
+  rotate: 7deg;
+  --depth: 34;
+}
+.paper-3 {
+  right: 9%;
+  top: 450px;
+  rotate: -7deg;
+  --depth: -30;
+}
+.vellum-site .paper-1 em {
+  animation-delay: -2s;
+  background: #ffd34d;
+}
+.vellum-site .paper-2 em {
+  animation-delay: -4s;
+  background: #9df2c4;
+}
+.vellum-site .paper-3 em {
+  animation-delay: -6s;
+}
+.vellum-site .lost-frequency .error-visual {
+  translate: calc(var(--px, 0) * 18px) calc(var(--py, 0) * 12px);
+}
+.vellum-site main.not-found.lost-frequency .error-four {
+  background: linear-gradient(160deg, var(--lost-four), var(--lost-four2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: lost-bob 4.5s ease-in-out infinite;
+}
+.vellum-site main.not-found.lost-frequency .error-four.last {
+  animation-delay: -2.25s;
+}
+.lost-rings,
+.lost-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.lost-rings i {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  margin: -105px;
+  border-radius: 50%;
+  border: 2px solid var(--lost-four2);
+  opacity: 0;
+}
+.is-playing .lost-rings i {
+  animation: lost-ring 2.5s linear infinite;
+}
+.is-playing .lost-rings i:nth-child(2) {
+  animation-delay: 0.83s;
+}
+.is-playing .lost-rings i:nth-child(3) {
+  animation-delay: 1.66s;
+}
+.lost-burst i {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.lost-burst i::before {
+  content: "✦";
+  position: absolute;
+  font-size: 22px;
+  color: var(--lost-four);
+  opacity: 0;
+  animation: lost-burst 0.9s ease-out;
+}
+.lost-burst i:nth-child(even)::before {
+  color: var(--lost-four2);
+  font-size: 15px;
+}
+.lost-wave {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  height: 56px;
+  margin: 8px auto 20px;
+  max-width: 640px;
+}
+.lost-wave i {
+  flex: 1;
+  border-radius: 6px;
+  background: linear-gradient(var(--lost-four), var(--lost-four2));
+  transform-origin: bottom;
+  transform: scaleY(0.18);
+  transition: transform 0.4s;
+}
+.is-playing .lost-wave i {
+  animation: lost-eq 0.9s ease-in-out infinite alternate;
+}
+.lost-ribbon {
+  width: 110vw;
+  margin: 0 0 38px 50%;
+  translate: -50% 0;
+  rotate: -2deg;
+  overflow: hidden;
+  padding: 11px 0;
+  background: var(--lost-four2);
+  color: var(--lost-bg);
+  font:
+    700 13px "JetBrains Mono",
+    monospace;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.lost-ribbon div {
+  display: flex;
+  width: max-content;
+  animation: lost-scroll 30s linear infinite;
+}
+@keyframes lost-twinkle {
+  50% {
+    opacity: 0.15;
+    scale: 0.5;
+  }
+}
+@keyframes lost-comet {
+  0%,
+  60% {
+    translate: 0 0;
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    translate: 120vw 34vw;
+    opacity: 0;
+  }
+}
+@keyframes lost-drift {
+  50% {
+    translate: 0 -16px;
+    rotate: 3deg;
+  }
+}
+@keyframes lost-bob {
+  50% {
+    translate: 0 -14px;
+  }
+}
+@keyframes lost-ring {
+  0% {
+    opacity: 0.7;
+    scale: 0.8;
+  }
+  100% {
+    opacity: 0;
+    scale: 2;
+  }
+}
+@keyframes lost-burst {
+  from {
+    opacity: 1;
+    translate: 0 -60px;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -230px;
+    rotate: 180deg;
+  }
+}
+@keyframes lost-eq {
+  from {
+    transform: scaleY(0.15);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes lost-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .paper-0 {
+    left: -26px;
+    top: 120px;
+  }
+  .paper-1 {
+    right: -30px;
+    top: 110px;
+  }
+  .paper-2,
+  .paper-3 {
+    display: none;
+  }
+  .lost-wave {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lost-frequency *,
+  .lost-frequency *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
