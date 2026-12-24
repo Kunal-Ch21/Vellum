@@ -36,10 +36,10 @@ function Timeline() {
     const width = el.clientWidth;
     const narrow = width < 700;
     const middle = narrow ? 18 : width / 2;
-    const swing = narrow ? 9 : 34;
+    const swing = narrow ? 9 : 58;
     const dots = [...el.children].map(
       (item, i) =>
-        [middle + (i % 2 ? swing : -swing), (item as HTMLElement).offsetTop + 46] as [
+        [middle + (i % 2 ? swing : -swing), (item as HTMLElement).offsetTop + 56] as [
           number,
           number,
         ],
@@ -82,8 +82,12 @@ function Timeline() {
         else high = mid;
       }
       const point = line.getPointAtLength(low);
+      el.parentElement?.style.setProperty("--lit", String(low / (line.getTotalLength() || 1)));
       light.current.setAttribute("cx", String(point.x));
       light.current.setAttribute("cy", String(point.y));
+      const halo = light.current.previousElementSibling;
+      halo?.setAttribute("cx", String(point.x));
+      halo?.setAttribute("cy", String(point.y));
       const items = [...el.children] as HTMLElement[];
       const here = items.filter((item) => item.offsetTop <= target).at(-1) ?? items[0];
       if (here?.dataset["version"]) setCurrent(here.dataset["version"]);
@@ -115,15 +119,22 @@ function Timeline() {
     <main id="main-content" className="roadmap">
       <header className="roadmap-hero">
         <span className="site-badge">
-          <i />
-          CURRENT VERSION v{VERSION}
+          <i />v{VERSION} · current release
         </span>
         <h1>
           Every page,
           <br />
-          <em>from the first one.</em>
+          <em>from the first one</em>
+          <br />
+          to now.
         </h1>
-        <p>How Vellum has grown. Open a version to see what changed.</p>
+        <p>
+          {RELEASES.length} releases on one thread. <b>Open any card</b> to watch its changes stack
+          up, or flip the whole journey.
+        </p>
+        <code>
+          v{RELEASES.at(-1)!.version} ──▶ v{VERSION} · {day(RELEASES[0]!.date)}
+        </code>
         <dl>
           {stats.map(([value, label]) => (
             <div key={label}>
@@ -135,10 +146,33 @@ function Timeline() {
       </header>
       <div className="roadmap-track">
         <svg width={wave.width} height={wave.height} aria-hidden="true">
-          <path ref={path} d={wave.d} />
+          <defs>
+            <linearGradient
+              id="rm-ink"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+              gradientUnits="objectBoundingBox"
+            >
+              <stop offset="0" stopColor="#6ee7b7" />
+              <stop offset="0.5" stopColor="#67c8ff" />
+              <stop offset="1" stopColor="#ffc46b" />
+            </linearGradient>
+          </defs>
+          <path className="roadmap-rail" d={wave.d} />
+          <path className="roadmap-glow" d={wave.d} pathLength={1} />
+          <path ref={path} className="roadmap-line" d={wave.d} pathLength={1} />
           {wave.dots.map(([x, y], i) => (
-            <circle className="roadmap-dot" key={i} cx={x} cy={y} r={7} />
+            <g key={i} className="roadmap-node" data-kind={list[i]?.kind}>
+              <circle cx={x} cy={y} r={15} />
+              <circle className="roadmap-dot" cx={x} cy={y} r={6} />
+              <text x={x} y={y - 24}>
+                v{list[i]?.version}
+              </text>
+            </g>
           ))}
+          <circle className="roadmap-halo" r={16} />
           <circle ref={light} className="roadmap-light" r={6} />
         </svg>
         <ol ref={track}>
@@ -146,11 +180,21 @@ function Timeline() {
             const shown = open.has(release.version);
             return (
               <li key={release.version} data-version={release.version}>
-                <article data-kind={release.kind} data-side={i % 2 ? "right" : "left"}>
+                <article
+                  data-reveal
+                  data-kind={release.kind}
+                  data-side={i % 2 ? "right" : "left"}
+                  onClick={(e) => {
+                    if (!(e.target as Element).closest("button, ul")) toggle(release.version);
+                  }}
+                >
                   <span className="roadmap-ghost" aria-hidden="true">
                     {release.version}
                   </span>
                   <p className="roadmap-meta">
+                    <span>
+                      BUILD / {String(RELEASES.length - RELEASES.indexOf(release)).padStart(2, "0")}
+                    </span>
                     <b>v{release.version}</b>
                     <span className="roadmap-kind">{release.kind}</span>
                     <time dateTime={release.date}>{day(release.date)}</time>
@@ -162,13 +206,13 @@ function Timeline() {
                     aria-expanded={shown}
                     onClick={() => toggle(release.version)}
                   >
-                    {shown ? "Close" : `See ${release.changes.length} changes`}
+                    {shown ? "Close" : `Build ${release.changes.length} changes`}
                     <ChevronDown size={15} />
                   </button>
                   {shown && (
                     <ul>
                       {release.changes.map(([type, text], n) => (
-                        <li key={text} style={{ animationDelay: `${n * 60}ms` }}>
+                        <li key={text} style={{ animationDelay: `${n * 90}ms` }}>
                           <span data-type={type}>{type}</span>
                           {text}
                         </li>

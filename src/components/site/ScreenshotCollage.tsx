@@ -4,7 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { ArrowLeft, ArrowRight, Maximize2, Pause, Play } from "lucide-react";
 
 const SLIDE_DURATION_MS = 4000;
@@ -63,6 +63,41 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
     if (manual)
       setAnnouncement(captures[next].name + ", " + (((index + direction + 4) % 4) + 1) + " of 4");
   };
+  // Slide between layouts by animating only transforms, from where each frame was to where it is.
+  const places = useRef(new Map<Element, { x: number; y: number; w: number }>());
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const settle = (play: boolean) =>
+      node.querySelectorAll<HTMLElement>(".collage-slide").forEach((slide) => {
+        slide.getAnimations?.().forEach((animation) => animation.cancel());
+        const box = slide.getBoundingClientRect();
+        const frame = node.getBoundingClientRect();
+        const next = {
+          x: box.left + box.width / 2 - frame.left,
+          y: box.top + box.height / 2 - frame.top,
+          w: box.width,
+        };
+        const before = places.current.get(slide);
+        places.current.set(slide, next);
+        if (!play || !before || !next.w || !slide.animate) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const scale = before.w / next.w;
+        const x = before.x - next.x - (slide.offsetWidth / 2) * (1 - scale);
+        const y = before.y - next.y - (slide.offsetHeight / 2) * (1 - scale);
+        slide.animate(
+          [
+            { translate: `${x}px ${y}px`, scale: String(scale) },
+            { translate: "0px 0px", scale: "1" },
+          ],
+          { duration: 560, easing: "cubic-bezier(0.22, 0.75, 0.18, 1)" },
+        );
+      });
+    settle(true);
+    const resized = () => settle(false);
+    addEventListener("resize", resized);
+    return () => removeEventListener("resize", resized);
+  }, [active, device]);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReduced(media.matches);
@@ -220,7 +255,8 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
                     aria-hidden={device !== "desktop"}
                     width="1440"
                     height="900"
-                    loading="lazy"
+                    loading={visible ? "eager" : "lazy"}
+                    decoding="async"
                     draggable={false}
                   />
                   <img
@@ -230,7 +266,8 @@ export function ScreenshotCollage({ device, theme, active, onSelect, onEnlarge }
                     aria-hidden={device !== "mobile"}
                     width="390"
                     height="844"
-                    loading="lazy"
+                    loading={visible ? "eager" : "lazy"}
+                    decoding="async"
                     draggable={false}
                   />
                   <span className="collage-enlarge" aria-hidden="true">

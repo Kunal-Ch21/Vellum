@@ -1,0 +1,130 @@
+/* Page-to-page crossfade where the browser supports it. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: page-out 0.22s ease both;
+}
+::view-transition-new(root) {
+  animation: page-in 0.4s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+/* Scroll reveals: only opacity and translate, which the GPU handles cheaply. */
+.vellum-site [data-rv] {
+  transition:
+    opacity 0.7s ease,
+    translate 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vellum-site [data-rv="wait"] {
+  opacity: 0;
+  translate: 0 34px;
+}
+.vellum-site :is(.site-features article, .inside-grid figure):nth-child(3n + 2) {
+  transition-delay: 0.09s;
+}
+.vellum-site :is(.site-features article, .inside-grid figure):nth-child(3n) {
+  transition-delay: 0.18s;
+}
+
+/* Performance: nothing animates off screen, and no live blurs or filter halos. */
+.vellum-site [data-offscreen] *,
+.vellum-site [data-offscreen] *::before,
+.vellum-site [data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+.vellum-site *,
+.vellum-site *::before {
+  backdrop-filter: none !important;
+}
+.vellum-site .site-header {
+  background: var(--s-surface);
+}
+.vellum-site .lit-thread {
+  filter: none;
+}
+.vellum-site .lit-thread.is-lit,
+.vellum-site .mark-thread,
+.vellum-site .mark-seed {
+  animation: none;
+}
+.vellum-site .idea-orbit:hover {
+  filter: none;
+}
+/* Carousel: positions change at once and are animated with transforms (see ScreenshotCollage). */
+.screenshot-collage .collage-stage,
+.screenshot-collage .collage-slide,
+.screenshot-collage .collage-device,
+.screenshot-collage .collage-screen,
+.screenshot-collage .collage-machine-bar {
+  transition: none;
+}
+.screenshot-collage .collage-slide[data-position] {
+  filter: none;
+}
+.screenshot-collage .collage-slide:not([data-position="0"]) {
+  opacity: 0.82;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vellum-site [data-rv="wait"] {
+    opacity: 1;
+    translate: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Inside the app: gentle arrivals when you move between notes and views. */
+@media (prefers-reduced-motion: no-preference) {
+  .nb-note-list > * {
+    animation: app-slide 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .nb-content > * {
+    animation: app-rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .react-flow__node > * {
+    animation: app-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  }
+  :is(.nb-note-list, .nb-content) > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  :is(.nb-note-list, .nb-content) > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  :is(.nb-note-list, .nb-content) > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  :is(.nb-note-list, .nb-content) > :nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+}
+@keyframes app-slide {
+  from {
+    opacity: 0;
+    translate: -14px 0;
+  }
+}
+@keyframes app-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes app-pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}

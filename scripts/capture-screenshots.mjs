@@ -1,9 +1,10 @@
 // Captures the website screenshots from the real app, with made-up sample notes.
 // Run `npm run build && npm start`, then `npm run screenshots` in a second terminal.
 import { chromium, expect } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 
 const root = process.env.VELLUM_TEST_URL || "http://localhost:3000";
+await rm("public/screenshots", { recursive: true, force: true });
 await mkdir("public/screenshots", { recursive: true });
 
 /** Puts sample data straight into the app's own browser storage. */
@@ -206,9 +207,23 @@ const link = (id, source, target, side = ["right", "left"]) => ({
   sourceHandle: "s-" + side[0],
   targetHandle: "t-" + side[1],
 });
+const water =
+  "The water cycle. Sun heats water in seas and lakes, it evaporates, rises, cools and condenses into clouds, then falls as rain or snow. Some soaks into the ground, some runs off into rivers and goes back to the sea. Of all fresh water, ice holds about 69 percent, groundwater 30, rivers and lakes 1. Remember to revise evaporation vs transpiration, draw the diagram, practise 2 questions.";
+notes.push(
+  note(
+    "water",
+    "Water cycle, rough notes",
+    "study",
+    "todo",
+    "medium",
+    { x: 900, y: 340 },
+    [study],
+    [text("w1", water)],
+  ),
+);
 const board = {
   columnOrder: ["todo", "inprogress", "done"],
-  columns: { todo: ["hampi", "books"], inprogress: ["garden", "motion"], done: ["stack"] },
+  columns: { todo: ["hampi", "books", "water"], inprogress: ["garden", "motion"], done: ["stack"] },
   tasks: Object.fromEntries(notes.map((n) => [n.id, n])),
   edges: [
     link("e1", "garden", "motion"),
@@ -222,46 +237,211 @@ const board = {
     { id: "trips", name: "Trips" },
   ],
 };
-// What a chat AI might send back; pasted through Manual AI, exactly as a person would.
-const reply = JSON.stringify({
-  message: "I made a short revision sheet from your projectile note. Check it, then apply.",
+// Sample replies, served by a stand-in for "your AI service". The app treats them like any reply.
+const redesign = {
+  message: "I turned your rough paragraph into a revision page. Check it, then apply.",
   operations: [
     {
-      op: "new_note",
-      title: "Revision: projectile motion",
+      op: "update",
+      id: "n1.b1",
       blocks: [
-        { type: "heading", text: "Three things to remember" },
-        {
-          type: "text",
-          text: "- Horizontal speed stays the same\n- Gravity only changes the vertical speed\n- 45° gives the longest range on level ground",
-        },
+        { type: "heading", text: "Four stages, one loop" },
         {
           type: "table",
-          name: "Range at 45 degrees",
-          columns: ["Speed (m/s)", "Range (m)"],
+          name: "The stages",
+          columns: ["Stage", "What happens"],
           rows: [
-            ["10", "10.2"],
-            ["14", "20.0"],
-            ["18", "33.1"],
+            ["Evaporation", "The sun turns water into vapour"],
+            ["Condensation", "Vapour cools into clouds"],
+            ["Precipitation", "Rain or snow falls"],
+            ["Collection", "Rivers and ground carry it back"],
+          ],
+        },
+        {
+          type: "chart",
+          kind: "donut",
+          title: "Where fresh water is (%)",
+          columns: ["Store", "Share"],
+          rows: [
+            ["Ice", 69],
+            ["Groundwater", 30],
+            ["Rivers and lakes", 1],
+          ],
+        },
+        {
+          type: "checklist",
+          title: "Before the test",
+          items: ["Evaporation vs transpiration", "Draw the diagram", "Practise two questions"],
+        },
+      ],
+    },
+  ],
+};
+const flow = {
+  message: "Here is your watering routine as a flowchart.",
+  operations: [
+    {
+      op: "add",
+      note: "n1",
+      blocks: [
+        {
+          type: "flowchart",
+          title: "Should I water today?",
+          steps: [
+            "Touch the soil",
+            "Is it dry an inch down?",
+            "Water slowly",
+            "Note it in the journal",
           ],
         },
       ],
     },
   ],
-});
+};
+
+/** Stands in for the desktop app's AI connection so no real service or key is needed. */
+async function connectSampleAi(page) {
+  await page.addInitScript(
+    ({ redesign, flow }) => {
+      localStorage.setItem(
+        "vellum:ai-providers",
+        JSON.stringify([
+          {
+            id: "sample",
+            name: "Your AI",
+            baseUrl: "https://ai.example.com/v1",
+            model: "connected",
+            inputPrice: 0,
+            outputPrice: 0,
+          },
+        ]),
+      );
+      localStorage.setItem("vellum:ai-chosen", "sample");
+      localStorage.setItem("vellum:ai-width", "600");
+      window.vellumAi = {
+        invoke: async (action, data) => {
+          if (action !== "chat") return "";
+          await new Promise((done) => setTimeout(done, 3000));
+          const reply = data.body.includes("flowchart for watering") ? flow : redesign;
+          return {
+            status: 200,
+            body: JSON.stringify({
+              choices: [{ finish_reason: "stop", message: { content: JSON.stringify(reply) } }],
+            }),
+          };
+        },
+      };
+    },
+    { redesign, flow },
+  );
+}
+
+/** Close-up images: each shows one thing and nothing around it. */
+async function focusShots(open, save) {
+  const view = { width: 1440, height: 1500 };
+  const element = async (locator, name) => {
+    await locator.page().mouse.move(0, 0);
+    await locator.page().waitForTimeout(600);
+    await save(await locator.screenshot(), name);
+  };
+  const read = (page, title) =>
+    page.locator(".nb-note").filter({ hasText: title }).locator(".nb-note-open").click();
+  const ask = async (page, request) => {
+    await page
+      .getByRole("button", { name: /AI Mode/ })
+      .first()
+      .click();
+    const panel = page.locator(".ai-panel");
+    await panel.locator("textarea").last().fill(request);
+    return panel;
+  };
+
+  const page = await open(false, view, connectSampleAi);
+  await read(page, "Water cycle");
+  const body = page.locator(".nb-content").first();
+  const panel = await ask(
+    page,
+    "Make this a clean revision page with a table, chart and checklist",
+  );
+  await element(panel.locator("textarea").last().locator("xpath=.."), "story-ask");
+  await panel.locator("textarea").last().press("Enter");
+  await page.waitForTimeout(1500);
+  await element(panel.locator(".ai-steps").last(), "story-think");
+  const apply = panel.getByRole("button", { name: /^Apply/ });
+  await expect(apply).toBeVisible({ timeout: 15000 });
+  const table = panel.locator(".ai-block").nth(1);
+  await table.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  const box = await panel.boundingBox();
+  const top = await panel.locator(".ai-block").first().boundingBox();
+  await save(
+    await page.screenshot({
+      clip: { x: box.x + 4, y: top.y - 36, width: box.width - 8, height: 560 },
+    }),
+    "story-preview",
+  );
+  await apply.click();
+  await page.getByRole("button", { name: "Close AI Mode" }).click();
+  await page.waitForTimeout(800);
+  await element(body, "focus-after");
+  await element(page.locator("[data-chart-kind]").first(), "focus-donut");
+  await page.close();
+
+  const garden = await open(false, view, connectSampleAi);
+  await read(garden, "Balcony garden journal");
+  await element(garden.locator("[data-chart-kind]").first(), "focus-chart");
+  const flowPanel = await ask(garden, "Add a flowchart for watering");
+  await flowPanel.locator("textarea").last().press("Enter");
+  await flowPanel.getByRole("button", { name: /^Apply/ }).click({ timeout: 15000 });
+  await flowPanel.getByRole("button", { name: "Close AI Mode" }).click();
+  await element(garden.locator(".nb-content figure").last(), "focus-flow");
+  await read(garden, "Projectile motion");
+  await element(garden.locator(".nb-content figure").first(), "focus-graph");
+  await read(garden, "Stacks in one page");
+  await element(garden.locator(".nb-content pre").first().locator("xpath=.."), "focus-code");
+  await garden
+    .getByRole("button", { name: /AI Mode/ })
+    .first()
+    .click();
+  await garden.locator(".ai-panel").getByRole("button", { name: "Tools", exact: true }).click();
+  await element(garden.locator(".ai-panel"), "focus-tools");
+  await garden.getByRole("button", { name: "Close AI Mode" }).click();
+  await garden.getByRole("button", { name: "Canvas", exact: true }).click();
+  await expect(garden.locator(".react-flow__node").first()).toBeVisible();
+  await garden.waitForTimeout(900);
+  const boxes = await Promise.all(
+    (await garden.locator(".react-flow__node").all()).map((n) => n.boundingBox()),
+  );
+  const x = Math.min(...boxes.map((b) => b.x)) - 30,
+    y = Math.min(...boxes.map((b) => b.y)) - 30;
+  await save(
+    await garden.screenshot({
+      clip: {
+        x,
+        y,
+        width: Math.max(...boxes.map((b) => b.x + b.width)) + 30 - x,
+        height: Math.max(...boxes.map((b) => b.y + b.height)) + 30 - y,
+      },
+    }),
+    "focus-canvas",
+  );
+  await garden.close();
+}
 
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 try {
   for (const mode of ["light", "dark"]) {
     const config = { layout: "notes", theme: mode, colorTheme: "forest", reduceMotion: true };
-    const open = async (mobile) => {
+    const open = async (mobile, view, prepare) => {
       const page = await browser.newPage({
-        viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+        viewport: view ?? (mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }),
+        deviceScaleFactor: view ? 2 : 1,
         serviceWorkers: "block",
         reducedMotion: "reduce",
         isMobile: mobile,
         hasTouch: mobile,
       });
+      await prepare?.(page);
       await page.goto(root + "/app");
       await expect(page.locator(".notebook")).toBeVisible();
       await writeWorkspace(page, board);
@@ -269,47 +449,22 @@ try {
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-app-palette", "forest");
       await page.getByRole("button", { name: "Dismiss folder reminder" }).click();
-      await expect(page.locator(".nb-note")).toHaveCount(5);
+      await expect(page.locator(".nb-note")).toHaveCount(6);
       return page;
     };
+    const save = (png, name) =>
+      writeFile(`public/screenshots/${name}${mode === "dark" ? "-dark" : ""}.png`, png);
     const shot = async (page, name, clip) => {
       await page.waitForTimeout(700);
-      await page.screenshot({
-        path: `public/screenshots/${name}${mode === "dark" ? "-dark" : ""}.png`,
-        ...(clip ? { clip } : {}),
-      });
+      await save(await page.screenshot(clip ? { clip } : {}), name);
     };
     const read = (page, title) =>
       page.locator(".nb-note").filter({ hasText: title }).locator(".nb-note-open").click();
-    const aiPreview = async (page, name) => {
-      await page
-        .getByRole("button", { name: /AI Mode/ })
-        .first()
-        .click();
-      const panel = page.locator(".ai-panel");
-      const grip = await panel.getByLabel("Resize AI panel").boundingBox();
-      if (grip && page.viewportSize().width > 1000) {
-        await page.mouse.move(grip.x + grip.width / 2, 450);
-        await page.mouse.down();
-        await page.mouse.move(880, 450, { steps: 8 });
-        await page.mouse.up();
-      }
-      await panel.getByRole("button", { name: "Paste reply" }).click();
-      await panel.getByRole("textbox", { name: "Reply from your AI" }).fill(reply);
-      await panel.getByRole("button", { name: "Use this reply" }).click();
-      await expect(panel.getByRole("button", { name: /^Apply/ })).toBeVisible();
-      await panel
-        .getByText("I made a short revision sheet from your projectile note.", { exact: false })
-        .last()
-        .evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await shot(page, name);
-    };
-
     const page = await open(false);
     await read(page, "Balcony garden journal");
     await shot(page, "notebook");
     await page.getByRole("button", { name: "Canvas", exact: true }).click();
-    await expect(page.locator(".react-flow__node")).toHaveCount(5);
+    await expect(page.locator(".react-flow__node")).toHaveCount(6);
     await shot(page, "canvas");
     await page.getByRole("button", { name: "Balcony garden journal", exact: true }).click();
     const chart = page.locator("[data-chart-kind]");
@@ -321,26 +476,9 @@ try {
     const graph = page.getByRole("dialog").locator("figure").filter({ hasText: "Height against" });
     await graph.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await shot(page, "graphs");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Notes", exact: true }).first().click();
-    await read(page, "Projectile motion");
-    await aiPreview(page, "ai-preview");
-
-    // Ask AI about one note.
     await page.close();
-    const asking = await open(false);
-    await read(asking, "Balcony garden journal");
-    await asking.getByRole("button", { name: "Edit", exact: true }).first().click();
-    const field = asking.locator(".nb-content textarea").nth(1);
-    await field.click();
-    await field.press("Control+End");
-    await field.pressSequentially("\n/ai");
-    await asking.keyboard.press("Enter");
-    const box = asking.getByRole("textbox", { name: "What should AI do here?" });
-    await box.fill("Turn my height checks into a short care plan for next week");
-    await box.scrollIntoViewIfNeeded();
-    await shot(asking, "ai-ask", { x: 360, y: 225, width: 720, height: 450 });
-    await asking.close();
+
+    await focusShots(open, save, mode);
 
     const phone = await open(true);
     await shot(phone, "notebook-mobile");
@@ -358,15 +496,11 @@ try {
       .evaluate((el) => el.scrollIntoView());
     await shot(phone, "graphs-mobile");
     await phone.getByRole("button", { name: "Canvas", exact: true }).click();
-    await expect(phone.locator(".react-flow__node")).toHaveCount(5);
+    await expect(phone.locator(".react-flow__node")).toHaveCount(6);
     await phone.locator(".react-flow__controls-fitview").click();
     await shot(phone, "canvas-mobile");
     await phone.close();
 
-    const phoneAi = await open(true);
-    await read(phoneAi, "Projectile motion");
-    await aiPreview(phoneAi, "ai-mobile");
-    await phoneAi.close();
     console.log(`Captured ${mode} screenshots.`);
   }
 } finally {

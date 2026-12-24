@@ -14,6 +14,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "./router";
 import "./styles.css";
 import "./site.css";
+import "./motion.css";
 import "./notebook.css";
 import "./android-polish.css";
 import "./color-picker.css";

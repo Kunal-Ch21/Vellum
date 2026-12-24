@@ -4,6 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { AiStory, Inside } from "./AiStory";
 import { ScreenshotCollage } from "./ScreenshotCollage";
 import { IdeaConstellation } from "./IdeaConstellation";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -36,7 +37,6 @@ import {
 import { LogoMark } from "./LogoMark";
 import { SiteShell, SiteThemeContext } from "./SiteShell";
 import { ReleaseDownloads } from "./ReleaseDownloads";
-import { VERSION } from "@/lib/version";
 const features = [
   {
     icon: Move,
@@ -240,6 +240,7 @@ function HomeContent() {
             Your ideas <Plus />
           </span>
         </div>
+        <AiStory screenshot={screenshot} />
         <section className="site-section explore-section" id="explore">
           <div className="section-heading">
             <div>
@@ -288,6 +289,7 @@ function HomeContent() {
             ))}
           </div>
         </section>
+        <Inside screenshot={screenshot} />
         <section className="site-section thought-process" aria-label="How Vellum works">
           <div>
             <p className="site-eyebrow">A THOUGHT CAN GO PLACES</p>
@@ -469,31 +471,6 @@ function HomeContent() {
                 Ready for a clean canvas? <ArrowRight size={14} />
               </a>
             </div>
-          </div>
-        </section>
-        <section className="site-section ai-section" id="ai">
-          <p className="site-eyebrow">NEW IN {VERSION}</p>
-          <h2>
-            A helper in the margin.
-            <br />
-            <em>You hold the pen.</em>
-          </h2>
-          <p className="ai-intro">
-            Ask for a study sheet, a table or a tidy-up. AI Mode builds real, editable blocks, shows
-            them first, and changes nothing until you press Apply. Use your own key, a local model,
-            Manual AI by copy and paste, or the tools that run on your device.
-          </p>
-          <div className="ai-shots">
-            {[
-              ["ai-preview", "A proposed change, waiting for your approval"],
-              ["ai-ask", "Ask AI about the note you are reading"],
-              ["ai-mobile", "AI Mode on a phone"],
-            ].map(([name, caption]) => (
-              <figure key={name} data-shot={name}>
-                <img src={screenshot(name!)} alt={caption} loading="lazy" />
-                <figcaption>{caption}</figcaption>
-              </figure>
-            ))}
           </div>
         </section>
         <section className="site-section details-section" id="details">

@@ -484,16 +484,15 @@ function specs(value: unknown): BlockSpec[] {
     const kind = String(value["kind"] ?? "bar").toLowerCase();
     const inline = Array.isArray(value["columns"]) ? [table(value)] : [];
     const opt = (key: string) =>
-      value[key] === undefined || value[key] === null || (inline.length && key === "table")
-        ? {}
-        : { [key]: str(value[key], 200) };
+      value[key] === undefined || value[key] === null ? {} : { [key]: str(value[key], 200) };
     return [
       ...inline,
       {
         type,
         kind: (CHART_KINDS.includes(kind) ? kind : "bar") as ChartKind,
         title: str(value["title"] ?? "Chart", 200),
-        ...opt("table"),
+        // Data sent with the chart is its table, even when the note has an earlier one.
+        ...(inline.length ? { table: (inline[0] as { name: string }).name } : opt("table")),
         ...opt("label"),
         ...opt("value"),
       },

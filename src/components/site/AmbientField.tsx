@@ -37,10 +37,10 @@ export function AmbientField() {
         if (target > 0) active++;
         ctx.save();
         ctx.translate(t.x, t.y - rise);
+        // A flat offset square reads as a shadow without the cost of a canvas blur.
         if (rise > 0.4) {
-          ctx.shadowColor = dark ? "#5bb69a80" : "#25645055";
-          ctx.shadowBlur = rise + 3;
-          ctx.shadowOffsetY = rise * 0.9;
+          ctx.fillStyle = dark ? "#5bb69a33" : "#25645026";
+          ctx.fillRect(-size / 2, -size / 2 + rise * 0.9, size, size);
         }
         ctx.fillStyle = dark
           ? `rgba(126,192,164,${Math.max(0, fade) + t.lift * 0.5})`
@@ -61,7 +61,7 @@ export function AmbientField() {
     const resize = () => {
       width = innerWidth;
       height = innerHeight;
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = Math.min(devicePixelRatio || 1, 1.25);
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = width + "px";
@@ -79,7 +79,13 @@ export function AmbientField() {
         }
       request();
     };
+    let near = false;
     const move = (e: PointerEvent) => {
+      // Tiles only sit along the two edges: ignore the pointer elsewhere.
+      const edge = (width < 700 ? 4 * 19 : 8 * 23) + 95;
+      const inside = e.clientX < edge || e.clientX > width - edge;
+      if (!inside && !near) return;
+      near = inside;
       px = e.clientX;
       py = e.clientY;
       request();

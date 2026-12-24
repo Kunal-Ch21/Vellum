@@ -4797,59 +4797,6 @@ html.gallery-open {
   }
 }
 
-.ai-section {
-  text-align: center;
-}
-.ai-section > .site-eyebrow {
-  display: block;
-  width: fit-content;
-}
-.vellum-site .ai-section > p {
-  margin-inline: auto;
-}
-.vellum-site .ai-section > .ai-intro {
-  max-width: 640px;
-  margin-bottom: 34px;
-  color: var(--s-muted);
-}
-.ai-shots {
-  display: grid;
-  grid-template-columns: 2.4fr 1fr;
-  gap: 18px;
-  align-items: start;
-}
-.ai-shots figure {
-  margin: 0;
-}
-.ai-shots figure[data-shot="ai-mobile"] {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.ai-shots img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--s-line);
-  border-radius: 16px;
-  box-shadow: 0 24px 50px -32px #000;
-}
-.ai-shots figcaption {
-  margin-top: 9px;
-  font-size: 0.82rem;
-  color: var(--s-muted);
-}
-@media (max-width: 700px) {
-  .ai-shots {
-    grid-template-columns: 1fr;
-  }
-  .ai-shots figure[data-shot="ai-mobile"] {
-    grid-column: 1;
-    grid-row: auto;
-    max-width: 290px;
-    justify-self: center;
-  }
-}
-
 .vellum-site .ai-section {
   padding-inline: 20px;
 }

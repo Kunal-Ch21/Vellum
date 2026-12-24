@@ -8,6 +8,7 @@ import { SoundToggle } from "./SoundToggle";
 import { useLiquidTheme } from "./useLiquidTheme";
 import { ThemeGlyph } from "./ThemeGlyph";
 import { LogoMark } from "./LogoMark";
+import { useMotion } from "./useMotion";
 import { AmbientField } from "./AmbientField";
 import { createContext, useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, ArrowDownToLine, Menu, X, Monitor, MoveUpRight } from "lucide-react";
@@ -27,11 +28,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("");
+  useMotion();
   useEffect(() => {
     const scroll = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
       setProgress(max > 0 ? scrollY / max : 0);
-      const ids = ["explore", "playground", "ai", "details", "download"];
+      const ids = ["ai", "explore", "playground", "details", "download"];
       setActive(
         ids
           .filter(
@@ -84,6 +86,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <header className="site-header">
           <Brand />
           <nav aria-label="Main navigation" className={menu ? "is-open" : ""}>
+            <a
+              href="/#ai"
+              aria-current={active === "ai" ? "location" : undefined}
+              onClick={() => setMenu(false)}
+            >
+              AI
+            </a>
             <a
               href="/#explore"
               aria-current={active === "explore" ? "location" : undefined}
