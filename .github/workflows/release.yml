@@ -32,9 +32,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run dist:win
+      # Without "never", electron-builder tries to publish by itself on CI and stops the build.
+      - run: npm run dist:win -- --publish never
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: release/*Setup.exe }
+  # The runner already has the Android SDK. Every step is skipped until you add your signing key.
   android:
     needs: version
     if: needs.version.outputs.new == 'true'
@@ -42,17 +44,18 @@ jobs:
     env:
       KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
       # Without your own signing key every build would be signed differently and could not update.
+      - if: env.KEYSTORE != ''
+        uses: actions/checkout@v4
+      - if: env.KEYSTORE != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: env.KEYSTORE != ''
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
       - if: env.KEYSTORE != ''
         run: |
           mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
-          sdkmanager 'platforms;android-35'
           npm ci
           npm run android:sync
           cd android && bash ./gradlew --no-daemon assembleDebug
