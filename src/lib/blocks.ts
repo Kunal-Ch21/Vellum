@@ -1,3 +1,11 @@
+import {
+  makeChecklist,
+  makeDiagram,
+  freshVisuals,
+  parseChecklist,
+  parseDiagram,
+  structuredText,
+} from "./structured";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -27,6 +35,12 @@ export const uid = (prefix = "b"): string =>
 
 export const GRAPH_COLORS = ["#5b8def", "#3fbf7f", "#f4a641", "#e9698b", "#8a7bf0", "#39bcc8"];
 
+/** A menu entry that is not a block: it asks AI to write blocks at that spot. */
+export const ASK_AI = {
+  type: "ask-ai" as const,
+  label: "Ask AI",
+  hint: "ai query: write, summarise or fetch pictures here",
+};
 export const BLOCK_LABELS: { type: BlockType; label: string; hint: string }[] = [
   { type: "text", label: "Text", hint: "Paragraph with markdown" },
   { type: "heading", label: "Heading", hint: "Section title" },
@@ -39,6 +53,17 @@ export const BLOCK_LABELS: { type: BlockType; label: string; hint: string }[] = 
     hint: "Bar, line, area, pie, scatter, radar and more from a table",
   },
   { type: "graph", label: "Graph", hint: "Plot functions, series and integrals" },
+  { type: "checklist", label: "Checklist", hint: "Shapes, multiple checks or single choice" },
+  {
+    type: "structure",
+    label: "Data structure",
+    hint: "Array, matrix, stack, queue, linked list, hash table, tree, graph",
+  },
+  {
+    type: "algorithm",
+    label: "Algorithm",
+    hint: "A bounded flowchart canvas with connected blocks",
+  },
 ];
 
 export const makeColumn = (name: string, type: TableColumn["type"] = "text"): TableColumn => ({
@@ -100,6 +125,21 @@ export const makeTable = (): TableBlock => {
 
 export const makeBlock = (type: BlockType): Block => {
   switch (type) {
+    case "checklist": {
+      const b = makeChecklist(uid());
+      freshVisuals.set(b.id, "edit");
+      return b;
+    }
+    case "structure": {
+      const b = makeDiagram("array", uid());
+      freshVisuals.set(b.id, "pick");
+      return b;
+    }
+    case "algorithm": {
+      const b = makeDiagram("algorithm", uid());
+      freshVisuals.set(b.id, "edit");
+      return b;
+    }
     case "heading":
       return { id: uid(), type: "heading", text: "" };
     case "code":
@@ -152,6 +192,8 @@ export const blocksToText = (blocks: Block[]): string =>
             b.columns.filter((c) => c.type !== "image").map((c) => r.cells[c.id] ?? ""),
           ),
         ].join(" ");
+      if (b.type === "checklist" || b.type === "structure" || b.type === "algorithm")
+        return structuredText(b);
       if (b.type === "graph") return [b.title, ...b.series.map((s) => s.expr)].join(" ");
       return b.title;
     })
@@ -167,7 +209,7 @@ const num = (v: unknown, fallback: number): number => {
 };
 
 /** Repairs blocks coming from storage or an imported file. */
-export const normalizeBlocks = (raw: unknown, legacyDesc = ""): Block[] => {
+export const normalizeBlocks = (raw: unknown, legacyDesc = "", strict = false): Block[] => {
   const list = Array.isArray(raw) ? raw : [];
   const out: Block[] = [];
 
@@ -180,6 +222,23 @@ export const normalizeBlocks = (raw: unknown, legacyDesc = ""): Block[] => {
       return;
     }
     switch (b["type"]) {
+      case "checklist":
+        try {
+          out.push(parseChecklist(b, id));
+        } catch (error) {
+          if (strict) throw error;
+          out.push({ ...b, id } as unknown as Block);
+        }
+        break;
+      case "structure":
+      case "algorithm":
+        try {
+          out.push(parseDiagram(b, id));
+        } catch (error) {
+          if (strict) throw error;
+          out.push({ ...b, id } as unknown as Block);
+        }
+        break;
       case "heading":
         out.push({ id, type: "heading", text: str(b["text"]) });
         break;

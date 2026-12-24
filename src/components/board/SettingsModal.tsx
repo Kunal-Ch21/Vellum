@@ -1,9 +1,13 @@
+import { ColorPicker } from "@/components/common/ColorPicker";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { VERSION } from "@/lib/version";
+import { hasNativeUI } from "@/lib/native-ui";
+import { isAndroidApp } from "@/lib/android-storage";
 import { PALETTES } from "@/lib/palettes";
 import { SHORTCUT_ACTIONS } from "@/lib/shortcuts";
 import { WorkspaceSettings, UpdateSettings } from "./WorkspaceSettings";
@@ -67,22 +71,24 @@ function TagEditor({
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-elevated px-3 py-2">
           <span className="text-sm font-semibold">Tag color</span>
-          <input
-            type="color"
+          <ColorPicker
+            label="Tag color"
+
             value={color}
-            onChange={(e) => {
-              setColor(e.target.value);
-              setTextColor(getContrastColor(e.target.value));
+            onChange={(color) => {
+              setColor(color);
+              setTextColor(getContrastColor(color));
             }}
             className="h-9 w-16 rounded-md border border-input bg-card p-1"
           />
         </label>
         <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-elevated px-3 py-2">
           <span className="text-sm font-semibold">Text color</span>
-          <input
-            type="color"
+          <ColorPicker
+            label="Text color"
+
             value={textColor}
-            onChange={(e) => setTextColor(e.target.value)}
+            onChange={(color) => setTextColor(color)}
             className="h-9 w-16 rounded-md border border-input bg-card p-1"
           />
         </label>
@@ -118,11 +124,17 @@ export const SettingsModal = ({
   onClose,
 }: SettingsModalProps) => {
   const [query, setQuery] = useState("");
+  const [readerWidth, setReaderWidth] = useState(
+    () => localStorage.getItem("vellum:reader-width") ?? "1100",
+  );
+  const [readerSize, setReaderSize] = useState(
+    () => localStorage.getItem("vellum:text-size") ?? "16",
+  );
   const layout = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState("all");
 
   useLayoutEffect(() => {
-    const scroll = layout.current?.parentElement;
+    const scroll = layout.current?.querySelector(".settings-sections");
     if (scroll) scroll.scrollTop = 0;
   }, [tab, query]);
   const needle = query.trim().toLowerCase();
@@ -171,8 +183,15 @@ export const SettingsModal = ({
             {[
               ["all", "All"],
               ["theme", "Theme"],
-              ["keys", "Keyboard shortcuts"],
-              ["info", "Info & Update"],
+              ...(hasNativeUI()
+                ? [
+                    ["info", "Info & Update"],
+                    ["keys", "Keyboard shortcuts"],
+                  ]
+                : [
+                    ["keys", "Keyboard shortcuts"],
+                    ["info", "Info & Update"],
+                  ]),
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -281,11 +300,10 @@ export const SettingsModal = ({
                       />
                       <span className="truncate">{c.label}</span>
                     </span>
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={config.colColors[c.key]}
-                      onChange={(e) => onColumnColor(c.key, e.target.value)}
-                      aria-label={`${c.label} color`}
+                      onChange={(color) => onColumnColor(c.key, color)}
+                      label={`${c.label} color`}
                       className="h-9 w-16 shrink-0 rounded-md border border-input bg-card p-1"
                     />
                   </label>
@@ -333,7 +351,7 @@ export const SettingsModal = ({
               hidden={
                 !show(
                   "info",
-                  "info update updates version build auto check automatically download install Vellum 1.0.0",
+                  `info update updates version build auto check automatically download install Vellum ${VERSION}`,
                 )
               }
             >
@@ -366,42 +384,45 @@ export const SettingsModal = ({
                 />
                 Reduce interface motion
               </label>
-              <label>
-                Reading width{" "}
-                <select
-                  defaultValue={localStorage.getItem("vellum:reader-width") ?? "1100"}
-                  onChange={(e) => {
-                    localStorage.setItem("vellum:reader-width", e.target.value);
-                    document.documentElement.style.setProperty(
-                      "--reader-width",
-                      e.target.value + "px",
-                    );
-                  }}
-                >
-                  <option value="780">Focused</option>
-                  <option value="1100">Comfortable</option>
-                  <option value="1800">Wide</option>
-                </select>
-              </label>
-              <label>
-                Text size{" "}
-                <select
-                  defaultValue={localStorage.getItem("vellum:text-size") ?? "16"}
-                  onChange={(e) => {
-                    localStorage.setItem("vellum:text-size", e.target.value);
-                    document.documentElement.style.setProperty(
-                      "--note-text-size",
-                      e.target.value + "px",
-                    );
-                  }}
-                >
-                  {[14, 16, 18, 20].map((n) => (
-                    <option key={n} value={n}>
-                      {n}px
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="reading-comfort-controls">
+                <div>
+                  <span className="reading-control-label">Reading width</span>
+                  <p>Choose how far each line travels.</p>
+                  <Dropdown
+                    label="Reading width"
+                    value={readerWidth}
+                    options={[
+                      { value: "780", label: "Focused", hint: "Short, easy-to-follow lines" },
+                      { value: "1100", label: "Comfortable", hint: "Balanced document width" },
+                      { value: "1800", label: "Wide", hint: "More room for tables and code" },
+                    ]}
+                    onChange={(value) => {
+                      setReaderWidth(value);
+                      localStorage.setItem("vellum:reader-width", value);
+                      document.documentElement.style.setProperty("--reader-width", value + "px");
+                    }}
+                  />
+                </div>
+                <div>
+                  <span className="reading-control-label">Text size</span>
+                  <p>Adjust note text without zooming the UI.</p>
+                  <Dropdown
+                    label="Text size"
+                    value={readerSize}
+                    options={[
+                      { value: "14", label: "Small · 14 px" },
+                      { value: "16", label: "Default · 16 px" },
+                      { value: "18", label: "Large · 18 px" },
+                      { value: "20", label: "Extra large · 20 px" },
+                    ]}
+                    onChange={(value) => {
+                      setReaderSize(value);
+                      localStorage.setItem("vellum:text-size", value);
+                      document.documentElement.style.setProperty("--note-text-size", value + "px");
+                    }}
+                  />
+                </div>
+              </div>
             </section>
             <SettingsEmpty query={query} />
           </div>

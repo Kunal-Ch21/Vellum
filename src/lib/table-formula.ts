@@ -47,7 +47,8 @@ export const colIndexFromLabel = (label: string): number => {
   return n - 1;
 };
 
-export const cellRef = (rowIndex: number, colIndex: number) => `${colLabel(colIndex)}${rowIndex + 1}`;
+export const cellRef = (rowIndex: number, colIndex: number) =>
+  `${colLabel(colIndex)}${rowIndex + 1}`;
 
 const REF = /\b([A-Za-z]{1,3})([0-9]{1,5})\b/g;
 const RANGE = /\b([A-Za-z]{1,3})([0-9]{1,5})\s*:\s*([A-Za-z]{1,3})([0-9]{1,5})\b/g;
@@ -133,7 +134,9 @@ export const computeTable = (block: TableBlock): TableCalc => {
       }
       visiting.add(key);
       try {
-        const prepared = expandRanges(substituteVariables(raw.startsWith("=") ? raw.slice(1) : raw, variables));
+        const prepared = expandRanges(
+          substituteVariables(raw.startsWith("=") ? raw.slice(1) : raw, variables),
+        );
         const value = evaluate(prepared, lookup);
         result = Number.isFinite(value)
           ? { display: formatNumber(value), value, isFormula: true }
@@ -149,7 +152,11 @@ export const computeTable = (block: TableBlock): TableCalc => {
         visiting.delete(key);
       }
     } else {
-      result = { display: raw, value: col.type === "check" ? (raw === "true" ? 1 : 0) : numberFrom(raw), isFormula: false };
+      result = {
+        display: raw,
+        value: col.type === "check" ? (raw === "true" ? 1 : 0) : numberFrom(raw),
+        isFormula: false,
+      };
     }
 
     calc.set(key, result);
@@ -161,7 +168,11 @@ export const computeTable = (block: TableBlock): TableCalc => {
 };
 
 /** Value of a table variable (its definition may itself be a formula). */
-export const variableValue = (block: TableBlock, v: TableVariable, calc: TableCalc): number | null => {
+export const variableValue = (
+  block: TableBlock,
+  v: TableVariable,
+  calc: TableCalc,
+): number | null => {
   const def = v.value.trim();
   if (!def) return null;
   const direct = numberFrom(def);
@@ -212,9 +223,12 @@ export const rangeRef = (r1: number, c1: number, r2: number, c2: number): string
 
 /** Shift relative cell references (Excel fill). "$" locks a column or row. */
 export const shiftRefs = (formula: string, dr: number, dc: number): string =>
-  formula.replace(/(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,5})\b(?!\s*\()/g, (m, lc: string, c: string, lr: string, r: string) => {
-    const ci = lc ? colIndexFromLabel(c) : colIndexFromLabel(c) + dc;
-    const ri = lr ? Number(r) : Number(r) + dr;
-    if (ci < 0 || ri < 1) return m;
-    return `${lc}${colLabel(ci)}${lr}${ri}`;
-  });
+  formula.replace(
+    /(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,5})\b(?!\s*\()/g,
+    (m, lc: string, c: string, lr: string, r: string) => {
+      const ci = lc ? colIndexFromLabel(c) : colIndexFromLabel(c) + dc;
+      const ri = lr ? Number(r) : Number(r) + dr;
+      if (ci < 0 || ri < 1) return m;
+      return `${lc}${colLabel(ci)}${lr}${ri}`;
+    },
+  );

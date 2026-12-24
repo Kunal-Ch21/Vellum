@@ -4,7 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 /** Native APK exports use Android's share/save sheet instead of unsupported blob downloads. */
 export async function saveExport(blob: Blob, fileName: string) {
   if (Capacitor.isNativePlatform()) {
@@ -37,9 +37,4 @@ export async function saveExport(blob: Blob, fileName: string) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-}
-export async function printDocument() {
-  if (Capacitor.isNativePlatform()) {
-    await registerPlugin<{ print: () => Promise<void> }>("VellumPrint").print();
-  } else window.print();
 }

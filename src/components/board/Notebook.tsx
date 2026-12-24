@@ -4,7 +4,11 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
-import { useEditorChoice, launchQuote } from "@/lib/editor-preferences";
+import { isAndroidApp, type AndroidSaveIssue } from "@/lib/android-storage";
+import { hasNativeUI } from "@/lib/native-ui";
+import { useTwoFingerMenu } from "@/hooks/useTwoFingerMenu";
+import { isDemo } from "@/lib/demo-board";
+import { useEditorChoice, useSelectedNote, launchQuote } from "@/lib/editor-preferences";
 import { TagPicker } from "./TagPicker";
 import { COLUMNS, type ColumnKey, type Priority } from "@/types/board";
 import { useReorderMotion } from "@/hooks/useReorderMotion";
@@ -14,7 +18,7 @@ import { useNotebookDrag } from "@/hooks/useNotebookDrag";
 import { Dropdown } from "@/components/common/Dropdown";
 import { ExportNotes } from "./ExportNotes";
 import { comboFromEvent } from "@/lib/shortcuts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -30,7 +34,9 @@ import {
   GripVertical,
   LayoutGrid,
   SquarePen,
+  SlidersHorizontal,
   Maximize2,
+  Sparkles,
   MoreHorizontal,
   PanelLeft,
   Pencil,
@@ -42,8 +48,10 @@ import { toast } from "sonner";
 import type { useBoardStore } from "@/hooks/useBoardStore";
 import type { Task } from "@/types/board";
 import { notebookOrder } from "@/lib/notebook";
-import { stripMarkdown } from "@/lib/board-helpers";
+import { priorityBadgeClass, stripMarkdown } from "@/lib/board-helpers";
 import { BlockStackEditor, BlockStackView } from "@/components/blocks/BlockStack";
+import { NoteZoom } from "./NoteZoom";
+import { useNoteZoom } from "@/hooks/useNoteZoom";
 import { TaskFind } from "./TaskFind";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { Modal } from "./Modal";
@@ -60,14 +68,41 @@ interface Props {
 }
 export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata, onTrash }: Props) {
   const folder = store.config.activeFolder ?? "all";
-  const setFolder = (activeFolder: string) => store.setPreferences({ activeFolder });
+  const setPreferences = store.setPreferences;
+  const setFolder = useCallback(
+    (activeFolder: string) => setPreferences({ activeFolder }),
+    [setPreferences],
+  );
   const [multi, setMulti] = useState<string[]>([]);
+  const [androidSelecting, setAndroidSelecting] = useState(false);
+  const [androidDetails, setAndroidDetails] = useEditorChoice("android-inline-details");
+  useEffect(() => {
+    setAndroidSelecting(false);
+    if (isAndroidApp()) setMulti([]);
+  }, [folder]);
   const sort = store.config.noteSort ?? "manual";
   const anchor = useRef<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [page, setPage] = useState<"folders" | "list" | "editor">("list");
+  const [selected, setSelected] = useSelectedNote();
+  const [page, setPage] = useState<"folders" | "list" | "editor">(selected ? "editor" : "list");
   const [sidebar, setSidebar] = useEditorChoice("folders-visible", true);
   const [listHidden, setListHidden] = useEditorChoice("notes-list-hidden");
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    const list = () => {
+      setPage("list");
+      setListHidden(false);
+    };
+    const clear = () => {
+      setAndroidSelecting(false);
+      setMulti([]);
+    };
+    window.addEventListener("vellum:show-notes-list", list);
+    window.addEventListener("vellum:clear-notes-selection", clear);
+    return () => {
+      window.removeEventListener("vellum:show-notes-list", list);
+      window.removeEventListener("vellum:clear-notes-selection", clear);
+    };
+  }, [setListHidden]);
   useEffect(() => {
     const toggle = () => {
       if (window.innerWidth < 768) setPage((p) => (p === "folders" ? "list" : "folders"));
@@ -75,7 +110,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     };
     window.addEventListener("vellum:toggle-folders", toggle);
     return () => window.removeEventListener("vellum:toggle-folders", toggle);
-  }, []);
+  }, [setSidebar]);
   const [editing, setEditing] = useEditorChoice("notes-editing");
   const [quote] = useState(launchQuote);
   const [source, setSource] = useEditorChoice("notes-source");
@@ -91,7 +126,10 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   } | null>(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(true);
+  const [displayOptions, setDisplayOptions] = useState(false);
+  const [saveHint, setSaveHint] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const zoom = useNoteZoom(root, `${selected ?? ""}:${editing}:${source}`);
   const dnd = useNotebookDrag((moving, target) => {
     if (moving.kind === "folder") {
       if (target.kind === "folder" && target.id !== "all" && target.id !== "unfiled")
@@ -101,6 +139,20 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     } else if (target.kind === "note" && !moving.ids.includes(target.id)) {
       if (sort !== "manual") store.setPreferences({ noteSort: "manual" });
       store.reorderNotes(moving.ids, target.id, target.after);
+    }
+  });
+  const notebookRef = useRef<HTMLElement>(null);
+  useTwoFingerMenu(notebookRef, (target, x, y) => {
+    const row = target.closest<HTMLElement>("[data-drag-kind]");
+    const id = row?.dataset["dragId"];
+    if (!id) return;
+    dnd.end();
+    if (row.dataset["dragKind"] === "folder") {
+      const item = folders.find((f) => f.id === id);
+      if (item) setMenu({ x, y, heading: item.name, items: folderMenu(id) });
+    } else {
+      const item = store.board.tasks[id];
+      if (item) setMenu({ x, y, heading: item.title, items: noteMenu(item) });
     }
   });
   const drag = dnd.drag;
@@ -147,16 +199,30 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
   );
   const task = selected ? store.board.tasks[selected] : null;
   useEffect(() => {
-    if (selected && (!task || task.deleted || !visible.some((t) => t.id === selected)))
+    if (selected && (!task || task.deleted || !visible.some((t) => t.id === selected))) {
       setSelected(null);
-  }, [task, selected, visible]);
+      setPage("list");
+    }
+  }, [task, selected, visible, setSelected]);
   useEffect(() => {
     if (folder !== "all" && folder !== "unfiled" && !folders.some((f) => f.id === folder))
       setFolder("all");
-  }, [folders, folder]);
+  }, [folders, folder, setFolder]);
   useEffect(() => {
-    const done = () => setSaved(true),
-      fail = () => setSaved(false);
+    const done = () => {
+        setSaved(true);
+        setSaveHint(null);
+      },
+      fail = (event: Event) => {
+        const issue = (event as CustomEvent<AndroidSaveIssue>).detail;
+        if (isAndroidApp() && issue?.kind === "recovery") {
+          setSaved(true);
+          setSaveHint("Saved in app storage · check notes folder");
+        } else {
+          setSaved(false);
+          setSaveHint(null);
+        }
+      };
     window.addEventListener("vellum:storage-saved", done);
     window.addEventListener("vellum:storage-error", fail);
     return () => {
@@ -168,6 +234,11 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     setSelected(id);
     setPage("editor");
   }
+  useEffect(() => {
+    const show = (event: Event) => choose((event as CustomEvent<string>).detail);
+    window.addEventListener("vellum:show-note", show);
+    return () => window.removeEventListener("vellum:show-note", show);
+  });
   function change(updates: Partial<Task>) {
     if (task) {
       setSaved(false);
@@ -217,6 +288,12 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           choose(t.id);
           setEditing(false);
         },
+      },
+      {
+        key: "expand",
+        label: "Expand note",
+        icon: <Maximize2 size={15} />,
+        onSelect: () => onExpand(t),
       },
       {
         key: "edit",
@@ -274,6 +351,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
     e.preventDefault();
     e.stopPropagation();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (hasNativeUI()) dnd.end();
     setMenu({ x: e.clientX || rect.left, y: e.clientY || rect.bottom, heading, items });
   }
   function folderMenu(id: string): MenuItem[] {
@@ -368,13 +446,13 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         handlers[entry[0]]!();
         return;
       }
-      if (typing || (e.target as HTMLElement)?.closest('button,a,[role="combobox"]')) return;
+      if (typing) return;
       if (e.altKey && selected && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         e.preventDefault();
         reorder(selected, e.key === "ArrowUp" ? -1 : 1, "note");
         return;
       }
-      if (!mod && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      if (mod && !e.altKey && !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         const index = visible.findIndex((t) => t.id === selected),
           next =
             visible[
@@ -384,7 +462,9 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           e.preventDefault();
           choose(next.id);
         }
+        return;
       }
+      if ((e.target as HTMLElement)?.closest('button,a,[role="combobox"]')) return;
       if (e.key === "Delete" && multi.length) {
         e.preventDefault();
         store.deleteNotes(multi);
@@ -432,16 +512,64 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
       </button>
     );
   }
+  const renderProperties = () =>
+    task ? (
+      <aside className="nb-inline-properties" aria-label="Note properties">
+        <label>
+          <span>Status</span>
+          <Dropdown
+            label="Note status"
+            value={task.status}
+            options={COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
+            onChange={(status) => change({ status: status as ColumnKey })}
+          />
+        </label>
+        <label>
+          <span>Priority</span>
+          <Dropdown
+            label="Note priority"
+            value={task.priority}
+            options={["low", "medium", "high"].map((value) => ({
+              value,
+              label: value[0]!.toUpperCase() + value.slice(1),
+              badgeClassName: priorityBadgeClass(value),
+            }))}
+            onChange={(priority) => change({ priority: priority as Priority })}
+          />
+        </label>
+        <label>
+          <span>Due date</span>
+          <input
+            aria-label="Note due date"
+            type="date"
+            className="field"
+            value={task.due}
+            onChange={(e) => change({ due: e.target.value })}
+          />
+        </label>
+        <div className="nb-inline-tags">
+          <span>Tags</span>
+          <TagPicker
+            tags={task.tags}
+            allTags={store.config.allTags}
+            onChange={(tags) => change({ tags })}
+            onAddTag={store.addTag}
+          />
+        </div>
+      </aside>
+    ) : null;
   return (
     <section
-      className={`notebook ${sidebar ? "" : "nb-sidebar-hidden"} ${listHidden ? "nb-list-hidden" : ""}`}
+      ref={notebookRef}
+      className={`notebook ${sidebar ? "" : "nb-sidebar-hidden"} ${listHidden && task && !task.deleted ? "nb-list-hidden" : ""}`}
       style={
         {
           "--folder-width": folderWidth + "px",
           "--notes-width": notesWidth + "px",
         } as React.CSSProperties
       }
-      data-page={page}
+      data-page={listHidden && task && !task.deleted ? "editor" : page}
+      data-selecting={isAndroidApp() && (androidSelecting || multi.length > 0) ? "true" : undefined}
       aria-label="Notes workspace"
     >
       <aside className="nb-sidebar" aria-label="Folders">
@@ -471,7 +599,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
               className={`nb-folder-row ${dragClass("folder", f.id)}`}
               data-drag-kind="folder"
               data-drag-id={f.id}
-              draggable
+              draggable={!isAndroidApp()}
               onDragStart={(e) => dnd.start(e, "folder", f.id, [f.id], f.name)}
               onDragEnd={dnd.end}
               onDragOver={dnd.over}
@@ -545,7 +673,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           <button
             className="nb-add"
             aria-label="Create note"
-            title="New note (Ctrl/Cmd+Shift+N)"
+            title={isAndroidApp() ? "New note" : "New note (Ctrl/Cmd+Shift+N)"}
             onClick={newNote}
           >
             <Plus size={20} />
@@ -555,6 +683,18 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
           <span>
             {visible.length} {visible.length === 1 ? "note" : "notes"}
           </span>
+          {isAndroidApp() && !!visible.length && (
+            <button
+              className="android-select-notes"
+              aria-pressed={androidSelecting || multi.length > 0}
+              onClick={() => {
+                setAndroidSelecting(!(androidSelecting || multi.length > 0));
+                setMulti([]);
+              }}
+            >
+              {androidSelecting || multi.length > 0 ? "Done" : "Select notes"}
+            </button>
+          )}
           <div className="nb-sort">
             <Dropdown
               compact
@@ -572,13 +712,17 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             />
           </div>
         </div>
-        <div className="nb-bulk">
+        <div
+          className="nb-bulk"
+          hidden={isAndroidApp() && !androidSelecting && !multi.length}
+          data-empty={visible.length === 0}
+        >
           <button
-            aria-label={multi.length ? "Clear selection" : "Select all"}
-            title={multi.length ? "Clear selection" : "Select all"}
+            aria-label={multi.length ? "Deselect all" : "Select all"}
+            title={multi.length ? "Deselect all" : "Select all"}
             onClick={() => setMulti(multi.length ? [] : visible.map((t) => t.id))}
           >
-            {multi.length ? "Clear selection" : "Select all"}
+            {multi.length ? "Deselect all" : "Select all"}
           </button>
           {multi.length > 0 && (
             <>
@@ -619,7 +763,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
               className={`nb-note ${selected === t.id ? "is-selected" : ""} ${multi.includes(t.id) ? "is-multi-selected" : ""} ${dragClass("note", t.id)}`}
               data-drag-kind="note"
               data-drag-id={t.id}
-              draggable
+              draggable={!isAndroidApp()}
               onDragStart={(e) =>
                 dnd.start(e, "note", t.id, multi.includes(t.id) ? multi : [t.id], t.title)
               }
@@ -694,21 +838,31 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                       : "Note"}
                   </span>
                   <span>{folders.find((f) => f.id === t.folderId)?.name ?? "Unfiled"}</span>
+                  <span
+                    className={`nb-priority-badge ${priorityBadgeClass(t.priority)}`}
+                    data-priority={t.priority}
+                    aria-label={`${t.priority} priority`}
+                  >
+                    {t.priority}
+                  </span>
                   {editing && t.due && <span className="nb-due">Due {t.due}</span>}
                 </div>
               </button>
-              <input
-                type="checkbox"
-                className="nb-note-check"
-                aria-label={`Select note ${t.title}`}
-                checked={multi.includes(t.id)}
-                onChange={() => {
-                  anchor.current = t.id;
-                  setMulti((ids) =>
-                    ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id],
-                  );
-                }}
-              />
+              <label className={isAndroidApp() ? "android-note-select-target" : undefined}>
+                {" "}
+                <input
+                  type="checkbox"
+                  className="nb-note-check"
+                  aria-label={`Select note ${t.title}`}
+                  checked={multi.includes(t.id)}
+                  onChange={() => {
+                    anchor.current = t.id;
+                    setMulti((ids) =>
+                      ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id],
+                    );
+                  }}
+                />
+              </label>
               {
                 <button
                   className="nb-drag-handle note-drag-handle"
@@ -736,13 +890,15 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 >
                   <MoreHorizontal size={17} />
                 </button>
-                <button
-                  title="Move to Trash"
-                  aria-label={`Delete note ${t.title}`}
-                  onClick={() => remove(t.id)}
-                >
-                  <Trash2 size={15} />
-                </button>
+                {!isAndroidApp() && (
+                  <button
+                    title="Move to Trash"
+                    aria-label={`Delete note ${t.title}`}
+                    onClick={() => remove(t.id)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
               </div>
             </article>
           ))}
@@ -773,16 +929,16 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         {task && !task.deleted ? (
           <>
             <header className="nb-editor-toolbar">
-              <button className="nb-mobile-back" onClick={() => setPage("list")}>
+              <button
+                className="nb-mobile-back"
+                onClick={() => {
+                  setListHidden(false);
+                  setPage("list");
+                }}
+              >
                 <ArrowLeft size={17} />
                 Notes
               </button>
-              <span className="nb-breadcrumb">
-                <FolderIcon size={14} />
-                {folders.find((f) => f.id === task.folderId)?.name ?? "Unfiled"}
-                <ChevronRight size={12} />
-                <span>{task.title}</span>
-              </span>
               <button
                 className="nb-pane-toggle btn-ghost"
                 aria-label={listHidden ? "Show notes list" : "Hide notes list"}
@@ -800,10 +956,27 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                 <PanelLeft size={15} />
                 <span>{listHidden ? "Show notes list" : "Hide notes list"}</span>
               </button>
+              <span className="nb-breadcrumb">
+                <FolderIcon size={14} />
+                {folders.find((f) => f.id === task.folderId)?.name ?? "Unfiled"}
+                <ChevronRight size={12} />
+                <span>{task.title}</span>
+              </span>
               <div className="nb-editor-tools">
+                {!isDemo() && (
+                  <button
+                    aria-label="Open AI Mode"
+                    title="AI Mode"
+                    onClick={() =>
+                      window.dispatchEvent(new CustomEvent("vellum:open-ai", { detail: task.id }))
+                    }
+                  >
+                    <Sparkles size={16} />
+                  </button>
+                )}
                 <button
                   aria-label="Expand note"
-                  title="Expand note (Alt+Enter)"
+                  title={isAndroidApp() ? "Expand note" : "Expand note (Alt+Enter)"}
                   onClick={() => onExpand(task)}
                 >
                   <Maximize2 size={16} />
@@ -834,19 +1007,53 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   Edit
                 </button>
               </div>
-              <div className="nb-segments" aria-label="Content display">
-                <button aria-pressed={!source} onClick={() => setSource(false)}>
-                  Formatted
+              <div
+                className="nb-display-settings"
+                data-open={displayOptions}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) setDisplayOptions(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setDisplayOptions(false);
+                    e.currentTarget.querySelector<HTMLButtonElement>(".nb-display-toggle")?.focus();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  className="nb-display-toggle btn-ghost"
+                  aria-label="View options"
+                  aria-expanded={displayOptions}
+                  onClick={() => setDisplayOptions(!displayOptions)}
+                >
+                  <SlidersHorizontal size={16} /> View
                 </button>
-                <button aria-pressed={source} onClick={() => setSource(true)}>
-                  <Code2 size={14} />
-                  Raw
-                </button>
+                <div className="nb-display-panel">
+                  <NoteZoom zoom={zoom} />
+                  <div className="nb-segments" aria-label="Content display">
+                    <button aria-pressed={!source} onClick={() => setSource(false)}>
+                      Formatted
+                    </button>
+                    <button aria-pressed={source} onClick={() => setSource(true)}>
+                      <Code2 size={14} />
+                      Raw
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="nb-document-scroll" ref={root}>
+            <div
+              className="nb-document-scroll"
+              {...zoom.gestureProps}
+              ref={root}
+              tabIndex={0}
+              aria-label="Note content"
+            >
               <article
                 className={`nb-document task-print-sheet ${editing ? "is-editing" : ""}`}
+                ref={zoom.surfaceRef}
+                style={zoom.style}
                 key={task.id}
               >
                 {editing ? (
@@ -872,7 +1079,12 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                           ? "In progress"
                           : "To do"}
                     </span>
-                    <span>{task.priority} priority</span>
+                    <span
+                      className={`nb-priority-badge ${priorityBadgeClass(task.priority)}`}
+                      data-priority={task.priority}
+                    >
+                      {task.priority} priority
+                    </span>
                     {task.tags.map((tag) => (
                       <span key={tag.name} style={{ color: tag.textColor, background: tag.color }}>
                         {tag.name}
@@ -881,48 +1093,36 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                   </div>
                 )}
                 {editing && (
-                  <aside className="nb-inline-properties" aria-label="Note properties">
-                    <label>
-                      <span>Status</span>
-                      <Dropdown
-                        label="Note status"
-                        value={task.status}
-                        options={COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
-                        onChange={(status) => change({ status: status as ColumnKey })}
-                      />
-                    </label>
-                    <label>
-                      <span>Priority</span>
-                      <Dropdown
-                        label="Note priority"
-                        value={task.priority}
-                        options={["low", "medium", "high"].map((value) => ({
-                          value,
-                          label: value[0]!.toUpperCase() + value.slice(1),
-                        }))}
-                        onChange={(priority) => change({ priority: priority as Priority })}
-                      />
-                    </label>
-                    <label>
-                      <span>Due date</span>
-                      <input
-                        aria-label="Note due date"
-                        type="date"
-                        className="field"
-                        value={task.due}
-                        onChange={(e) => change({ due: e.target.value })}
-                      />
-                    </label>
-                    <div className="nb-inline-tags">
-                      <span>Tags</span>
-                      <TagPicker
-                        tags={task.tags}
-                        allTags={store.config.allTags}
-                        onChange={(tags) => change({ tags })}
-                        onAddTag={store.addTag}
-                      />
-                    </div>
-                  </aside>
+                  <>
+                    {isAndroidApp() ? (
+                      <details
+                        className="android-inline-details"
+                        open={androidDetails}
+                        onToggle={(e) => setAndroidDetails(e.currentTarget.open)}
+                      >
+                        <summary>
+                          Note details
+                          <span>
+                            {task.status === "inprogress"
+                              ? "In progress"
+                              : task.status === "done"
+                                ? "Done"
+                                : "To do"}{" "}
+                            ·{" "}
+                            <span
+                              className={`nb-priority-badge ${priorityBadgeClass(task.priority)}`}
+                              data-priority={task.priority}
+                            >
+                              {task.priority}
+                            </span>
+                          </span>
+                        </summary>
+                        {renderProperties()}
+                      </details>
+                    ) : (
+                      renderProperties()
+                    )}
+                  </>
                 )}
                 <div className="nb-content">
                   {editing ? (
@@ -952,7 +1152,10 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
                       ))}
                     </div>
                   ) : (
-                    <BlockStackView blocks={task.blocks} />
+                    <BlockStackView
+                      blocks={task.blocks}
+                      onChange={(blocks) => change({ blocks })}
+                    />
                   )}
                 </div>
               </article>
@@ -960,7 +1163,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             <footer className="nb-editor-footer">
               <span>
                 <i className={saved ? "" : "is-pending"} />
-                {saved ? "Saved on this device" : "Saving / check storage"}
+                {saveHint ?? (saved ? "Saved on this device" : "Saving / check storage")}
               </span>
               <span>
                 {task.blocks.length} blocks ·{" "}
@@ -981,41 +1184,45 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
             </footer>
           </>
         ) : (
-          <div className="nb-editor-empty">
-            {listHidden && (
-              <button
-                className="btn-ghost nb-pane-toggle"
-                aria-label="Show notes list"
-                onClick={() => {
-                  setListHidden(false);
-                  setPage("list");
-                }}
-              >
-                <PanelLeft size={15} />
-                Show notes list
+          <>
+            <header className="nb-editor-toolbar nb-empty-toolbar">
+              {
+                <button
+                  className="btn-ghost nb-pane-toggle"
+                  aria-label="Show notes list"
+                  onClick={() => {
+                    setListHidden(false);
+                    setPage("list");
+                  }}
+                >
+                  <PanelLeft size={15} />
+                  Show notes list
+                </button>
+              }
+            </header>
+            <div className="nb-editor-empty">
+              <div className="nb-empty-art">
+                <BookOpen size={44} />
+                <i />
+                <i />
+              </div>
+              <span className="nb-eyebrow">{quote[0]}</span>
+              <h2>
+                {quote[1]}
+                <br />
+                <em>{quote[2]}</em>
+              </h2>
+              <p>
+                {quote[3]}
+                <br />
+                {quote[4]}
+              </p>
+              <button className="btn-primary" onClick={newNote}>
+                <Plus size={16} /> Create a note
               </button>
-            )}
-            <div className="nb-empty-art">
-              <BookOpen size={44} />
-              <i />
-              <i />
+              {!isAndroidApp() && <small>Ctrl / Cmd + Shift + N</small>}
             </div>
-            <span className="nb-eyebrow">{quote[0]}</span>
-            <h2>
-              {quote[1]}
-              <br />
-              <em>{quote[2]}</em>
-            </h2>
-            <p>
-              {quote[3]}
-              <br />
-              {quote[4]}
-            </p>
-            <button className="btn-primary" onClick={newNote}>
-              <Plus size={16} /> Create a note
-            </button>
-            <small>Ctrl / Cmd + Shift + N</small>
-          </div>
+          </>
         )}
       </section>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
@@ -1043,7 +1250,7 @@ export function Notebook({ store, tasks, search, onSearch, onExpand, onMetadata,
         createPortal(
           <div className="notebook-drag-ghost" style={{ left: dnd.ghost.x, top: dnd.ghost.y }}>
             <GripVertical size={16} />
-            {dnd.dragging?.ids.length! > 1
+            {(dnd.dragging?.ids.length ?? 0) > 1
               ? `${dnd.dragging?.ids.length} notes`
               : dnd.dragging?.label}
           </div>,

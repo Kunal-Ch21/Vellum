@@ -509,7 +509,7 @@
   min-height: 0;
   overflow: auto;
   flex: 1;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   overscroll-behavior: contain;
 }
 .nb-document {
@@ -1708,8 +1708,12 @@ html.pane-resizing * {
   opacity: 1;
 }
 .note-drag-handle {
-  left: 3px;
+  left: 1px;
   top: 45px;
+}
+/* Narrow enough to sit beside the preview text instead of over its first letter. */
+.nb-drag-handle.note-drag-handle {
+  width: 12px;
 }
 .folder-drag-handle {
   left: 0;
@@ -2750,4 +2754,1442 @@ body:has(.board-shell) [role="dialog"][data-fullscreen="true"] {
     flex: 1 1 auto;
     justify-content: center;
   }
+}
+
+/* APK only: keep Windows and the public website layout unchanged. */
+html[data-android="true"] .android-extra-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1/-1;
+}
+html[data-android="true"] .android-tools-toggle {
+  position: relative;
+}
+html[data-android="true"] .android-filter-active {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+html[data-android="true"] .android-note-details {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+html[data-android="true"] .android-note-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+html[data-android="true"] .android-note-details summary:after {
+  content: "+";
+  font-size: 20px;
+  color: var(--muted-foreground);
+}
+html[data-android="true"] .android-note-details[open] summary:after {
+  content: "−";
+}
+html[data-android="true"] .android-note-details summary span {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: capitalize;
+  color: var(--muted-foreground);
+}
+html[data-android="true"] .android-note-details-body {
+  padding: 0 14px 16px;
+  display: grid;
+  gap: 16px;
+}
+html[data-android="true"] .android-note-details .note-editor-properties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+html[data-android="true"] .android-note-details .note-editor-properties > label {
+  grid-column: 1/-1;
+}
+html[data-android="true"] .android-note-details .note-editor-tags {
+  padding: 0;
+  background: transparent;
+}
+html[data-android="true"] .android-empty-writing textarea {
+  min-height: 210px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px;
+  padding: 14px !important;
+  background: var(--background);
+  font-size: 16px !important;
+}
+html[data-android="true"] .android-add-block {
+  align-self: flex-start;
+  min-height: 40px;
+  font-size: 13px;
+  order: 2;
+}
+html[data-android="true"] .workspace-secondary-row[data-expanded="false"] {
+  display: none !important;
+}
+html[data-android="true"] .nb-bulk[data-empty="true"] {
+  display: none;
+}
+@media (max-width: 767px) {
+  html[data-android="true"] .workspace-topbar > div {
+    display: grid !important;
+    grid-template-columns: 36px 40px minmax(0, 1fr) 36px 36px;
+    gap: 8px 6px;
+    padding: 9px 12px !important;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-primary-row {
+    display: contents !important;
+  }
+  html[data-android="true"] .workspace-topbar [data-app-brand] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0 !important;
+    margin: 0;
+  }
+  html[data-android="true"] .workspace-topbar .logo-mark {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-new-note {
+    grid-column: 2;
+    grid-row: 1;
+    width: 38px;
+    min-height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-new-note > span {
+    display: none;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-settings {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  html[data-android="true"] .workspace-topbar .android-tools-toggle {
+    grid-column: 5;
+    grid-row: 1;
+  }
+  html[data-android="true"] .workspace-topbar .icon-button {
+    width: 36px;
+    height: 38px;
+    min-height: 38px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-search {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: block !important;
+    width: 100%;
+    min-width: 0 !important;
+    margin: 0 !important;
+    order: initial !important;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-search input {
+    width: 100%;
+    height: 42px;
+    font-size: 15px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-view-switch {
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+    gap: 2px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-view-switch > span {
+    display: none;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-view-switch > button {
+    padding: 8px;
+    min-height: 38px;
+    gap: 0;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-view-switch > button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-secondary-row {
+    grid-column: 1/-1;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding-top: 4px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-secondary-row > div > button {
+    min-height: 38px;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-secondary-row .filter-label {
+    display: none;
+  }
+  html[data-android="true"] .workspace-prompt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 26px;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  html[data-android="true"] .workspace-prompt > span {
+    min-width: 0;
+    flex: initial;
+  }
+  html[data-android="true"] .workspace-prompt .btn-ghost {
+    padding: 6px 8px;
+    min-height: 40px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  html[data-android="true"] .workspace-prompt .icon-button {
+    width: 26px;
+    height: 38px;
+    min-height: 38px;
+  }
+  html[data-android="true"] .nb-list-heading {
+    padding: 12px 16px 6px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 36px;
+    gap: 10px;
+    align-items: center;
+  }
+  html[data-android="true"] .nb-list-heading > .nb-mobile-back {
+    width: auto;
+    margin: 0;
+    min-height: 40px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  html[data-android="true"] .nb-list-heading > .nb-mobile-back svg {
+    width: 16px;
+  }
+  html[data-android="true"] .nb-list-heading .nb-eyebrow {
+    display: none;
+  }
+  html[data-android="true"] .nb-list-heading h1 {
+    font-size: 22px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  html[data-android="true"] .nb-list-caption {
+    padding: 5px 16px 12px;
+    min-height: 44px;
+    font-size: 11px;
+  }
+  html[data-android="true"] .nb-list-caption .nb-sort {
+    max-width: 170px;
+  }
+  html[data-android="true"] .nb-bulk {
+    padding: 6px 12px;
+    min-height: 42px;
+    flex: none;
+  }
+  html[data-android="true"] .nb-document.is-editing {
+    padding: 16px 16px 42px;
+  }
+  html[data-android="true"] .nb-empty-list {
+    padding: 20px 16px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > .task-modal-header {
+    padding: 10px 14px;
+    min-height: 58px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > .task-modal-header h2 {
+    font-size: 16px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > div.overflow-y-auto {
+    padding: 16px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > footer {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > footer > button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  html[data-android="true"] [data-fullscreen="true"] > footer > .btn-primary {
+    flex: 1;
+  }
+  html[data-android="true"] .note-dialog-editor {
+    display: flex !important;
+    gap: 18px !important;
+    padding: 0 !important;
+  }
+  html[data-android="true"] .note-dialog-editor > .note-editor-content {
+    gap: 10px;
+  }
+  html[data-android="true"] .note-dialog-editor input.field {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  html[data-android="true"] .android-note-details .note-editor-properties .field {
+    min-height: 42px;
+  }
+}
+
+html[data-android="true"] .is-slash-first > .android-add-block.btn-ghost {
+  display: inline-flex !important;
+}
+html[data-android="true"] .notion-tail:not(.android-empty-writing) textarea {
+  height: 46px !important;
+  min-height: 46px !important;
+}
+
+/* Android SAF grants are managed inside Vellum, not the runtime-permissions screen. */
+html[data-android="true"] .android-folder-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--elevated);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  flex-shrink: 0;
+  max-height: 32dvh;
+  overflow: auto;
+}
+html[data-android="true"] .android-folder-prompt > div {
+  flex: 1;
+  min-width: 0;
+}
+html[data-android="true"] .android-folder-prompt p {
+  margin-top: 3px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html[data-android="true"] .android-folder-prompt > button {
+  flex-shrink: 0;
+  min-height: 42px;
+  font-size: 12px;
+}
+html[data-android="true"] .android-folder-access ol {
+  list-style: decimal;
+  padding: 8px 0 8px 22px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+html[data-android="true"] .android-access-status {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+  margin: 12px 0;
+}
+html[data-android="true"] .android-access-status dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+html[data-android="true"] .android-access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+html[data-android="true"] .android-access-actions button {
+  min-height: 44px;
+  white-space: normal;
+}
+html[data-android="true"] .android-access-error {
+  color: var(--destructive);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.6;
+  user-select: text;
+}
+html[data-android="true"] .android-folder-access details {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+html[data-android="true"] .android-folder-access details summary {
+  cursor: pointer;
+  min-height: 42px;
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  html[data-android="true"] .android-folder-prompt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    font-size: 11px;
+    gap: 4px 8px;
+  }
+  html[data-android="true"] .android-folder-prompt > div {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  html[data-android="true"] .android-folder-prompt > .btn-ghost {
+    grid-column: 1;
+    justify-self: start;
+    padding: 6px 0;
+    min-height: 32px;
+  }
+  html[data-android="true"] .android-folder-prompt > .icon-button {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    min-width: 28px;
+    width: 28px;
+  }
+}
+
+/* APK touch polish: same Vellum surfaces, deliberate gestures and reachable actions. */
+html:is([data-android="true"], [data-desktop="true"]) .canvas-flow {
+  position: relative;
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-pointer-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  flex-shrink: 0;
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-pointer-mode button {
+  min-height: 44px;
+  min-width: 58px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+html:is([data-android="true"], [data-desktop="true"])
+  .canvas-pointer-mode
+  button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-pointer-mode span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  margin-left: 5px;
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-box-selection {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+  cursor: crosshair;
+  background: color-mix(in srgb, var(--primary) 3%, transparent);
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-box-selection > p {
+  pointer-events: none;
+  position: absolute;
+  bottom: 16px;
+  left: 12px;
+  right: 12px;
+  text-align: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+html:is([data-android="true"], [data-desktop="true"]) .canvas-box-rect {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-radius: 6px;
+}
+html[data-android="true"] .nb-note,
+html[data-android="true"] .nb-folder-row,
+html[data-android="true"] .canvas-node {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html[data-android="true"] .nb-note-open,
+html[data-android="true"] .canvas-node button {
+  touch-action: manipulation;
+}
+html[data-android="true"] .android-node-actions {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 40px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+html[data-android="true"] .canvas-node .canvas-status-pill {
+  min-height: 40px;
+}
+html[data-android="true"] [role="listbox"] button[role="option"],
+html[data-android="true"] .vellum-context-item {
+  min-height: 48px;
+}
+html[data-android="true"] .vellum-context-panel {
+  min-width: 210px;
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+html[data-android="true"] .settings-sections > [data-settings="keys"] {
+  order: 99;
+}
+html[data-android="true"] .nb-note-actions button {
+  min-width: 40px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+html[data-android="true"] .nb-note .note-drag-handle {
+  width: 32px;
+  height: 48px;
+  left: 0;
+  top: 43px;
+  opacity: 1;
+}
+html[data-android="true"] .nb-folder-row .folder-drag-handle {
+  height: 44px;
+  width: 28px;
+  top: 4px;
+  opacity: 1;
+}
+html[data-android="true"] .nb-note-open {
+  padding-left: 32px;
+}
+@media (max-width: 767px) {
+  html[data-android="true"] .workspace-topbar > div {
+    grid-template-columns: 36px 44px minmax(0, 1fr) 44px 44px;
+    gap: 8px 5px;
+    padding: 9px 12px !important;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-new-note {
+    width: 44px;
+    min-height: 44px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-settings {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-help {
+    grid-column: 5;
+    grid-row: 1;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-search {
+    grid-column: 1/5;
+    grid-row: 2;
+  }
+  html[data-android="true"] .workspace-topbar .android-tools-toggle {
+    grid-column: 5;
+    grid-row: 2;
+  }
+  html[data-android="true"] .workspace-topbar .icon-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-view-switch > button {
+    min-height: 44px;
+    padding: 8px;
+  }
+  html[data-android="true"] .workspace-topbar .workspace-search input {
+    height: 44px;
+    font-size: 16px;
+  }
+  html[data-android="true"] .canvas-selection-bar {
+    padding: 8px 12px;
+    gap: 8px;
+    max-height: 28dvh;
+    overflow: auto;
+  }
+  html[data-android="true"] .canvas-selection-bar button {
+    min-height: 44px;
+  }
+}
+
+html[data-android="true"] .android-card-touch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+html[data-android="true"] .android-canvas-drag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 48px;
+  min-height: 48px;
+  touch-action: none;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  cursor: grab;
+}
+html[data-android="true"] .android-node-actions {
+  min-width: 48px;
+  min-height: 48px;
+  touch-action: manipulation;
+}
+html[data-android="true"] .canvas-node > .flex.items-start {
+  flex-wrap: wrap;
+}
+
+/* Windows keeps its compact mouse UI and keyboard hints; native selection matches the theme. */
+html[data-desktop="true"] .canvas-pointer-mode {
+  padding: 6px 16px;
+}
+html[data-desktop="true"] .canvas-pointer-mode button {
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 8px;
+}
+html[data-desktop="true"] .settings-sections > [data-settings="keys"] {
+  order: 99;
+}
+
+/* A saved node height must size its visible card, not an invisible hit-test tail. */
+.react-flow__node-taskNode .canvas-node {
+  width: 100%;
+  height: 100%;
+}
+/* Keep keyboard/mouse group framing in Vellum's palette, without a blue fill. */
+.react-flow__nodesselection-rect {
+  background: transparent;
+  border: 1px dashed var(--primary);
+}
+html[data-android="true"] .canvas-node {
+  touch-action: none;
+}
+html[data-android="true"] .canvas-node-title {
+  touch-action: none;
+  cursor: grab;
+}
+html[data-android="true"] .react-flow__node.dragging .canvas-node,
+html[data-android="true"] .react-flow__node.dragging .canvas-node-title {
+  cursor: grabbing;
+}
+
+/* Canvas cards have finite dimensions and a reading area that grows with them. */
+.canvas-card-heading,
+.canvas-card-footer {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.canvas-card-preview {
+  flex: 1;
+  min-height: 60px;
+  overflow: hidden;
+  padding-top: 4px;
+}
+.canvas-preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.canvas-card-footer {
+  margin-top: auto;
+}
+.canvas-card-tags {
+  max-height: 46px;
+  overflow: auto;
+}
+.canvas-card-footer > div:last-child {
+  margin-top: 0;
+}
+html[data-android="true"] .canvas-card-tags {
+  max-height: 48px;
+}
+html[data-desktop="true"] .block-insert-button {
+  width: 34px;
+  height: 34px;
+  transform: none;
+}
+html[data-desktop="true"] .block-insert-button svg {
+  width: 19px;
+  height: 19px;
+}
+html[data-android="true"] .block-insert-button {
+  width: 48px;
+  height: 48px;
+  transform: none;
+}
+html[data-android="true"] .block-insert-button svg {
+  width: 25px;
+  height: 25px;
+}
+html:is([data-android="true"], [data-desktop="true"]) [data-insert-gap] {
+  height: 38px;
+  margin: 0;
+}
+html[data-android="true"] [data-insert-gap] {
+  height: 52px;
+}
+html[data-android="true"] .insert-gap-visible .block-insert-button {
+  opacity: 1;
+}
+
+.vellum-update-journey {
+  padding: 12px 4px;
+  display: grid;
+  gap: 18px;
+}
+.vellum-update-journey ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.vellum-update-journey li {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+.vellum-update-journey li > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.vellum-update-journey li.active,
+.vellum-update-journey li.complete {
+  color: var(--primary);
+  font-weight: 700;
+}
+.vellum-update-journey li.active > span {
+  background: var(--primary-soft);
+  animation: update-pulse 1.2s ease-in-out infinite;
+}
+.vellum-update-track {
+  height: 8px;
+  border-radius: 12px;
+  background: var(--elevated);
+  overflow: hidden;
+}
+.vellum-update-track i {
+  display: block;
+  height: 100%;
+  border-radius: 12px;
+  background: var(--primary);
+  transition: width 0.2s;
+}
+.vellum-update-track i.indeterminate {
+  width: 35%;
+  animation: update-slide 1.3s ease-in-out infinite;
+}
+@keyframes update-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(390%);
+  }
+}
+@keyframes update-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vellum-update-track i.indeterminate,
+  .vellum-update-journey li.active > span {
+    animation: none;
+  }
+}
+
+.vellum-update-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+.vellum-update-layer .vellum-modal-overlay {
+  pointer-events: auto;
+}
+
+html[data-android="true"] button[aria-label="Add tag"] {
+  width: 48px;
+  height: 48px;
+}
+html[data-android="true"] button[aria-label="Add tag"] svg {
+  width: 23px;
+  height: 23px;
+}
+html[data-desktop="true"] button[aria-label="Add tag"] {
+  width: 36px;
+  height: 36px;
+}
+html[data-desktop="true"] button[aria-label="Add tag"] svg {
+  width: 18px;
+  height: 18px;
+}
+html:is([data-desktop="true"], [data-android="true"]) .block-insert-button {
+  scale: 1;
+}
+.canvas-card-heading > .flex.items-start {
+  flex-wrap: wrap;
+}
+
+/* A square compact card keeps its useful preview and bottom controls in view. */
+.canvas-node.canvas-node-compact {
+  padding: 10px;
+  gap: 2px;
+}
+.canvas-node-compact .canvas-folder-badge {
+  display: none;
+}
+.canvas-node-compact .canvas-card-tags {
+  max-height: 20px;
+  margin-top: 0;
+  flex-wrap: nowrap;
+  overflow: auto;
+}
+html[data-android="true"] .canvas-node-compact .canvas-card-tags {
+  max-height: 20px;
+}
+.canvas-node-compact .canvas-card-tags button {
+  flex-shrink: 0;
+}
+.canvas-node-compact .canvas-card-footer > div:last-child {
+  padding-top: 4px;
+}
+.canvas-node-compact .canvas-card-footer > div:not(.canvas-card-tags):not(:last-child) {
+  margin-top: 2px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html[data-android="true"] .canvas-node-compact .android-card-touch-bar {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  margin: 0;
+  border: 0;
+  z-index: 2;
+}
+html[data-android="true"] .canvas-node-compact .android-canvas-drag {
+  display: none;
+}
+html[data-android="true"] .canvas-node-compact .canvas-card-heading > .flex.items-start {
+  padding-right: 42px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+html[data-android="true"] .canvas-node-compact .android-node-actions {
+  min-width: 44px;
+  min-height: 44px;
+}
+.canvas-node-compact .canvas-card-preview {
+  padding-top: 2px;
+}
+
+/* Document presentation is exclusive to explicitly marked fullscreen note dialogs. */
+[data-fullscreen="true"][data-document="true"] {
+  background: var(--background);
+}
+[data-fullscreen="true"][data-document="true"] > .task-modal-header,
+[data-fullscreen="true"][data-document="true"] > .vellum-modal-footer {
+  background: var(--background);
+}
+[data-fullscreen="true"][data-document="true"] > .vellum-modal-body {
+  padding: 40px clamp(18px, 5vw, 72px);
+  scrollbar-gutter: stable;
+}
+[data-fullscreen="true"][data-document="true"] .fullscreen-note-document,
+[data-fullscreen="true"][data-document="true"] .note-dialog-editor {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+}
+.fullscreen-note-heading {
+  padding: 4px 0 28px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.fullscreen-note-heading h1 {
+  font-size: clamp(28px, 3.3vw, 46px);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.fullscreen-note-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 22px;
+}
+.fullscreen-note-content {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1.75;
+}
+[data-document="true"] .note-dialog-editor {
+  display: flex !important;
+  flex-direction: column;
+  gap: 24px;
+}
+[data-document="true"] .note-dialog-editor > label > input {
+  font-size: clamp(25px, 3vw, 42px);
+  line-height: 1.2;
+  font-weight: 650;
+  padding: 12px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-document="true"] .note-dialog-editor .note-editor-properties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+[data-document="true"] .note-dialog-editor .note-editor-tags {
+  padding-bottom: 16px;
+}
+[data-document="true"] .note-dialog-editor .note-flow-editor {
+  width: 100%;
+  min-width: 0;
+}
+.note-action-hint {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+/* Availability is conveyed visually as well as semantically. */
+:is(.btn-primary, .btn-ghost, .btn-danger, .icon-button):disabled {
+  opacity: 0.38 !important;
+  filter: saturate(0.25) !important;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+}
+:is(.btn-primary, .btn-ghost, .btn-danger, .icon-button):not(:disabled) {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease,
+    opacity 0.16s ease;
+}
+:is(.btn-primary, .btn-ghost, .btn-danger, .icon-button):not(:disabled):active {
+  transform: scale(0.97);
+}
+:is(.btn-primary, .btn-ghost, .btn-danger, .icon-button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+[data-document="true"] .fullscreen-note-content {
+  animation: note-reveal 0.18s ease-out;
+}
+@keyframes note-reveal {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 767px) {
+  [data-fullscreen="true"][data-document="true"] > .vellum-modal-body {
+    padding: 24px 18px;
+  }
+  [data-document="true"] .note-dialog-editor .note-editor-properties {
+    grid-template-columns: 1fr;
+  }
+  [data-document="true"] > .vellum-modal-footer {
+    flex-wrap: wrap;
+  }
+  [data-document="true"] .note-action-hint {
+    flex: 1 0 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn-primary, .btn-ghost, .btn-danger, .icon-button) {
+    transition: none !important;
+  }
+  [data-document="true"] .fullscreen-note-content {
+    animation: none;
+  }
+}
+
+.note-flow-editor [data-block-row] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+.note-flow-editor [data-block-row]:focus-within {
+  content-visibility: visible;
+}
+@media print {
+  .note-flow-editor [data-block-row] {
+    content-visibility: visible;
+  }
+}
+[data-fullscreen="true"][data-document="true"] .fullscreen-note-heading {
+  display: block;
+}
+[data-fullscreen="true"][data-document="true"] .fullscreen-note-document {
+  padding: 0;
+}
+.reading-comfort-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.reading-comfort-controls > div {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--elevated);
+  min-width: 0;
+}
+.reading-control-label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.reading-comfort-controls p {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 5px 0 12px;
+}
+.table-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--elevated);
+}
+.table-selection-actions > span {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  flex: 1 1 170px;
+}
+.vellum-data-table input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 8px;
+}
+.vellum-data-table td:has(input[type="checkbox"]) {
+  text-align: center;
+  min-width: 72px;
+}
+.block-palette-panel {
+  transform-origin: top left;
+  max-width: calc(100vw - 24px);
+}
+[data-task-find-panel] {
+  animation: note-reveal 0.12s ease-out;
+}
+.nb-segments > button,
+.nb-editor-tools > button {
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.nb-segments > button:active,
+.nb-editor-tools > button:active {
+  transform: scale(0.96);
+}
+@media (max-width: 600px) {
+  .reading-comfort-controls {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-task-find-panel] {
+    animation: none;
+  }
+  .nb-segments > button,
+  .nb-editor-tools > button {
+    transition: none;
+  }
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Find remains legible on narrow phones and distinguishes editable matches. */
+[data-find-active="true"] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+[data-task-find-panel] .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+[data-task-find-panel] {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
+/* Zoom belongs to the document. App navigation and modal controls stay 1:1. */
+.note-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.note-zoom-controls .btn-ghost {
+  min-width: 30px;
+  min-height: 32px;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.note-zoom-level {
+  font-variant-numeric: tabular-nums;
+  min-width: 46px !important;
+}
+[data-note-zoom="enabled"],
+[data-note-zoom="enabled"] :is(input, textarea, [contenteditable]) {
+  touch-action: pan-x pan-y !important;
+}
+.nb-modebar {
+  flex-wrap: wrap;
+}
+@media print {
+  .note-zoom-controls {
+    display: none !important;
+  }
+  .task-print-sheet,
+  .note-dialog-editor {
+    zoom: 1 !important;
+  }
+}
+
+/* Document editors have one layout, independent of Notes/Canvas ancestors. */
+[role="dialog"][data-fullscreen="true"][data-document="true"]:has(.note-dialog-editor)
+  > .vellum-modal-body {
+  padding: 24px clamp(16px, 2vw, 32px) 48px;
+}
+[role="dialog"][data-fullscreen="true"][data-document="true"] .note-dialog-editor {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 0;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+[data-document="true"] .note-dialog-editor > label,
+[data-document="true"] .note-dialog-editor > .note-editor-content {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  align-self: stretch;
+}
+[data-document="true"] .note-dialog-editor > label > input {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 12px 0;
+  line-height: 1.3;
+}
+/* Focus remains on the scroll surface for keyboard navigation, without a page-sized ring.
+   Interactive controls and Find match indicators retain their focus styling. */
+.nb-document-scroll:focus,
+.vellum-modal-body:focus,
+.vellum-modal-panel:focus {
+  outline: none;
+  box-shadow: none;
+}
+.nb-document-scroll,
+.vellum-modal-body {
+  scrollbar-gutter: stable;
+  overflow-x: auto;
+}
+@media (max-width: 600px) {
+  [role="dialog"][data-fullscreen="true"][data-document="true"]:has(.note-dialog-editor)
+    > .vellum-modal-body {
+    padding: 20px 16px 32px;
+  }
+  [data-document="true"] .note-dialog-editor > label > input {
+    min-height: 52px;
+  }
+}
+.nb-document-scroll[data-note-zoom="enabled"],
+.vellum-modal-body:has([data-note-zoom="enabled"]) {
+  scroll-behavior: auto;
+}
+
+/* Dialog chrome stays outside document scrolling and clear of the native title bar. */
+.vellum-modal-panel > .task-modal-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 20px;
+  min-width: 0;
+}
+.task-modal-header > h2 {
+  grid-column: 1;
+  grid-row: 1;
+}
+.task-modal-header > .task-modal-actions {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.task-modal-header > .task-modal-close {
+  grid-column: 3;
+  grid-row: 1;
+}
+@media (max-width: 760px) {
+  .vellum-modal-panel > .task-modal-header {
+    grid-template-columns: minmax(0, 1fr) 44px !important;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .task-modal-header > .task-modal-close {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .task-modal-header > .task-modal-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .task-modal-actions button,
+  .task-modal-header > .task-modal-close {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+  .task-modal-actions .note-zoom-controls {
+    gap: 4px;
+  }
+  .task-modal-actions .note-zoom-controls button {
+    padding-inline: 8px;
+  }
+  [data-fullscreen="true"] > .vellum-modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  [data-fullscreen="true"] > .vellum-modal-footer > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  [data-fullscreen="true"] > .vellum-modal-footer > .note-action-hint {
+    flex: 1 0 100%;
+    order: -1;
+  }
+}
+
+/* 1.6: Settings navigation is chrome, only the settings content scrolls. */
+.vellum-modal-body:has(> .settings-layout) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 12px;
+}
+.vellum-modal-body:has(> .settings-layout) > .settings-search {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+.settings-layout {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.settings-layout nav {
+  position: static;
+  align-self: stretch;
+  min-height: 0;
+  overflow-y: auto;
+}
+.settings-sections {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 8px 16px 2px;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+.nb-empty-toolbar {
+  flex: none;
+  justify-content: flex-start;
+}
+@media (max-width: 760px) {
+  .notebook.nb-list-hidden[data-page="editor"] .nb-editor {
+    display: flex;
+  }
+  .nb-editor-toolbar {
+    flex-wrap: wrap;
+  }
+  .nb-editor-toolbar .nb-breadcrumb {
+    min-width: 80px;
+  }
+  .nb-editor-toolbar .nb-pane-toggle {
+    min-width: 40px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .settings-layout {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+  .settings-layout nav {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    align-self: start;
+    padding-bottom: 4px;
+  }
+  .settings-layout nav button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  .settings-sections {
+    padding-right: 4px;
+  }
+}
+
+/* Keep secondary reading settings out of the phone's writing area. */
+.nb-display-settings,
+.nb-display-panel {
+  display: contents;
+}
+.nb-display-toggle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .notebook .nb-modebar {
+    position: relative;
+    z-index: 25;
+    flex-wrap: nowrap;
+    padding: 4px 12px;
+    gap: 8px;
+    min-height: 52px;
+  }
+  .nb-display-settings {
+    display: block;
+    margin-left: auto;
+  }
+  .nb-display-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .nb-display-panel {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: calc(100% + 4px);
+    width: min(300px, calc(100vw - 32px));
+    padding: 12px;
+    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px #0003;
+  }
+  .nb-display-settings[data-open="true"] .nb-display-panel {
+    display: flex;
+  }
+  .nb-display-panel .nb-segments button {
+    flex: 1;
+    justify-content: center;
+  }
+  .nb-display-panel .note-zoom-controls {
+    flex-wrap: wrap;
+  }
+  .notebook .nb-modebar > .nb-segments {
+    border: 1px solid var(--border);
+    padding: 0;
+    background: transparent;
+  }
+  .notebook .nb-modebar > .nb-segments button {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 761px) {
+  .nb-display-panel .note-zoom-controls {
+    order: -1;
+  }
+}
+
+/* Same semantic Low/Medium/High palette as Canvas, visible in every Notes view. */
+.notebook .nb-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-transform: capitalize;
+}
+.nb-note-meta {
+  flex-wrap: wrap;
+}
+
+/* Export preview: the line round each block follows the tick box; lines inside content stay. */
+.export-outlined .export-note > * > * {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.export-outlined .export-note > * > *:not(.checklist-block, .diagram-block, section) {
+  padding: 8px 10px;
+}
+.export-plain :is(.checklist-block, .diagram-block, .task-chart-plot, section, svg.rounded-xl) {
+  border-color: transparent;
 }

@@ -14,9 +14,12 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(VellumPrintPlugin.class);
+        // Must precede creation of Capacitor's WebView, not just the PDF renderer.
+        android.webkit.WebView.enableSlowWholeDocumentDraw();
+        registerPlugin(VellumPdfPlugin.class);
         registerPlugin(VellumFilesPlugin.class);
         registerPlugin(VellumUpdatesPlugin.class);
+        registerPlugin(VellumAiPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 15 enforces edge-to-edge. Reserve real system/IME insets on the
         // native content container, so the WebView's viewport never overlaps bars.

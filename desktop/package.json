@@ -1,6 +1,6 @@
 {
   "name": "vellum-desktop",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "main": "main.cjs",
   "description": "Vellum local-first visual notebook",
   "author": "KUNAL CHERALA",
@@ -8,5 +8,6 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Kunal-Ch21/Vellum.git"
-  }
+  },
+  "vellumBuild": 2026122401
 }

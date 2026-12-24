@@ -35,6 +35,6 @@ export function useReorderMotion(root: RefObject<HTMLElement | null>, order: str
         );
     });
     old.current = next;
-  }, [order]);
+  }, [order, root]);
   useLayoutEffect(() => () => running.current.forEach((a) => a.cancel()), []);
 }

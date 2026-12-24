@@ -4,6 +4,11 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { hasNativeUI, isDesktopApp } from "@/lib/native-ui";
+import { isAndroidApp, type AndroidSaveIssue } from "@/lib/android-storage";
+import { useCanvasHoldMenu } from "@/hooks/useCanvasHoldMenu";
+import { useTwoFingerMenu } from "@/hooks/useTwoFingerMenu";
+import { CanvasBoxSelection } from "./CanvasBoxSelection";
 import { originalFile } from "@/lib/workspace-folder";
 import {
   BASE_EXTENT,
@@ -24,6 +29,7 @@ import { isDemo } from "@/lib/demo-board";
 import { DemoNoteEditor } from "./DemoNoteEditor";
 import { storage } from "@/lib/storage";
 import { FormattingMenu } from "./FormattingMenu";
+import { UpdateCenter } from "./UpdateCenter";
 import { WorkspacePrompt } from "./WorkspaceSettings";
 import { useDeferredValue, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -33,6 +39,7 @@ import {
   MarkerType,
   PanOnScrollMode,
   ConnectionMode,
+  SelectionMode,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -67,11 +74,15 @@ import { HelpModal } from "./HelpModal";
 import { TaskViewModal } from "./TaskViewModal";
 import { ImportErrorModal } from "./ImportErrorModal";
 import { TaskNodeCard, type TaskFlowNode, type TaskNodeCallbacks } from "./TaskNodeCard";
+import { AiPanel } from "@/components/ai/AiPanel";
+import { placedAt, positionsFor } from "@/lib/ai/canvas";
+import type { Changes as AiChanges } from "@/lib/ai/protocol";
 import { useBoardStore } from "@/hooks/useBoardStore";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { BUILTIN_THEMES, COLUMNS, type ColumnKey, type Tag, type Task } from "@/types/board";
 import {
   NODE_WIDTH_DEFAULT,
+  canvasCardSize,
   NODE_WIDTH_MAX,
   NODE_WIDTH_MIN,
   taskMatches,
@@ -125,17 +136,61 @@ const BoardInner = () => {
   const demo = isDemo();
   const store = useBoardStore();
   useEffect(() => {
-    const warn = () =>
-      toast.error("Device storage is full or unavailable", {
-        id: "storage-error",
-        description: "Your latest changes are only in memory. Export a backup before closing.",
-        duration: Infinity,
-      });
+    const warn = (event: Event) => {
+      const issue = (event as CustomEvent<AndroidSaveIssue>).detail;
+      if (isAndroidApp() && issue?.platform === "android") {
+        const recovery = issue.kind === "recovery";
+        toast[recovery ? "warning" : "error"](
+          recovery ? "Save location needs attention" : "Changes could not be saved",
+          {
+            id: "storage-error",
+            duration: Infinity,
+            description: recovery
+              ? `A device recovery copy is available. Reconnect your notes folder or check storage in Settings. ${issue.reason}`
+              : `No save location confirmed these changes. Export a backup before closing. ${issue.reason}`,
+          },
+        );
+      } else
+        toast.error("Device storage is full or unavailable", {
+          id: "storage-error",
+          description: "Your latest changes are only in memory. Export a backup before closing.",
+          duration: Infinity,
+        });
+    };
+    const saved = () => {
+      if (isAndroidApp()) toast.dismiss("storage-error");
+    };
     window.addEventListener("vellum:storage-error", warn);
-    return () => window.removeEventListener("vellum:storage-error", warn);
+    window.addEventListener("vellum:storage-saved", saved);
+    return () => {
+      window.removeEventListener("vellum:storage-error", warn);
+      window.removeEventListener("vellum:storage-saved", saved);
+    };
   }, []);
   const storeRef = useRef(store);
   storeRef.current = store;
+  const [ai, setAi] = useState<{ noteId: string | null } | null>(null);
+  useEffect(() => {
+    if (demo) return;
+    const open = (event: Event) => {
+      let noteId = (event as CustomEvent<string | null>).detail ?? null;
+      try {
+        noteId ??= localStorage.getItem("vellum:selected-note");
+      } catch {
+        /* The panel asks the user to open a note. */
+      }
+      setAi({ noteId });
+    };
+    // The panel follows whichever note is opened next.
+    const follow = (event: Event) =>
+      setAi((now) => now && { noteId: (event as CustomEvent<string | null>).detail });
+    window.addEventListener("vellum:open-ai", open);
+    window.addEventListener("vellum:note-selected", follow);
+    return () => {
+      window.removeEventListener("vellum:open-ai", open);
+      window.removeEventListener("vellum:note-selected", follow);
+    };
+  }, [demo]);
   const isMobile = useIsMobile();
   const notesLayout = !demo && store.config.layout !== "canvas";
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -157,6 +212,7 @@ const BoardInner = () => {
     if (store.isLoaded) setCanvasBounds(extentFor(Object.values(storeRef.current.board.tasks)));
   }, [store.isLoaded]);
   const flowRef = useRef<HTMLDivElement>(null);
+  const viewTimer = useRef<number | undefined>(undefined);
 
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("");
@@ -207,10 +263,12 @@ const BoardInner = () => {
       activeFolder !== "unfiled" &&
       !(store.board.folders ?? []).some((f) => f.id === activeFolder && !f.deleted)
     )
-      store.setPreferences({ activeFolder: "all" });
+      storeRef.current.setPreferences({ activeFolder: "all" });
   }, [activeFolder, store.board.folders, store.isLoaded]);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
   const selectedNodeIds = nodes.filter((n) => n.selected).map((n) => n.id);
+  const selectionRef = useRef({ nodeIds: selectedNodeIds, edgeIds: selectedEdgeIds });
+  selectionRef.current = { nodeIds: selectedNodeIds, edgeIds: selectedEdgeIds };
   const visibleTasks = useMemo(
     () =>
       Object.values(store.board.tasks).filter(
@@ -227,11 +285,14 @@ const BoardInner = () => {
     setModal({ kind: "view", task });
   }, []);
 
-  const openTaskEdit = useCallback((task: Task) => {
-    if (demo && task.id !== "welcome") return;
-    setMenu(null);
-    setModal({ kind: "task", task, status: task.status });
-  }, []);
+  const openTaskEdit = useCallback(
+    (task: Task) => {
+      if (demo && task.id !== "welcome") return;
+      setMenu(null);
+      setModal({ kind: "task", task, status: task.status });
+    },
+    [demo],
+  );
 
   /* Stable node callbacks; store access goes through a ref. */
   const callbacks: TaskNodeCallbacks = useMemo(
@@ -256,7 +317,7 @@ const BoardInner = () => {
         ),
       commitNodeSize: (taskId, size) => storeRef.current.setTaskSize(taskId, size),
     }),
-    [openTaskView, openTaskEdit],
+    [openTaskView, openTaskEdit, demo],
   );
 
   const statusColors = store.config.colColors;
@@ -283,8 +344,7 @@ const BoardInner = () => {
               : {}),
           },
           style: {
-            width: task.width ?? NODE_WIDTH_DEFAULT,
-            ...(task.height ? { height: task.height } : {}),
+            ...canvasCardSize(task.width, task.height, isAndroidApp()),
           },
           selected: existing?.selected ?? false,
         };
@@ -301,7 +361,7 @@ const BoardInner = () => {
   }, [activeFolder, notesLayout]);
   useEffect(() => {
     if (notesLayout || didFit.current || !nodes.length) return;
-    if (!demo && store.config.canvasViews?.[activeFolder]) {
+    if (!demo && storeRef.current.config.canvasViews?.[activeFolder]) {
       didFit.current = true;
       return;
     }
@@ -315,7 +375,7 @@ const BoardInner = () => {
       });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [nodes.length, fitView, activeFolder, notesLayout]);
+  }, [nodes.length, fitView, activeFolder, notesLayout, demo]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -338,19 +398,13 @@ const BoardInner = () => {
         setSelectedEdgeIds([]);
         return;
       }
-      if (
-        (e.key === "Delete" || e.key === "Backspace") &&
-        (selectedNodeIds.length || selectedEdgeIds.length)
-      ) {
+      const { nodeIds, edgeIds } = selectionRef.current;
+      if ((e.key === "Delete" || e.key === "Backspace") && (nodeIds.length || edgeIds.length)) {
         e.preventDefault();
-        store.deleteNotes(selectedNodeIds);
-        selectedEdgeIds.forEach((id) => {
+        storeRef.current.deleteNotes(nodeIds);
+        edgeIds.forEach((id) => {
           const edge = storeRef.current.board.edges?.find((e) => e.id === id);
-          if (
-            edge &&
-            !selectedNodeIds.includes(edge.source) &&
-            !selectedNodeIds.includes(edge.target)
-          )
+          if (edge && !nodeIds.includes(edge.source) && !nodeIds.includes(edge.target))
             storeRef.current.disconnectEdge(id);
         });
         setSelectedEdgeIds([]);
@@ -358,7 +412,7 @@ const BoardInner = () => {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [selectedNodeIds.join(), selectedEdgeIds.join(), notesLayout, demo]);
+  }, [notesLayout, demo]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -470,6 +524,7 @@ const BoardInner = () => {
           ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
           ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}),
           type: "smoothstep" as const,
+          interactionWidth: isAndroidApp() ? 28 : 20,
           style: { stroke: "var(--canvas-edge)", strokeWidth: 2 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
@@ -540,15 +595,17 @@ const BoardInner = () => {
     (e: React.MouseEvent) => {
       if ((e.target as HTMLElement).closest(".react-flow__node")) return;
       if (demo) return;
+      if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return;
+      e.preventDefault();
       const pos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      setModal({
-        kind: "task",
-        task: null,
-        status: "todo",
-        at: { x: Math.round(pos.x - NODE_WIDTH_DEFAULT / 2), y: Math.round(pos.y - 90) },
+      setMenu({
+        kind: "pane",
+        x: e.clientX,
+        y: e.clientY,
+        at: { x: Math.round(pos.x), y: Math.round(pos.y) },
       });
     },
-    [screenToFlowPosition],
+    [screenToFlowPosition, demo],
   );
 
   /* ---------- keyboard shortcuts ---------- */
@@ -627,7 +684,7 @@ const BoardInner = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [store.config.shortcuts, store.config.shortcutsEnabled, modal, centerPos]);
+  }, [store.config.shortcuts, store.config.shortcutsEnabled, modal, centerPos, demo]);
 
   const trashed = useMemo(
     () =>
@@ -675,11 +732,12 @@ const BoardInner = () => {
     const measured = new Map(nodes.map((n) => [n.id, n.measured?.height]));
     const tasks = selectedTasks.map((t) => ({
       ...t,
-      height: t.height ?? measured.get(t.id) ?? 240,
+      ...canvasCardSize(t.width, t.height, isAndroidApp()),
+      height: measured.get(t.id) ?? canvasCardSize(t.width, t.height, isAndroidApp()).height,
     }));
     let positions = treeLayout(tasks, store.board.edges ?? [], horizontal === true);
     if (horizontal === "radial") positions = radialLayout(tasks, store.board.edges ?? []);
-    if (selectedNodeIds.length > 0) positions = centeredLayout(tasks, positions);
+    positions = centeredLayout(tasks, positions);
     store.setPositions(positions);
     setSelectedEdgeIds([]);
     const preview = Object.values(store.board.tasks).map((t) => ({
@@ -697,6 +755,56 @@ const BoardInner = () => {
         70,
       );
   };
+  const aiNotes = notesLayout
+    ? Object.values(store.board.tasks).filter((t) => !t.deleted)
+    : visibleTasks;
+  const applyAiChanges = (changes: AiChanges) => {
+    const measured = new Map(nodes.map((n) => [n.id, n.measured?.height]));
+    const sized = visibleTasks.map((t) => {
+      const size = canvasCardSize(t.width, t.height, isAndroidApp());
+      return { ...t, ...size, height: measured.get(t.id) ?? size.height };
+    });
+    const links = [
+      ...(store.board.edges ?? []).filter((e) => !changes.disconnect.includes(e.id)),
+      ...changes.connect.map((e, i) => ({ id: `ai${i}`, ...e })),
+    ];
+    if (changes.arrange || changes.places) {
+      const root = document.documentElement;
+      root.classList.add("ai-moving");
+      setTimeout(() => root.classList.remove("ai-moving"), 900);
+    }
+    let positions = changes.arrange ? positionsFor(sized, links, changes.arrange) : [];
+    // Moves happen after any layout, one on top of the other.
+    for (const { ids, ...spot } of changes.places ?? []) {
+      const now = sized.map((t) => ({
+        ...t,
+        pos: positions.find((p) => p.id === t.id)?.position ?? t.pos,
+      }));
+      const moved = placedAt(now as typeof sized, ids, spot);
+      positions = [...positions.filter((p) => !moved.some((m) => m.id === p.id)), ...moved];
+    }
+    const undo = store.applyAi({
+      edits: changes.edits,
+      creates: changes.creates,
+      connect: changes.connect,
+      disconnect: changes.disconnect,
+      ...(changes.meta ? { meta: changes.meta } : {}),
+      ...(changes.trash ? { trash: changes.trash } : {}),
+      ...(changes.tagStyles ? { tagStyles: changes.tagStyles } : {}),
+      ...(changes.tagDelete ? { tagDelete: changes.tagDelete } : {}),
+      ...(changes.folders ? { folders: changes.folders } : {}),
+      ...(changes.folderRenames ? { folderRenames: changes.folderRenames } : {}),
+      ...(changes.folderDeletes ? { folderDeletes: changes.folderDeletes } : {}),
+      ...(changes.sizes ? { sizes: changes.sizes } : {}),
+      ...(changes.theme ? { theme: changes.theme } : {}),
+      positions,
+      folderId: ["all", "unfiled"].includes(activeFolder) ? null : activeFolder,
+    });
+    if (positions.length && !notesLayout)
+      setTimeout(() => void fitView({ padding: 0.22, duration: 350 }), 120);
+    return undo;
+  };
+
   const layoutItem: MenuItem = {
     key: "layout",
     label: "Layout",
@@ -755,7 +863,7 @@ const BoardInner = () => {
               onSelect: () => callbacks.onDelete(task.id),
             },
           ],
-    [callbacks],
+    [callbacks, demo],
   );
 
   const statusMenuItems = useCallback(
@@ -799,6 +907,45 @@ const BoardInner = () => {
     [],
   );
 
+  const [boxSelect, setBoxSelect] = useState(false);
+  const leaveBoxSelect = useCallback(() => setBoxSelect(false), []);
+  const openCanvasTouchMenu = (target: Element, x: number, y: number) => {
+    if (demo) return;
+
+    const card = target.closest<HTMLElement>("[data-task-id]");
+    const task = card?.dataset["taskId"]
+      ? storeRef.current.board.tasks[card.dataset["taskId"]]
+      : null;
+    if (task) setMenu({ kind: "task", task, x, y });
+    else {
+      const edge = target.closest<HTMLElement>(".react-flow__edge[data-id]");
+      if (edge?.dataset["id"]) setMenu({ kind: "edge", edgeId: edge.dataset["id"], x, y });
+      else setMenu({ kind: "pane", x, y, at: screenToFlowPosition({ x, y }) });
+    }
+  };
+  useTwoFingerMenu(flowRef, openCanvasTouchMenu, !notesLayout && store.isLoaded);
+  useCanvasHoldMenu(flowRef, openCanvasTouchMenu, !notesLayout && store.isLoaded && !demo);
+  useEffect(() => {
+    if (!hasNativeUI()) return;
+    const clear = () => {
+      // d3 owns mouse-drag listeners on window; finish them before clearing visual state.
+      if (isDesktopApp())
+        window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, view: window }));
+      document.documentElement.classList.remove("canvas-selecting");
+      setNodes((ns) => ns.map((n) => (n.dragging ? { ...n, dragging: false } : n)));
+    };
+    const hidden = () => {
+      if (document.hidden) clear();
+    };
+    window.addEventListener("vellum:cancel-drag", clear);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("vellum:cancel-drag", clear);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
   return (
     <NoteLinksContext.Provider value={Object.values(store.board.tasks)}>
       <div
@@ -872,6 +1019,7 @@ const BoardInner = () => {
         {!demo && (
           <>
             <WorkspacePrompt loaded={store.isLoaded} />
+            {store.isLoaded && <UpdateCenter />}
             <FormattingMenu />
           </>
         )}
@@ -907,7 +1055,7 @@ const BoardInner = () => {
                     <button
                       className="icon-button"
                       aria-label="Undo move"
-                      title="Undo move (Ctrl/Cmd+Z)"
+                      title={isAndroidApp() ? "Undo move" : "Undo move (Ctrl/Cmd+Z)"}
                       disabled={!store.canUndo}
                       onClick={store.undo}
                     >
@@ -916,7 +1064,7 @@ const BoardInner = () => {
                     <button
                       className="icon-button"
                       aria-label="Redo move"
-                      title="Redo move (Ctrl/Cmd+Shift+Z / Ctrl+Y)"
+                      title={isAndroidApp() ? "Redo move" : "Redo move (Ctrl/Cmd+Shift+Z / Ctrl+Y)"}
                       disabled={!store.canRedo}
                       onClick={store.redo}
                     >
@@ -982,7 +1130,7 @@ const BoardInner = () => {
                           setSelectedEdgeIds([]);
                         }}
                       >
-                        Clear selection
+                        Deselect all
                       </button>
                       {selectedNodeIds.length > 0 && (
                         <ChoiceDropdown
@@ -1012,6 +1160,30 @@ const BoardInner = () => {
                   )}
                 </div>
               )}
+            {ai && (
+              <AiPanel
+                notes={aiNotes}
+                edges={store.board.edges ?? []}
+                current={notesLayout ? (ai.noteId ? [ai.noteId] : []) : selectedNodeIds}
+                canvas={!notesLayout}
+                onApply={applyAiChanges}
+                tags={store.allTags}
+                folders={(store.board.folders ?? []).filter((f) => !f.deleted)}
+                onUndo={store.undo}
+                onRedo={store.redo}
+                onRestore={store.restoreDeleted}
+                canUndoBoard={store.canUndo}
+                canRedoBoard={store.canRedo}
+                onClose={() => setAi(null)}
+                onOpenNote={(note) => {
+                  if (notesLayout)
+                    window.dispatchEvent(new CustomEvent("vellum:show-note", { detail: note.id }));
+                  else openTaskView(note);
+                  // On a phone the panel covers the note.
+                  if (window.innerWidth < 768) setAi(null);
+                }}
+              />
+            )}
             {notesLayout ? (
               <Notebook
                 store={store}
@@ -1043,7 +1215,45 @@ const BoardInner = () => {
                   </div>
                 ) : null}
 
+                {hasNativeUI() && (
+                  <div
+                    className="canvas-pointer-mode"
+                    role="group"
+                    aria-label={isAndroidApp() ? "Canvas touch mode" : "Canvas pointer mode"}
+                  >
+                    <button aria-pressed={!boxSelect} onClick={() => setBoxSelect(false)}>
+                      Pan
+                    </button>
+                    <button
+                      aria-pressed={boxSelect}
+                      onClick={() => {
+                        setMenu(null);
+                        setBoxSelect(true);
+                      }}
+                    >
+                      Select
+                    </button>
+                    <span>
+                      {boxSelect
+                        ? "Drag a box around notes"
+                        : isAndroidApp()
+                          ? "Drag cards to move · drag space to pan · pinch to zoom"
+                          : "Drag cards to move · right-click for actions"}
+                    </span>
+                  </div>
+                )}
                 <div ref={flowRef} className="canvas-flow min-h-0 flex-1">
+                  {hasNativeUI() && boxSelect && (
+                    <CanvasBoxSelection
+                      host={flowRef}
+                      onCancel={leaveBoxSelect}
+                      onSelect={(ids) => {
+                        setNodes((ns) => ns.map((n) => ({ ...n, selected: ids.includes(n.id) })));
+                        setSelectedEdgeIds([]);
+                        setBoxSelect(false);
+                      }}
+                    />
+                  )}
                   <ReactFlow
                     key={activeFolder}
                     translateExtent={canvasBounds}
@@ -1119,20 +1329,34 @@ const BoardInner = () => {
                     defaultViewport={
                       store.config.canvasViews?.[activeFolder] ?? { x: 0, y: 0, zoom: 1 }
                     }
+                    onMoveStart={() => flowRef.current?.classList.add("canvas-moving")}
                     onMoveEnd={(_, viewport) => {
-                      if (!demo)
-                        storeRef.current.setPreferences({
-                          canvasViews: {
-                            ...storeRef.current.config.canvasViews,
-                            [activeFolder]: viewport,
-                          },
-                        });
+                      flowRef.current?.classList.remove("canvas-moving");
+                      if (demo) return;
+                      // Saving redraws the board, so wait until panning has really stopped.
+                      window.clearTimeout(viewTimer.current);
+                      viewTimer.current = window.setTimeout(
+                        () =>
+                          storeRef.current.setPreferences({
+                            canvasViews: {
+                              ...storeRef.current.config.canvasViews,
+                              [activeFolder]: viewport,
+                            },
+                          }),
+                        700,
+                      );
                     }}
                     nodes={nodes}
                     edges={edges}
                     nodeTypes={nodeTypes}
                     onNodesChange={onNodesChange}
                     onNodeDragStop={onNodeDragStop}
+                    onSelectionDragStop={(_, group) => {
+                      storeRef.current.setPositions(
+                        group.map((n) => ({ id: n.id, position: n.position })),
+                      );
+                    }}
+                    nodeDragThreshold={isAndroidApp() ? 8 : 1}
                     onEdgeContextMenu={(event, edge) => {
                       if (demo) {
                         event.preventDefault();
@@ -1166,6 +1390,8 @@ const BoardInner = () => {
                     panOnScrollMode={PanOnScrollMode.Free}
                     multiSelectionKeyCode={["Shift", "Control", "Meta"]}
                     selectionOnDrag={false}
+                    selectionMode={SelectionMode.Partial}
+                    autoPanOnSelection={false}
                     onEdgesChange={(changes) => {
                       for (const change of changes)
                         if (change.type === "remove") storeRef.current.disconnectEdge(change.id);
@@ -1206,7 +1432,9 @@ const BoardInner = () => {
                     {!visibleTasks.length ? (
                       <Panel position="top-center">
                         <div className="surface-panel animate-fade-in px-4 py-3 text-sm text-muted-foreground">
-                          Double-click the canvas (or use New task) to add your first card
+                          {isAndroidApp()
+                            ? "Use New note to add your first card. Hold empty space for canvas actions. Hold a connection to remove it; two-finger tap also works."
+                            : "Double-click empty canvas for actions, or use New note to add a card"}
                         </div>
                       </Panel>
                     ) : null}
@@ -1222,7 +1450,6 @@ const BoardInner = () => {
                 heading="Your canvas"
                 onClose={() => setMenu(null)}
                 items={[
-                  layoutItem,
                   {
                     key: "new",
                     label: "New note here",
@@ -1230,6 +1457,7 @@ const BoardInner = () => {
                     onSelect: () =>
                       setModal({ kind: "task", task: null, status: "todo", at: menu.at }),
                   },
+                  layoutItem,
                   {
                     key: "fit",
                     label: "Fit all notes",
@@ -1348,6 +1576,23 @@ const BoardInner = () => {
                     store.editTask(modal.task.id, data);
                   } else {
                     const pos = modal.at ?? centerPos();
+                    if (hasNativeUI() && pos) {
+                      // Do not hide a newly created native card beneath an existing note.
+                      for (let attempt = 0; attempt <= nodes.length; attempt++) {
+                        const collision = nodes.find(
+                          (n) =>
+                            pos.x < n.position.x + (n.measured?.width ?? NODE_WIDTH_DEFAULT) + 20 &&
+                            pos.x + NODE_WIDTH_DEFAULT + 20 > n.position.x &&
+                            pos.y < n.position.y + (n.measured?.height ?? 240) + 20 &&
+                            pos.y + 260 > n.position.y,
+                        );
+                        if (!collision) break;
+                        pos.x =
+                          collision.position.x +
+                          (collision.measured?.width ?? NODE_WIDTH_DEFAULT) +
+                          32;
+                      }
+                    }
                     store.createTask({
                       ...data,
                       folderId:
@@ -1363,6 +1608,7 @@ const BoardInner = () => {
             {modal?.kind === "view" ? (
               <TaskViewModal
                 demo={demo}
+                onBlocksChange={(blocks) => store.editTask(modal.task.id, { blocks })}
                 task={store.board.tasks[modal.task.id] ?? modal.task}
                 onEdit={(task) => {
                   if (!demo || task.id === "welcome")

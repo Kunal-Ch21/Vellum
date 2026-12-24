@@ -4,6 +4,8 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { paint } from "@/lib/ai/colors";
+import { applyAiChange, revertAiChange, type AiChange, type AiInverse } from "@/lib/ai/board";
 import { importNotes } from "@/lib/import-notes";
 import { packWorkspace } from "@/lib/vlm-package";
 import { Capacitor } from "@capacitor/core";
@@ -158,6 +160,33 @@ export const useBoardStore = () => {
     setHistoryVersion((v) => v + 1);
   };
   void historyVersion;
+  /** Puts back the blocks removed by the latest matching deletion. Returns how many. */
+  const restoreDeleted = (noteIds: string[], type?: string) => {
+    for (const entry of [...history.current.past].reverse()) {
+      for (const delta of entry.tasks) {
+        const now = boardRef.current.tasks[delta.id];
+        const before = delta.before.blocks,
+          after = delta.after.blocks;
+        if (!now || !before || !after || (noteIds.length && !noteIds.includes(delta.id))) continue;
+        const lost = before.filter(
+          (b) =>
+            (!type || b.type === type) &&
+            !after.some((x) => x.id === b.id) &&
+            !now.blocks.some((x) => x.id === b.id),
+        );
+        if (!lost.length) continue;
+        const blocks = [...now.blocks];
+        for (const block of lost)
+          blocks.splice(Math.min(blocks.length, before.indexOf(block)), 0, block);
+        commitBoard((b) => ({
+          ...b,
+          tasks: { ...b.tasks, [delta.id]: { ...b.tasks[delta.id]!, blocks } },
+        }));
+        return lost.length;
+      }
+    }
+    return 0;
+  };
   /* ---------- theme ---------- */
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -256,6 +285,63 @@ export const useBoardStore = () => {
       });
     },
     [commitBoard],
+  );
+
+  /** One AI reply applied in one step. Returns a function that takes it back. */
+  const addTag = useCallback(
+    (tag: Tag): { exists: boolean; tag: Tag } => {
+      const existing = configRef.current.allTags.find(
+        (t) => t.name.toLowerCase() === tag.name.trim().toLowerCase(),
+      );
+      if (existing) return { exists: true, tag: existing };
+      const clean: Tag = { ...tag, name: tag.name.trim() };
+      saveConfig({ ...configRef.current, allTags: [...configRef.current.allTags, clean] });
+      return { exists: false, tag: clean };
+    },
+    [saveConfig],
+  );
+
+  const applyAi = useCallback(
+    (change: AiChange) => {
+      let inverse: AiInverse | null = null;
+      // New tag names get a colour and join the tag list; known ones keep theirs.
+      const before = { allTags: configRef.current.allTags, theme: configRef.current.theme };
+      const tagFor = (name: string) => addTag(paint([{ name }], configRef.current.allTags)[0]!).tag;
+      const tags = new Map(
+        (change.meta ?? [])
+          .flatMap((m) => [...(m.patch.tags ?? []), ...(m.patch.addTags ?? [])])
+          .map((name) => [name.toLowerCase(), tagFor(name)]),
+      );
+      commitBoard((b) => {
+        const result = applyAiChange(
+          b,
+          { ...change, tagFor: (name) => tags.get(name.toLowerCase()) ?? tagFor(name) },
+          generateTaskId,
+          nextNotePosition,
+        );
+        inverse = result.inverse;
+        return result.board;
+      });
+      if (change.tagStyles || change.tagDelete || change.theme) {
+        const low = (v: string) => v.toLowerCase();
+        const styles = new Map((change.tagStyles ?? []).map((t) => [low(t.name), t]));
+        const gone = new Set((change.tagDelete ?? []).map(low));
+        const list = configRef.current.allTags;
+        saveConfig({
+          ...configRef.current,
+          allTags: [
+            ...list.map((t) => ({ ...t, ...(styles.get(low(t.name)) ?? {}), name: t.name })),
+            ...[...styles.values()].filter((s) => !list.some((t) => low(t.name) === low(s.name))),
+          ].filter((t) => !gone.has(low(t.name))),
+          theme: change.theme ?? configRef.current.theme,
+        });
+      }
+      return () => {
+        if (inverse) commitBoard((b) => revertAiChange(b, inverse!));
+        saveConfig({ ...configRef.current, allTags: before.allTags, theme: before.theme });
+      };
+    },
+    [commitBoard, addTag, saveConfig],
   );
 
   const deleteTask = useCallback(
@@ -440,19 +526,6 @@ export const useBoardStore = () => {
 
   /* ---------- tags ---------- */
   const allTags = useMemo(() => config.allTags ?? [], [config.allTags]);
-
-  const addTag = useCallback(
-    (tag: Tag): { exists: boolean; tag: Tag } => {
-      const existing = configRef.current.allTags.find(
-        (t) => t.name.toLowerCase() === tag.name.trim().toLowerCase(),
-      );
-      if (existing) return { exists: true, tag: existing };
-      const clean: Tag = { ...tag, name: tag.name.trim() };
-      saveConfig({ ...configRef.current, allTags: [...configRef.current.allTags, clean] });
-      return { exists: false, tag: clean };
-    },
-    [saveConfig],
-  );
 
   /** Colors only — tag names are immutable. Propagates to every task. */
   const updateTagColors = useCallback(
@@ -691,6 +764,8 @@ export const useBoardStore = () => {
     setShortcuts,
     createTask,
     editTask,
+    applyAi,
+    restoreDeleted,
     deleteTask,
     restoreTasks,
     purgeTasks,

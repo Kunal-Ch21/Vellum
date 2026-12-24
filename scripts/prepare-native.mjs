@@ -8,7 +8,7 @@ import { cp, rm, readFile, writeFile } from "node:fs/promises";
 await rm("native-web", { recursive: true, force: true });
 await cp("dist", "native-web", {
   recursive: true,
-  filter: (p) => !p.includes("/downloads") && !p.includes("/screenshots"),
+  filter: (p) => !p.includes("/screenshots"),
 });
 let html = await readFile("native-web/index.html", "utf8");
 html = html.replace(

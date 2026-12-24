@@ -4,7 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { isDemo } from "./demo-board";
 /** UI choices persist across notes/restarts; demo choices never alter private choices. */
 export function useEditorChoice(
@@ -20,17 +20,46 @@ export function useEditorChoice(
       return fallback;
     }
   });
-  return [
-    value,
-    (next) =>
+  const update = useCallback(
+    (next: boolean | ((previous: boolean) => boolean)) =>
       setValue((previous) => {
         const result = typeof next === "function" ? next(previous) : next;
         try {
           localStorage.setItem(storageKey, String(result));
-        } catch {}
+        } catch {
+          /* Keep this session's preference if persistent storage is unavailable. */
+        }
         return result;
       }),
-  ];
+    [storageKey],
+  );
+  return [value, update];
+}
+/** Remember the selected note across Notes/Canvas unmounts, isolated from demo data. */
+export function useSelectedNote(): [string | null, (id: string | null) => void] {
+  const key = (isDemo() ? "vellum-demo:" : "vellum:") + "selected-note";
+  const [id, setId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  const update = useCallback(
+    (next: string | null) => {
+      setId(next);
+      try {
+        if (next) localStorage.setItem(key, next);
+        else localStorage.removeItem(key);
+        if (!isDemo())
+          window.dispatchEvent(new CustomEvent("vellum:note-selected", { detail: next }));
+      } catch {
+        /* session state still works */
+      }
+    },
+    [key],
+  );
+  return [id, update];
 }
 export const WELCOME_QUOTES = [
   [
@@ -86,13 +115,17 @@ export function launchQuote() {
     try {
       const raw = localStorage.getItem(key);
       if (raw !== null && Number.isSafeInteger(Number(raw))) previous = Number(raw);
-    } catch {}
+    } catch {
+      /* Optional browser capability or preference storage is unavailable; retain the current state. */
+    }
     index =
       (((previous + 1) % WELCOME_QUOTES.length) + WELCOME_QUOTES.length) % WELCOME_QUOTES.length;
     launches.set(key, index);
     try {
       localStorage.setItem(key, String(index));
-    } catch {}
+    } catch {
+      /* Optional browser capability or preference storage is unavailable; retain the current state. */
+    }
   }
   return WELCOME_QUOTES[index]!;
 }

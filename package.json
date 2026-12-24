@@ -20,18 +20,8 @@
     "dist:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "postbuild": "node scripts/generate-sw.mjs",
     "start": "node scripts/serve.mjs",
-    "test:browser": "node scripts/browser-test.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "publish:downloads": "node scripts/publish-downloads.mjs",
-    "test:desktop": "node scripts/desktop-test.mjs",
-    "test:interactions": "node scripts/interaction-test.mjs",
-    "test:motion": "node scripts/motion-test.mjs && node scripts/preview-motion-test.mjs",
-    "test:gallery": "node scripts/gallery-test.mjs",
-    "test:audio": "node scripts/audio-test.mjs",
-    "test:arrangement": "node scripts/arrangement-test.mjs",
-    "test:notebook": "node scripts/notebook-test.mjs",
-    "test:polish": "node scripts/polish-test.mjs && node scripts/polish-extended-test.mjs",
-    "test:collage": "node scripts/collage-test.mjs"
+    "prebuild": "node scripts/sync-version.mjs && node scripts/copy-ort.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -40,6 +30,7 @@
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/share": "^7.0.4",
     "@hookform/resolvers": "^5.2.2",
+    "@huggingface/transformers": "^3.8.1",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -81,6 +72,7 @@
     "highlight.js": "^11.12.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
+    "pdf-lib": "^1.17.1",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
@@ -121,7 +113,7 @@
     "vite": "8.1.5",
     "vitest": "^4.1.10"
   },
-  "version": "1.0.0",
+  "version": "2.0.1",
   "description": "A local-first visual notebook for connected ideas, tasks, and data.",
   "author": "KUNAL CHERALA",
   "main": "desktop/main.cjs",
@@ -139,12 +131,14 @@
       "main.cjs",
       "workspace.cjs",
       "updates.cjs",
+      "pdf.cjs",
       "preload.cjs",
       "icon-512.png",
       "package.json",
       "!node_modules/**/*",
       "!**/node_modules/**/*",
-      "directory.cjs"
+      "directory.cjs",
+      "ai.cjs"
     ],
     "win": {
       "target": [
@@ -192,7 +186,7 @@
     ]
   },
   "engines": {
-    "node": "22.x"
+    "node": "^22.12.0 || ^24.0.0"
   },
   "repository": {
     "type": "git",

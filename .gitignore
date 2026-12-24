@@ -44,8 +44,10 @@ android/app/src/main/assets/public/
 android/local.properties
 *.keystore
 *.jks
-public/downloads/*.exe
-public/downloads/*.apk
 
 test-results/
 .desktop-test/
+
+# Local renderer/build caches
+.cache/
+release-assets/

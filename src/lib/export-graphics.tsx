@@ -1,3 +1,4 @@
+import { DiagramView } from "@/components/blocks/StructuredBlocks";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -16,7 +17,17 @@ export async function captureExportGraphics(
   theme?: ExportTheme,
 ): Promise<ExportGraphics> {
   const result: ExportGraphics = new Map();
-  if (!tasks.some((t) => t.blocks.some((b) => b.type === "chart" || b.type === "graph")))
+  if (
+    !tasks.some((t) =>
+      t.blocks.some(
+        (b) =>
+          b.type === "chart" ||
+          b.type === "graph" ||
+          b.type === "structure" ||
+          b.type === "algorithm",
+      ),
+    )
+  )
     return result;
   const [{ ChartBlockView }, { GraphBlockView }] = await Promise.all([
     import("@/components/blocks/ChartBlockView"),
@@ -36,12 +47,20 @@ export async function captureExportGraphics(
   try {
     for (const task of tasks)
       for (const block of task.blocks) {
-        if (block.type !== "chart" && block.type !== "graph") continue;
+        if (
+          block.type !== "chart" &&
+          block.type !== "graph" &&
+          block.type !== "structure" &&
+          block.type !== "algorithm"
+        )
+          continue;
         flushSync(() =>
           root.render(
-            block.type === "chart"
-              ? createElement(ChartBlockView, { block, blocks: task.blocks })
-              : createElement(GraphBlockView, { block, blocks: task.blocks }),
+            block.type === "structure" || block.type === "algorithm"
+              ? createElement(DiagramView, { block })
+              : block.type === "chart"
+                ? createElement(ChartBlockView, { block, blocks: task.blocks })
+                : createElement(GraphBlockView, { block, blocks: task.blocks }),
           ),
         );
         await new Promise((r) => setTimeout(r, 120));

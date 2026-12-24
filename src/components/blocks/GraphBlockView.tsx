@@ -1,3 +1,4 @@
+import { ColorPicker } from "@/components/common/ColorPicker";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -9,7 +10,15 @@ import { Eye, EyeOff, Home, Plus, Sigma, Trash2, ZoomIn, ZoomOut } from "lucide-
 import { FormulaInput } from "@/components/common/FormulaInput";
 import { Dropdown } from "@/components/common/Dropdown";
 import { GRAPH_COLORS, makeGraphVariable, makeSeries } from "@/lib/blocks";
-import { ExprError, compile, evaluate, freeVariables, integrate, nthDerivative, type Lookup } from "@/lib/mathexpr";
+import {
+  ExprError,
+  compile,
+  evaluate,
+  freeVariables,
+  integrate,
+  nthDerivative,
+  type Lookup,
+} from "@/lib/mathexpr";
 import { cellKey, computeTable, variableValue } from "@/lib/table-formula";
 import type { Block, GraphBlock, GraphSeries, TableBlock } from "@/types/board";
 
@@ -68,7 +77,8 @@ export const seriesVars = (s: GraphSeries, known: Set<string>): SeriesVars => {
   const chosenPref = (s.variable ?? "").toLowerCase();
   let variable = "x";
   if (declared && !known.has(declared)) variable = declared;
-  else if (chosenPref && !known.has(chosenPref) && (free.includes(chosenPref) || !free.length)) variable = chosenPref;
+  else if (chosenPref && !known.has(chosenPref) && (free.includes(chosenPref) || !free.length))
+    variable = chosenPref;
   else if (free.includes("x")) variable = "x";
   else if (free.length) variable = free[0]!;
   const candidates = Array.from(new Set([variable, ...free]));
@@ -76,7 +86,9 @@ export const seriesVars = (s: GraphSeries, known: Set<string>): SeriesVars => {
 };
 
 const usedAxisVars = (block: GraphBlock, known: Set<string>): Set<string> =>
-  new Set(block.series.filter((s) => s.kind === "function").map((s) => seriesVars(s, known).variable));
+  new Set(
+    block.series.filter((s) => s.kind === "function").map((s) => seriesVars(s, known).variable),
+  );
 
 export const nextSliderName = (block: GraphBlock, known: Set<string>): string | null => {
   const taken = new Set(block.variables.map((v) => v.name.trim().toLowerCase()).filter(Boolean));
@@ -116,18 +128,22 @@ const tablePoints = (series: GraphSeries, blocks: Block[]): { x: number; y: numb
 
 type Fn = (x: number) => number;
 
-const safe = (f: Fn): Fn => (x) => {
-  try {
-    return f(x);
-  } catch {
-    return NaN;
-  }
-};
+const safe =
+  (f: Fn): Fn =>
+  (x) => {
+    try {
+      return f(x);
+    } catch {
+      return NaN;
+    }
+  };
 
-const derivOf = (f: Fn): Fn => (x) => {
-  const h = Math.max(1e-5, Math.abs(x) * 1e-5);
-  return (f(x + h) - f(x - h)) / (2 * h);
-};
+const derivOf =
+  (f: Fn): Fn =>
+  (x) => {
+    const h = Math.max(1e-5, Math.abs(x) * 1e-5);
+    return (f(x + h) - f(x - h)) / (2 * h);
+  };
 
 const bisect = (f: Fn, a: number, b: number): number | null => {
   let fa = f(a);
@@ -170,7 +186,13 @@ const findKeyPoints = (f: Fn, x0: number, x1: number, spanY: number): KeyPoint[]
         const r = bisect(f, px, x);
         if (r !== null && Math.abs(f(r)) < spanY * 0.01) out.push({ x: r, y: 0, kind: "root" });
       }
-      if (Number.isFinite(dy) && Number.isFinite(pd) && Math.sign(dy) !== Math.sign(pd) && pd !== 0 && dy !== 0) {
+      if (
+        Number.isFinite(dy) &&
+        Number.isFinite(pd) &&
+        Math.sign(dy) !== Math.sign(pd) &&
+        pd !== 0 &&
+        dy !== 0
+      ) {
         const r = bisect(d, dpx, x);
         if (r !== null) {
           const fy = f(r);
@@ -277,35 +299,44 @@ export const GraphCanvas = ({
   const ih = Math.max(40, height - MARGIN.t - MARGIN.b);
   const spanX = view.xMax - view.xMin || 1;
   const spanY = view.yMax - view.yMin || 1;
-  const sx = (x: number) => MARGIN.l + ((x - view.xMin) / spanX) * iw;
-  const sy = (y: number) => MARGIN.t + ih - ((y - view.yMin) / spanY) * ih;
+  const sx = useCallback(
+    (x: number) => MARGIN.l + ((x - view.xMin) / spanX) * iw,
+    [view.xMin, spanX, iw],
+  );
+  const sy = useCallback(
+    (y: number) => MARGIN.t + ih - ((y - view.yMin) / spanY) * ih,
+    [view.yMin, spanY, ih],
+  );
   const lookup = useMemo(() => buildLookup(block, blocks), [block, blocks]);
   const knownNames = useMemo(() => new Set(buildValues(block, blocks).keys()), [block, blocks]);
 
-  const curvePaths = (f: Fn): string[] => {
-    const samples = interacting
-      ? Math.min(500, Math.max(200, Math.round(iw * 0.8)))
-      : Math.min(1400, Math.max(320, Math.round(iw * 2)));
-    const paths: string[] = [];
-    let current = "";
-    let prevY: number | null = null;
-    for (let i = 0; i <= samples; i++) {
-      const x = view.xMin + (spanX * i) / samples;
-      const y = f(x);
-      const jumped = prevY !== null && Math.abs(y - prevY) > spanY * 8;
-      if (!Number.isFinite(y) || jumped) {
-        if (current) paths.push(current);
-        current = "";
-        prevY = Number.isFinite(y) ? y : null;
-        continue;
+  const curvePaths = useCallback(
+    (f: Fn): string[] => {
+      const samples = interacting
+        ? Math.min(500, Math.max(200, Math.round(iw * 0.8)))
+        : Math.min(1400, Math.max(320, Math.round(iw * 2)));
+      const paths: string[] = [];
+      let current = "";
+      let prevY: number | null = null;
+      for (let i = 0; i <= samples; i++) {
+        const x = view.xMin + (spanX * i) / samples;
+        const y = f(x);
+        const jumped = prevY !== null && Math.abs(y - prevY) > spanY * 8;
+        if (!Number.isFinite(y) || jumped) {
+          if (current) paths.push(current);
+          current = "";
+          prevY = Number.isFinite(y) ? y : null;
+          continue;
+        }
+        const py = sy(Math.max(view.yMin - spanY, Math.min(view.yMax + spanY, y)));
+        current += `${current ? "L" : "M"}${sx(x).toFixed(2)} ${py.toFixed(2)}`;
+        prevY = y;
       }
-      const py = sy(Math.max(view.yMin - spanY, Math.min(view.yMax + spanY, y)));
-      current += `${current ? "L" : "M"}${sx(x).toFixed(2)} ${py.toFixed(2)}`;
-      prevY = y;
-    }
-    if (current) paths.push(current);
-    return paths;
-  };
+      if (current) paths.push(current);
+      return paths;
+    },
+    [interacting, iw, view.xMin, view.yMin, view.yMax, spanX, spanY, sx, sy],
+  );
 
   const plotted = useMemo(() => {
     return block.series
@@ -330,22 +361,27 @@ export const GraphCanvas = ({
           const vars = seriesVars(s, knownNames);
           const axis = vars.variable;
           const compiled = compile(body);
-          const at = safe((x: number) => compiled((name) => {
-            const lower = name.toLowerCase();
-            if (lower === axis) return x;
-            const fixed = lookup(name);
-            if (fixed !== undefined) return fixed;
-            // Extra formula variables are functions of the axis variable:
-            // they take the same value as x (e.g. sin(x+y-z) plots sin(3x)).
-            if (vars.candidates.includes(lower)) return x;
-            return undefined;
-          }, vars.candidates));
+          const at = safe((x: number) =>
+            compiled((name) => {
+              const lower = name.toLowerCase();
+              if (lower === axis) return x;
+              const fixed = lookup(name);
+              if (fixed !== undefined) return fixed;
+              // Extra formula variables are functions of the axis variable:
+              // they take the same value as x (e.g. sin(x+y-z) plots sin(3x)).
+              if (vars.candidates.includes(lower)) return x;
+              return undefined;
+            }, vars.candidates),
+          );
           const paths = curvePaths(at);
           const d1f = derivOf(at);
           const order = Math.max(1, Math.min(6, s.derivOrder ?? 1));
-          const d1 = s.showDerivative ? curvePaths(order === 1 ? d1f : (x: number) => nthDerivative(at, x, order)) : [];
+          const d1 = s.showDerivative
+            ? curvePaths(order === 1 ? d1f : (x: number) => nthDerivative(at, x, order))
+            : [];
           const d2 = s.showSecondDerivative ? curvePaths(derivOf(d1f)) : [];
-          const keys = s.showKeyPoints && !interacting ? findKeyPoints(at, view.xMin, view.xMax, spanY) : [];
+          const keys =
+            s.showKeyPoints && !interacting ? findKeyPoints(at, view.xMin, view.xMax, spanY) : [];
 
           let area: string | null = null;
           let areaValue: number | null = null;
@@ -371,11 +407,26 @@ export const GraphCanvas = ({
         } catch (err) {
           return {
             ...empty,
-            error: err instanceof ExprError || err instanceof Error ? err.message : "Bad expression",
+            error:
+              err instanceof ExprError || err instanceof Error ? err.message : "Bad expression",
           };
         }
       });
-  }, [block.series, blocks, lookup, iw, ih, spanX, spanY, view.xMin, view.yMin, view.yMax, interacting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    curvePaths,
+    knownNames,
+    sx,
+    sy,
+    view.xMax,
+    block.series,
+    blocks,
+    lookup,
+    spanY,
+    view.xMin,
+    view.yMin,
+    view.yMax,
+    interacting,
+  ]);
 
   /* ---- zoom helpers ---- */
   const zoomAt = (
@@ -404,7 +455,7 @@ export const GraphCanvas = ({
   const svgRef = useRef<SVGSVGElement>(null);
   const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
   wheelRef.current = (e: WheelEvent) => {
-    if(block.interactionLocked)return;
+    if (block.interactionLocked) return;
     e.preventDefault();
     const rect = svgRef.current!.getBoundingClientRect();
     const p = toWorld(e.clientX, e.clientY, rect, pendingView.current ?? view);
@@ -457,13 +508,16 @@ export const GraphCanvas = ({
         width={width}
         height={height}
         className="w-full select-none rounded-xl border border-border bg-elevated"
-        style={{touchAction:block.interactionLocked?"auto":"none"}}
+        style={{ touchAction: block.interactionLocked ? "auto" : "none" }}
         onPointerDown={(e) => {
-          if(block.interactionLocked)return;
+          if (block.interactionLocked) return;
           (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (pointers.current.size === 2) {
-            const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+            const [a, b] = [...pointers.current.values()] as [
+              { x: number; y: number },
+              { x: number; y: number },
+            ];
             const rect = e.currentTarget.getBoundingClientRect();
             const c = toWorld((a.x + b.x) / 2, (a.y + b.y) / 2, rect);
             pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, view, cx: c.x, cy: c.y };
@@ -478,7 +532,10 @@ export const GraphCanvas = ({
             pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           const pz = pinch.current;
           if (pz && pointers.current.size >= 2) {
-            const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
+            const [a, b] = [...pointers.current.values()] as [
+              { x: number; y: number },
+              { x: number; y: number },
+            ];
             const k = pz.dist / (Math.hypot(a.x - b.x, a.y - b.y) || 1);
             zoomAt(k, pz.cx, pz.cy, pz.view);
             return;
@@ -503,7 +560,8 @@ export const GraphCanvas = ({
           pointers.current.delete(e.pointerId);
           if (pointers.current.size < 2) pinch.current = null;
           const d = drag.current;
-          if (d && !d.moved) updateTrace(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+          if (d && !d.moved)
+            updateTrace(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           drag.current = null;
         }}
         onPointerCancel={(e) => {
@@ -518,38 +576,70 @@ export const GraphCanvas = ({
         {block.showGrid
           ? [
               ...xTicks.map((t) => (
-                <line key={`gx${t}`} x1={sx(t)} x2={sx(t)} y1={MARGIN.t} y2={MARGIN.t + ih}
-                  className="stroke-border" strokeWidth={1} opacity={0.6} />
+                <line
+                  key={`gx${t}`}
+                  x1={sx(t)}
+                  x2={sx(t)}
+                  y1={MARGIN.t}
+                  y2={MARGIN.t + ih}
+                  className="stroke-border"
+                  strokeWidth={1}
+                  opacity={0.6}
+                />
               )),
               ...yTicks.map((t) => (
-                <line key={`gy${t}`} y1={sy(t)} y2={sy(t)} x1={MARGIN.l} x2={MARGIN.l + iw}
-                  className="stroke-border" strokeWidth={1} opacity={0.6} />
+                <line
+                  key={`gy${t}`}
+                  y1={sy(t)}
+                  y2={sy(t)}
+                  x1={MARGIN.l}
+                  x2={MARGIN.l + iw}
+                  className="stroke-border"
+                  strokeWidth={1}
+                  opacity={0.6}
+                />
               )),
             ]
           : null}
 
         <line
-          x1={MARGIN.l} x2={MARGIN.l + iw}
+          x1={MARGIN.l}
+          x2={MARGIN.l + iw}
           y1={Math.min(MARGIN.t + ih, Math.max(MARGIN.t, sy(0)))}
           y2={Math.min(MARGIN.t + ih, Math.max(MARGIN.t, sy(0)))}
-          className="stroke-muted-foreground" strokeWidth={1.4}
+          className="stroke-muted-foreground"
+          strokeWidth={1.4}
         />
         <line
-          y1={MARGIN.t} y2={MARGIN.t + ih}
+          y1={MARGIN.t}
+          y2={MARGIN.t + ih}
           x1={Math.min(MARGIN.l + iw, Math.max(MARGIN.l, sx(0)))}
           x2={Math.min(MARGIN.l + iw, Math.max(MARGIN.l, sx(0)))}
-          className="stroke-muted-foreground" strokeWidth={1.4}
+          className="stroke-muted-foreground"
+          strokeWidth={1.4}
         />
 
         {xTicks.map((t) => (
-          <text key={`tx${t}`} x={sx(t)} y={MARGIN.t + ih + 15} textAnchor="middle"
-            className="fill-muted-foreground" fontSize={10}>
+          <text
+            key={`tx${t}`}
+            x={sx(t)}
+            y={MARGIN.t + ih + 15}
+            textAnchor="middle"
+            className="fill-muted-foreground"
+            fontSize={10}
+          >
             {fmtTick(t)}
           </text>
         ))}
         {yTicks.map((t) => (
-          <text key={`ty${t}`} x={MARGIN.l - 6} y={sy(t) + 3} textAnchor="end"
-            className="fill-muted-foreground" fontSize={10}>
+          <text
+            key={`ty${t}`}
+            x={MARGIN.l - 6}
+            y={sy(t) + 3}
+            textAnchor="end"
+            className="fill-muted-foreground"
+            fontSize={10}
+          >
             {fmtTick(t)}
           </text>
         ))}
@@ -565,48 +655,90 @@ export const GraphCanvas = ({
             <g key={p.series.id}>
               {p.area ? <path d={p.area} fill={p.series.color} opacity={0.22} /> : null}
               {p.paths.map((d, i) => (
-                <path key={i} d={d} fill="none" stroke={p.series.color} strokeWidth={2} strokeLinecap="round" />
+                <path
+                  key={i}
+                  d={d}
+                  fill="none"
+                  stroke={p.series.color}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
               ))}
               {p.d1.map((d, i) => (
-                <path key={`d1${i}`} d={d} fill="none" stroke={p.series.color} strokeWidth={1.6}
-                  strokeDasharray="6 4" opacity={0.85} />
+                <path
+                  key={`d1${i}`}
+                  d={d}
+                  fill="none"
+                  stroke={p.series.color}
+                  strokeWidth={1.6}
+                  strokeDasharray="6 4"
+                  opacity={0.85}
+                />
               ))}
               {p.d2.map((d, i) => (
-                <path key={`d2${i}`} d={d} fill="none" stroke={p.series.color} strokeWidth={1.4}
-                  strokeDasharray="2 4" opacity={0.75} />
+                <path
+                  key={`d2${i}`}
+                  d={d}
+                  fill="none"
+                  stroke={p.series.color}
+                  strokeWidth={1.4}
+                  strokeDasharray="2 4"
+                  opacity={0.75}
+                />
               ))}
               {p.points.length ? (
                 <>
                   <path
                     d={p.points.map((pt, i) => `${i ? "L" : "M"}${sx(pt.x)} ${sy(pt.y)}`).join("")}
-                    fill="none" stroke={p.series.color} strokeWidth={1.5} opacity={0.7}
+                    fill="none"
+                    stroke={p.series.color}
+                    strokeWidth={1.5}
+                    opacity={0.7}
                   />
                   {p.points.map((pt, i) => (
                     <circle key={i} cx={sx(pt.x)} cy={sy(pt.y)} r={3} fill={p.series.color} />
                   ))}
                 </>
               ) : null}
-              {p.keys.filter((k) => inView(k.x, k.y)).map((k, i) => (
-                <circle
-                  key={`k${i}`}
-                  cx={sx(k.x)} cy={sy(k.y)} r={5}
-                  className="fill-card cursor-pointer"
-                  stroke={p.series.color} strokeWidth={2}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => setPinned(pinned && pinned.x === k.x ? null : k)}
-                >
-                  <title>{`${k.kind === "root" ? "Root" : k.kind === "max" ? "Maximum" : "Minimum"} (${round(k.x)}, ${round(k.y)})`}</title>
-                </circle>
-              ))}
+              {p.keys
+                .filter((k) => inView(k.x, k.y))
+                .map((k, i) => (
+                  <circle
+                    key={`k${i}`}
+                    cx={sx(k.x)}
+                    cy={sy(k.y)}
+                    r={5}
+                    className="fill-card cursor-pointer"
+                    stroke={p.series.color}
+                    strokeWidth={2}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setPinned(pinned && pinned.x === k.x ? null : k)}
+                  >
+                    <title>{`${k.kind === "root" ? "Root" : k.kind === "max" ? "Maximum" : "Minimum"} (${round(k.x)}, ${round(k.y)})`}</title>
+                  </circle>
+                ))}
             </g>
           ))}
 
           {trace && traced && Number.isFinite(traceY) ? (
             <g pointerEvents="none">
-              <line x1={sx(trace.x)} x2={sx(trace.x)} y1={MARGIN.t} y2={MARGIN.t + ih}
-                className="stroke-muted-foreground" strokeDasharray="3 3" opacity={0.6} />
-              <circle cx={sx(trace.x)} cy={sy(traceY)} r={5} fill={traced.series.color}
-                className="stroke-card" strokeWidth={2} />
+              <line
+                x1={sx(trace.x)}
+                x2={sx(trace.x)}
+                y1={MARGIN.t}
+                y2={MARGIN.t + ih}
+                className="stroke-muted-foreground"
+                strokeDasharray="3 3"
+                opacity={0.6}
+              />
+              <circle
+                cx={sx(trace.x)}
+                cy={sy(traceY)}
+                r={5}
+                fill={traced.series.color}
+                className="stroke-card"
+                strokeWidth={2}
+              />
             </g>
           ) : null}
         </g>
@@ -614,10 +746,20 @@ export const GraphCanvas = ({
 
       {/* zoom buttons */}
       <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <button className="graph-zoom-btn" aria-label="Zoom in" disabled={block.interactionLocked} onClick={() => zoomAt(1 / 1.4)}>
+        <button
+          className="graph-zoom-btn"
+          aria-label="Zoom in"
+          disabled={block.interactionLocked}
+          onClick={() => zoomAt(1 / 1.4)}
+        >
           <ZoomIn size={14} />
         </button>
-        <button className="graph-zoom-btn" aria-label="Zoom out" disabled={block.interactionLocked} onClick={() => zoomAt(1.4)}>
+        <button
+          className="graph-zoom-btn"
+          aria-label="Zoom out"
+          disabled={block.interactionLocked}
+          onClick={() => zoomAt(1.4)}
+        >
           <ZoomOut size={14} />
         </button>
         <button
@@ -634,13 +776,17 @@ export const GraphCanvas = ({
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-secondary px-2 py-1 font-mono text-xs">
           {trace && traced && Number.isFinite(traceY) ? (
             <span>
-              <span style={{ color: traced.series.color }}>●</span> x = {round(trace.x)}, y = {round(traceY)}
-              {Number.isFinite(traceSlope) ? <span className="text-muted-foreground"> · slope {round(traceSlope)}</span> : null}
+              <span style={{ color: traced.series.color }}>●</span> x = {round(trace.x)}, y ={" "}
+              {round(traceY)}
+              {Number.isFinite(traceSlope) ? (
+                <span className="text-muted-foreground"> · slope {round(traceSlope)}</span>
+              ) : null}
             </span>
           ) : null}
           {pinned ? (
             <span>
-              {pinned.kind === "root" ? "Root" : pinned.kind === "max" ? "Max" : "Min"} ({round(pinned.x)}, {round(pinned.y)})
+              {pinned.kind === "root" ? "Root" : pinned.kind === "max" ? "Max" : "Min"} (
+              {round(pinned.x)}, {round(pinned.y)})
             </span>
           ) : null}
         </div>
@@ -650,11 +796,15 @@ export const GraphCanvas = ({
         {plotted.map((p) => (
           <span key={p.series.id} className="inline-flex flex-wrap items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ backgroundColor: p.series.color }} />
-            <span className="font-mono">{p.series.expr || (p.series.kind === "points" ? "table points" : "—")}</span>
+            <span className="font-mono">
+              {p.series.expr || (p.series.kind === "points" ? "table points" : "—")}
+            </span>
             {p.d1.length ? <span className="text-muted-foreground">- - f′(x)</span> : null}
             {p.d2.length ? <span className="text-muted-foreground">··· f″(x)</span> : null}
             {p.areaValue !== null ? (
-              <span className="text-muted-foreground">∫ = {Math.round(p.areaValue * 1e6) / 1e6}</span>
+              <span className="text-muted-foreground">
+                ∫ = {Math.round(p.areaValue * 1e6) / 1e6}
+              </span>
             ) : null}
             {p.keys.length ? (
               <span className="text-muted-foreground">
@@ -714,11 +864,10 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
           return (
             <div key={s.id} className="rounded-xl border border-border bg-elevated p-2">
               <div className="flex items-center gap-2">
-                <input
-                  type="color"
+                <ColorPicker
                   value={s.color}
-                  onChange={(e) => setSeries(s.id, { color: e.target.value })}
-                  aria-label="Series color"
+                  onChange={(color) => setSeries(s.id, { color: color })}
+                  label="Series color"
                   className="size-8 shrink-0 rounded-md border border-input bg-card p-0.5"
                 />
                 {s.kind === "function" ? (
@@ -744,7 +893,9 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                 <button
                   className="icon-button text-destructive"
                   aria-label="Delete series"
-                  onClick={() => onChange({ ...block, series: block.series.filter((x) => x.id !== s.id) })}
+                  onClick={() =>
+                    onChange({ ...block, series: block.series.filter((x) => x.id !== s.id) })
+                  }
                 >
                   <Trash2 size={14} />
                 </button>
@@ -772,7 +923,9 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                       placeholder="Table"
                       value={s.tableId ?? ""}
                       options={tables.map((t) => ({ value: t.id, label: t.name || "Table" }))}
-                      onChange={(v) => setSeries(s.id, { tableId: v, xColumnId: null, yColumnId: null })}
+                      onChange={(v) =>
+                        setSeries(s.id, { tableId: v, xColumnId: null, yColumnId: null })
+                      }
                     />
                     <Dropdown
                       compact
@@ -799,10 +952,24 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                   <>
                     {(
                       [
-                        ["showIntegral", <><Sigma size={13} /> Integral</>, "Shade and measure the area"],
+                        [
+                          "showIntegral",
+                          <>
+                            <Sigma size={13} /> Integral
+                          </>,
+                          "Shade and measure the area",
+                        ],
                         ["showDerivative", "f′ Derivative", "Plot the slope curve (dashed)"],
-                        ["showSecondDerivative", "f″ 2nd derivative", "Plot the curvature (dotted)"],
-                        ["showKeyPoints", "Roots & turning points", "Mark zeros, maxima and minima"],
+                        [
+                          "showSecondDerivative",
+                          "f″ 2nd derivative",
+                          "Plot the curvature (dotted)",
+                        ],
+                        [
+                          "showKeyPoints",
+                          "Roots & turning points",
+                          "Mark zeros, maxima and minima",
+                        ],
                       ] as const
                     ).map(([key, label, title]) => (
                       <button
@@ -810,7 +977,9 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                         title={title}
                         onClick={() => setSeries(s.id, { [key]: !s[key] })}
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold ${
-                          s[key] ? "bg-primary-soft text-primary" : "bg-secondary text-secondary-foreground"
+                          s[key]
+                            ? "bg-primary-soft text-primary"
+                            : "bg-secondary text-secondary-foreground"
                         }`}
                       >
                         {label}
@@ -825,7 +994,12 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                           max={6}
                           value={s.derivOrder ?? 1}
                           onChange={(e) =>
-                            setSeries(s.id, { derivOrder: Math.max(1, Math.min(6, Math.round(Number(e.target.value)) || 1)) })
+                            setSeries(s.id, {
+                              derivOrder: Math.max(
+                                1,
+                                Math.min(6, Math.round(Number(e.target.value)) || 1),
+                              ),
+                            })
                           }
                           aria-label="Derivative order"
                           className="field w-14 font-mono text-xs"
@@ -895,15 +1069,21 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
                 onChange={(e) => {
                   const name = e.target.value.trim().toLowerCase();
                   const otherNames = new Set(
-                    block.variables.filter((x) => x.id !== v.id).map((x) => x.name.trim().toLowerCase()),
+                    block.variables
+                      .filter((x) => x.id !== v.id)
+                      .map((x) => x.name.trim().toLowerCase()),
                   );
                   const knownWithoutCurrent = new Set(knownNames);
                   knownWithoutCurrent.delete(v.name.trim().toLowerCase());
                   const axisNames = usedAxisVars(block, knownWithoutCurrent);
-                  if (name && (!/^[a-z][a-z0-9_]*$/.test(name) || otherNames.has(name) || axisNames.has(name))) return;
+                  if (
+                    name &&
+                    (!/^[a-z][a-z0-9_]*$/.test(name) || otherNames.has(name) || axisNames.has(name))
+                  )
+                    return;
                   onChange({
                     ...block,
-                    variables: block.variables.map((x) => x.id === v.id ? { ...x, name } : x),
+                    variables: block.variables.map((x) => (x.id === v.id ? { ...x, name } : x)),
                   });
                 }}
                 aria-label="Variable name"
@@ -960,10 +1140,11 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
           ))
         ) : (
           <p className="text-xs text-muted-foreground">
-            Extra variables in a formula (e.g. <code className="font-mono">sin(x+y-z)</code>) follow the
-            axis value — add a slider here only to pin one to a fixed value. <code className="font-mono">deriv(f)</code>,{" "}
-            <code className="font-mono">deriv(f, 2)</code> and <code className="font-mono">integral(f)</code> work without
-            extra values.
+            Extra variables in a formula (e.g. <code className="font-mono">sin(x+y-z)</code>) follow
+            the axis value — add a slider here only to pin one to a fixed value.{" "}
+            <code className="font-mono">deriv(f)</code>,{" "}
+            <code className="font-mono">deriv(f, 2)</code> and{" "}
+            <code className="font-mono">integral(f)</code> work without extra values.
           </p>
         )}
       </div>
@@ -998,7 +1179,13 @@ export const GraphBlockEditor = ({ block, blocks, onChange }: EditorProps) => {
         >
           {block.showGrid ? "Hide grid" : "Show grid"}
         </button>
-        <button className="btn-ghost text-xs" aria-pressed={!!block.interactionLocked} onClick={()=>onChange({...block,interactionLocked:!block.interactionLocked})}>{block.interactionLocked?'Unlock graph':'Lock graph'}</button>
+        <button
+          className="btn-ghost text-xs"
+          aria-pressed={!!block.interactionLocked}
+          onClick={() => onChange({ ...block, interactionLocked: !block.interactionLocked })}
+        >
+          {block.interactionLocked ? "Unlock graph" : "Lock graph"}
+        </button>
         <Dropdown
           compact
           className="graph-size-control"

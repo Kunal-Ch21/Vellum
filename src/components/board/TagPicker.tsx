@@ -1,3 +1,4 @@
+import { ColorPicker } from "@/components/common/ColorPicker";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -8,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import { handleMenuKeys } from "@/lib/menu-navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Search } from "lucide-react";
 import type { Tag } from "@/types/board";
 import { getContrastColor } from "@/lib/board-helpers";
 
@@ -24,6 +25,9 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [color, setColor] = useState("#5b8def");
   const [textColor, setTextColor] = useState("#ffffff");
   const ref = useRef<HTMLDivElement>(null);
@@ -33,14 +37,33 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
   const close = () => {
     setOpen(false);
     setCreating(false);
+    setQuery("");
   };
-  const { style } = useAnchoredMenu(open, trigger, popup, close, 288, 420, "right");
+  const { style, ready } = useAnchoredMenu(open, trigger, popup, close, 288, 420, "right");
 
+  useEffect(() => {
+    if (!open || !ready) return;
+    const frame = requestAnimationFrame(() =>
+      (creating ? nameRef : searchRef).current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [open, creating, ready]);
   const available = useMemo(
     () => allTags.filter((t) => !tags.some((x) => x.name === t.name)),
     [allTags, tags],
   );
 
+  const search = query.trim().toLowerCase();
+  const matches = useMemo(
+    () => available.filter((tag) => tag.name.toLowerCase().includes(search)),
+    [available, search],
+  );
+  const existingQuery = allTags.find((tag) => tag.name.toLowerCase() === search);
+  const queryAvailable = !!search && !existingQuery;
+  const startCreating = () => {
+    setName(query.trim());
+    setCreating(true);
+  };
   const trimmed = name.trim();
   const duplicate = useMemo(
     () => allTags.find((t) => t.name.toLowerCase() === trimmed.toLowerCase()) ?? null,
@@ -102,7 +125,13 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
         >
           <button
             type="button"
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => {
+              if (!open) {
+                setQuery("");
+                setCreating(false);
+              }
+              setOpen((o) => !o);
+            }}
             ref={trigger}
             aria-expanded={open}
             aria-label="Add tag"
@@ -129,7 +158,7 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
                           Tag name
                         </span>
                         <input
-                          autoFocus
+                          ref={nameRef}
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="e.g. design"
@@ -158,24 +187,22 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
                       <div className="grid grid-cols-2 gap-2">
                         <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
                           <span className="text-xs font-semibold">Tag color</span>
-                          <input
-                            type="color"
+                          <ColorPicker
                             value={color}
-                            onChange={(e) => {
-                              setColor(e.target.value);
-                              setTextColor(getContrastColor(e.target.value));
+                            onChange={(color) => {
+                              setColor(color);
+                              setTextColor(getContrastColor(color));
                             }}
-                            aria-label="Tag color"
+                            label="Tag color"
                             className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
                           />
                         </label>
                         <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
                           <span className="text-xs font-semibold">Text</span>
-                          <input
-                            type="color"
+                          <ColorPicker
                             value={textColor}
-                            onChange={(e) => setTextColor(e.target.value)}
-                            aria-label="Text color"
+                            onChange={(color) => setTextColor(color)}
+                            label="Text color"
                             className="h-7 w-10 rounded border border-input bg-elevated p-0.5"
                           />
                         </label>
@@ -213,11 +240,51 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
                       <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         Existing tags
                       </p>
+                      <div className="flex items-center gap-1 rounded-lg border border-border px-2">
+                        <input
+                          ref={searchRef}
+                          type="search"
+                          aria-label="Search existing tags"
+                          placeholder="Search tags…"
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
+                          className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              if (existingQuery) {
+                                attach(existingQuery);
+                                close();
+                              } else if (!matches.length && queryAvailable) startCreating();
+                              else if (matches.length === 1) {
+                                attach(matches[0]!);
+                                close();
+                              }
+                            } else if (event.key === "ArrowDown") {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              popup.current
+                                ?.querySelector<HTMLButtonElement>("[data-tag-choice]")
+                                ?.focus();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="icon-button size-8"
+                          aria-label="Search tags"
+                          onClick={() => searchRef.current?.focus()}
+                        >
+                          <Search size={14} />
+                        </button>
+                      </div>
                       <div className="max-h-48 overflow-y-auto">
-                        {available.length ? (
-                          available.map((tag) => (
+                        {matches.length ? (
+                          matches.map((tag) => (
                             <button
                               key={tag.name}
+                              data-tag-choice
                               type="button"
                               onClick={() => {
                                 attach(tag);
@@ -234,13 +301,23 @@ export const TagPicker = ({ tags, allTags, onChange, onAddTag }: TagPickerProps)
                           ))
                         ) : (
                           <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                            No other tags yet
+                            {search ? "No matching tags" : "No other tags yet"}
                           </p>
                         )}
                       </div>
+                      {!matches.length && queryAvailable ? (
+                        <p className="px-2 text-[11px] text-muted-foreground" role="status">
+                          Name available for creating · Press Enter
+                        </p>
+                      ) : null}
+                      {existingQuery && tags.some((tag) => tag.name === existingQuery.name) ? (
+                        <p className="px-2 text-[11px] text-muted-foreground" role="status">
+                          This tag is already selected
+                        </p>
+                      ) : null}
                       <button
                         type="button"
-                        onClick={() => setCreating(true)}
+                        onClick={startCreating}
                         className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border px-2 py-2 text-sm font-semibold text-primary transition-colors hover:bg-accent"
                       >
                         <Plus size={14} /> Create new tag

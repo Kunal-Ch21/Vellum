@@ -4,8 +4,11 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { isAndroidApp, androidRecovery, androidSaveIssue } from "./android-storage";
 import {
   preserveBeforeSwitch,
+  finishAndroidFolder,
+  checkAndroidFolder,
   initializeFolder,
   markFolderUnavailable,
   readFolder,
@@ -23,6 +26,210 @@ const pending = new Map<string, unknown>();
 const memory = new Map<string, unknown>();
 const failures = new Map<string, unknown>();
 let inFlight = 0;
+let androidWrites: Promise<void> = Promise.resolve();
+let androidRecoveryBlocked: unknown = null;
+let androidSavedAt = 0;
+let androidFolderPending = false;
+const ANDROID_FALLBACK = "vellum:android-fallback:v1";
+function androidSnapshot(board: unknown, config: unknown) {
+  androidSavedAt = Math.max(Date.now(), androidSavedAt + 1);
+  return {
+    version: "v6",
+    savedAt: androidSavedAt,
+    board,
+    config,
+    folderPending: androidFolderPending,
+    folderName: getFolderStatus().folder,
+  };
+}
+async function writeAndroid(key: string, value: unknown) {
+  memory.set(key, value);
+  androidFolderPending = !!getFolderStatus().folder;
+  const snapshot = androidSnapshot(
+    memory.get(BOARD_KEY) ?? normalizeBoard({}),
+    memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG,
+  );
+  inFlight++;
+  const current = androidWrites
+    .catch(() => {})
+    .then(async () => {
+      let cached = false,
+        folderSaved = false;
+      let cacheError: unknown, folderError: unknown;
+      try {
+        if (androidRecoveryBlocked) throw androidRecoveryBlocked;
+        await androidRecovery.write(snapshot);
+        cached = true;
+      } catch (error) {
+        cacheError = error;
+        // A second durable path, not a claim that free disk means WebView quota is available.
+        try {
+          localStorage.setItem(ANDROID_FALLBACK, JSON.stringify(snapshot));
+          cached = true;
+        } catch (fallback) {
+          cacheError = fallback;
+        }
+      }
+      const wantsFolder = !!getFolderStatus().folder;
+      if (wantsFolder) {
+        try {
+          await writeFolder(snapshot);
+          folderSaved = true;
+          androidFolderPending = false;
+          snapshot.folderPending = false;
+          // A successful folder commit clears the retry marker, without changing the content.
+          try {
+            await androidRecovery.write(snapshot);
+          } catch {
+            try {
+              localStorage.setItem(ANDROID_FALLBACK, JSON.stringify(snapshot));
+            } catch {
+              /* Keep the existing recovery copy; optional persistence is unavailable. */
+            }
+          }
+        } catch (error) {
+          folderError = error;
+        }
+      }
+      if (!cached && !folderSaved) {
+        const error = cacheError ?? folderError ?? Error("No writable save location is available.");
+        failures.set(key, error);
+        androidSaveIssue("memory", error);
+      } else if (wantsFolder && !folderSaved) {
+        failures.set(key, folderError);
+        androidSaveIssue("recovery", folderError);
+      } else {
+        failures.clear(); // Every Android commit contains both board and config.
+        window.dispatchEvent(new Event("vellum:storage-saved"));
+      }
+    })
+    .finally(() => {
+      inFlight--;
+    });
+  androidWrites = current;
+  writes = Promise.all([writes, current]).then(() => undefined);
+}
+async function initializeAndroid() {
+  let recovery: Awaited<ReturnType<typeof androidRecovery.read>> = null;
+  try {
+    recovery = await androidRecovery.read();
+  } catch (error) {
+    // Never overwrite an unreadable native recovery file with an empty workspace.
+    androidRecoveryBlocked = error;
+    androidSaveIssue("memory", error);
+  }
+  try {
+    const raw = localStorage.getItem(ANDROID_FALLBACK);
+    const fallback = raw ? JSON.parse(raw) : null;
+    if (
+      fallback?.version === "v6" &&
+      fallback.board &&
+      fallback.config &&
+      (!recovery || (fallback.savedAt ?? 0) > (recovery.savedAt ?? 0))
+    )
+      recovery = fallback;
+  } catch (error) {
+    console.warn("WebView fallback unavailable", error);
+  }
+  androidSavedAt = recovery?.savedAt ?? 0;
+  androidFolderPending = !!recovery?.folderPending;
+  if (recovery) {
+    memory.set(BOARD_KEY, normalizeBoard(recovery.board));
+    memory.set(CONFIG_KEY, normalizeConfig(recovery.config));
+  } else {
+    // One-way import from the previous WebView stores; keep the originals intact.
+    try {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("vellum-workspace", 1);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains("workspace"))
+            request.result.createObjectStore("workspace");
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(Error("WebView storage is busy in another window."));
+      });
+      try {
+        for (const key of [BOARD_KEY, CONFIG_KEY]) {
+          const value = await new Promise<unknown>((resolve, reject) => {
+            const request = db.transaction("workspace").objectStore("workspace").get(key);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          if (value != null) memory.set(key, value);
+        }
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      console.warn("WebView recovery unavailable; using Android app files", error);
+    }
+    for (const key of [BOARD_KEY, CONFIG_KEY])
+      if (!memory.has(key)) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) memory.set(key, JSON.parse(raw));
+        } catch (error) {
+          console.warn("Legacy local recovery unavailable", error);
+        }
+      }
+  }
+  try {
+    const location = await initializeFolder();
+    if (location.folder && location.available) {
+      const payload = await readFolder();
+      if (!payload) {
+        // A valid but empty selected directory is not a permission failure.
+        await writeFolder(
+          androidSnapshot(
+            memory.get(BOARD_KEY) ?? normalizeBoard({}),
+            memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG,
+          ),
+        );
+        androidFolderPending = false;
+      } else if (recovery?.folderPending && recovery.folderName === location.folder) {
+        // Keep unsynced device edits on restart; preserve the external copy before retrying.
+        if (
+          JSON.stringify(normalizeBoard(payload.board)) !==
+          JSON.stringify(normalizeBoard(recovery.board))
+        )
+          await preserveBeforeSwitch(payload);
+        await writeFolder(recovery);
+        androidFolderPending = false;
+      } else {
+        const previous = memory.get(BOARD_KEY);
+        if (
+          previous &&
+          Object.keys(normalizeBoard(previous).tasks).length &&
+          JSON.stringify(normalizeBoard(previous)) !== JSON.stringify(normalizeBoard(payload.board))
+        )
+          await preserveBeforeSwitch({
+            version: "v6",
+            board: previous,
+            config: memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG,
+          });
+        memory.set(BOARD_KEY, normalizeBoard(payload.board));
+        memory.set(CONFIG_KEY, normalizeConfig(payload.config));
+        androidFolderPending = false;
+      }
+    }
+    if (location.folder && !location.available)
+      setTimeout(() => window.dispatchEvent(new Event("vellum:folder-unavailable")), 500);
+  } catch (error) {
+    markFolderUnavailable(error);
+    console.warn("Android notes folder needs reconnecting", error);
+    setTimeout(() => window.dispatchEvent(new Event("vellum:folder-unavailable")), 500);
+  }
+  if (memory.has(BOARD_KEY) && !androidRecoveryBlocked) {
+    try {
+      await androidRecovery.write(
+        androidSnapshot(memory.get(BOARD_KEY), memory.get(CONFIG_KEY) ?? DEFAULT_CONFIG),
+      );
+    } catch (error) {
+      console.warn("Android recovery initialization failed; subsequent saves will retry", error);
+    }
+  }
+}
 let timer: ReturnType<typeof setTimeout> | null = null,
   database: IDBDatabase | null = null;
 let initializing: Promise<void> | null = null,
@@ -53,6 +260,10 @@ function readDatabase(key: string): Promise<unknown> {
   });
 }
 function write(key: string, value: unknown) {
+  if (isAndroidApp() && !key.startsWith("vellum-demo:")) {
+    void writeAndroid(key, value);
+    return;
+  }
   if (database && !key.startsWith("vellum-demo:")) {
     memory.set(key, value);
     // Keep writes ordered. A failed transaction is surfaced and never marked as saved.
@@ -71,7 +282,9 @@ function write(key: string, value: unknown) {
       .then(() => {
         try {
           localStorage.removeItem(key);
-        } catch {}
+        } catch {
+          /* Keep the existing recovery copy; optional persistence is unavailable. */
+        }
         failures.delete(key);
         if (!failures.size) window.dispatchEvent(new Event("vellum:storage-saved"));
       })
@@ -143,6 +356,10 @@ function queue(key: string, value: unknown) {
 async function initialize() {
   if (isDemo() || database) return;
   if (initializing) return initializing;
+  if (isAndroidApp()) {
+    initializing = initializeAndroid();
+    return initializing;
+  }
   initializing = (async () => {
     try {
       database = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -184,7 +401,9 @@ async function initialize() {
       for (const key of migrated) {
         try {
           localStorage.removeItem(key);
-        } catch {}
+        } catch {
+          /* Keep the existing recovery copy; optional persistence is unavailable. */
+        }
       }
     } catch (error) {
       database?.close();
@@ -236,7 +455,7 @@ async function initialize() {
 }
 function read(key: string): unknown {
   const k = keyFor(key);
-  if (!isDemo() && (database || getFolderStatus().folder) && memory.has(k))
+  if (!isDemo() && (isAndroidApp() || database || getFolderStatus().folder) && memory.has(k))
     return memory.get(k) ?? null;
   const raw = localStorage.getItem(k);
   return raw ? JSON.parse(raw) : null;
@@ -256,14 +475,20 @@ async function stats(): Promise<StorageStats> {
   try {
     estimate = (await navigator.storage?.estimate()) ?? {};
     persistent = (await navigator.storage?.persisted()) ?? false;
-  } catch {}
+  } catch {
+    /* Keep the existing recovery copy; optional persistence is unavailable. */
+  }
   return {
     content: size(storage.loadBoard()),
     settings: size(storage.loadConfig()),
     usage: estimate.usage ?? null,
     quota: estimate.quota ?? null,
     persistent,
-    backend: database && !isDemo() ? "IndexedDB" : "Local storage fallback",
+    backend: isAndroidApp()
+      ? "Android app files (device recovery)"
+      : database && !isDemo()
+        ? "IndexedDB"
+        : "Local storage fallback",
   };
 }
 if (typeof window !== "undefined") {
@@ -279,9 +504,90 @@ if (typeof window !== "undefined") {
     if (document.hidden) flush();
   });
 }
+let androidConnecting = false;
+async function connectAndroidFolder() {
+  if (androidConnecting) throw Error("A folder connection is already in progress.");
+  androidConnecting = true;
+  const previousPending = androidFolderPending;
+  const oldFolder = getFolderStatus().folder;
+  try {
+    await storage.settled().catch(() => {});
+    const previous = {
+      version: "v6",
+      board: storage.loadBoard() ?? normalizeBoard({}),
+      config: storage.loadConfig() ?? DEFAULT_CONFIG,
+    };
+    const chosen = await chooseFolder();
+    if (!chosen) return false;
+    let next = previous;
+    let replacingRecovery = false;
+    try {
+      if (chosen.existing) {
+        if (previousPending && chosen.folder === oldFolder) {
+          // Same-folder reconnect must not discard edits that were saved only on-device.
+          await preserveBeforeSwitch(chosen.existing);
+          await writeFolder(previous);
+        } else {
+          if (Object.keys(previous.board.tasks).length) await preserveBeforeSwitch(previous);
+          next = {
+            version: "v6",
+            board: normalizeBoard(chosen.existing.board),
+            config: normalizeConfig(chosen.existing.config),
+          };
+          await writeFolder(next);
+        }
+      } else await writeFolder(previous);
+      if (androidRecoveryBlocked) throw androidRecoveryBlocked;
+      androidFolderPending = false;
+      replacingRecovery = true;
+      await androidRecovery.write(androidSnapshot(next.board, next.config));
+      await finishAndroidFolder(true);
+      memory.set(BOARD_KEY, next.board);
+      memory.set(CONFIG_KEY, next.config);
+      failures.clear();
+      window.dispatchEvent(new Event("vellum:storage-saved"));
+      location.reload();
+      return true;
+    } catch (error) {
+      androidFolderPending = previousPending;
+      await finishAndroidFolder(false).catch(() => {});
+      if (replacingRecovery && !androidRecoveryBlocked) {
+        const original = androidSnapshot(previous.board, previous.config);
+        try {
+          await androidRecovery.write(original);
+        } catch {
+          try {
+            localStorage.setItem(ANDROID_FALLBACK, JSON.stringify(original));
+          } catch (restoreError) {
+            androidSaveIssue("memory", restoreError);
+          }
+        }
+      }
+      window.dispatchEvent(
+        new CustomEvent("vellum:folder-connect-error", {
+          detail: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      throw error;
+    }
+  } finally {
+    androidConnecting = false;
+  }
+}
+async function retryAndroidFolder() {
+  if (!isAndroidApp()) return;
+  // Check/probe the selected URI without silently rebasing expected file contents.
+  await storage.settled().catch(() => {});
+  const status = await checkAndroidFolder(true);
+  if (!status.available) throw Error(status.error ?? "Android could not verify folder access.");
+  // writeFolder still checks expected contents, so an external conflict is never force-overwritten.
+  await writeAndroid(BOARD_KEY, storage.loadBoard() ?? normalizeBoard({}));
+  await storage.settled();
+}
 export const storage = {
   initialize,
   async connectFolder() {
+    if (isAndroidApp()) return connectAndroidFolder();
     await storage.settled().catch(() => {});
     const chosen = await chooseFolder();
     if (!chosen) return false;
@@ -315,6 +621,7 @@ export const storage = {
     location.reload();
     return true;
   },
+  retryAndroidFolder,
   folderStatus: getFolderStatus,
   loadBoard(): Board | null {
     try {

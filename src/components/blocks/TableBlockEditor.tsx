@@ -4,6 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { SelectOptionsDialog } from "./SelectOptionsDialog";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import { handleMenuKeys } from "@/lib/menu-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -172,6 +173,7 @@ const ColumnMenu = ({
   onChange,
   onDelete,
   onSelectColumn,
+  onManageOptions,
 }: {
   column: TableColumn;
   index: number;
@@ -179,6 +181,7 @@ const ColumnMenu = ({
   onChange: (c: TableColumn) => void;
   onDelete: () => void;
   onSelectColumn: () => void;
+  onManageOptions: () => void;
 }) => {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -253,20 +256,16 @@ const ColumnMenu = ({
                 </button>
               ))}
               {column.type === "select" ? (
-                <input
-                  value={column.options.join(", ")}
-                  onChange={(e) =>
-                    onChange({
-                      ...column,
-                      options: e.target.value
-                        .split(",")
-                        .map((o) => o.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  placeholder="Options, comma separated"
-                  className="mt-1 w-full rounded-lg border border-border bg-elevated px-2 py-1 text-xs outline-none"
-                />
+                <button
+                  type="button"
+                  className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border px-2 py-2 text-left text-xs font-semibold text-primary hover:bg-accent"
+                  onClick={() => {
+                    setOpen(false);
+                    onManageOptions();
+                  }}
+                >
+                  <Plus size={14} /> Manage select options
+                </button>
               ) : null}
               {canDelete ? (
                 <button
@@ -313,6 +312,9 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
   const [editing, setEditing] = useState<{ r: number; c: number } | null>(null);
   const dragging = useRef(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const [extendSelection, setExtendSelection] = useState(false);
+  const [optionsColumnId, setOptionsColumnId] = useState<string | null>(null);
+  const optionsColumn = block.columns.find((c) => c.id === optionsColumnId);
 
   const setCell = useCallback(
     (rowId: string, colId: string, value: string) =>
@@ -327,6 +329,32 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
 
   const bounds = normalize(sel);
   const multi = bounds.top !== bounds.bottom || bounds.left !== bounds.right;
+
+  const selectedChecks = useMemo(() => {
+    const checks: { rowId: string; colId: string; checked: boolean }[] = [];
+    block.rows.forEach((row, ri) => {
+      if (ri < bounds.top || ri > bounds.bottom) return;
+      block.columns.forEach((col, ci) => {
+        if (ci >= bounds.left && ci <= bounds.right && col.type === "check")
+          checks.push({ rowId: row.id, colId: col.id, checked: row.cells[col.id] === "true" });
+      });
+    });
+    return checks;
+  }, [block, bounds.top, bounds.bottom, bounds.left, bounds.right]);
+  const toggleChecks = useCallback(() => {
+    if (!selectedChecks.length) return;
+    const checked = !selectedChecks.every((c) => c.checked);
+    const ids = new Set(selectedChecks.map((c) => c.rowId + ":" + c.colId));
+    onChange({
+      ...block,
+      rows: block.rows.map((r) => {
+        const cells = { ...r.cells };
+        for (const col of block.columns)
+          if (ids.has(r.id + ":" + col.id)) cells[col.id] = checked ? "true" : "";
+        return { ...r, cells };
+      }),
+    });
+  }, [selectedChecks, block, onChange]);
 
   const focusCell = useCallback((r: number, c: number) => {
     const td = wrap.current?.querySelector<HTMLElement>(`[data-cell="${r}-${c}"]`);
@@ -351,6 +379,19 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
   );
 
   const onCellKey = (e: React.KeyboardEvent<HTMLElement>, ri: number, ci: number) => {
+    if (e.defaultPrevented) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return;
+    if (
+      (e.key === "Enter" || e.key === " ") &&
+      multi &&
+      selectedChecks.length &&
+      !(e.ctrlKey || e.metaKey || e.altKey)
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleChecks();
+      return;
+    }
     const input =
       e.target instanceof HTMLInputElement && e.target.type === "text" ? e.target : null;
     const atStart = !input || (input.selectionStart === 0 && input.selectionEnd === 0);
@@ -454,6 +495,19 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
       const target = e.target as HTMLElement;
       const typing = target.tagName === "INPUT" || target.tagName === "TEXTAREA";
       const many = bounds.top !== bounds.bottom || bounds.left !== bounds.right;
+      if (
+        many &&
+        selectedChecks.length &&
+        (e.key === "Enter" || e.key === " ") &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleChecks();
+        return;
+      }
       if (!typing && e.key.startsWith("Arrow")) {
         e.preventDefault();
         const dr = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -485,6 +539,8 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
       el.removeEventListener("keydown", onKey);
     };
   }, [
+    selectedChecks,
+    toggleChecks,
     block,
     bounds.top,
     bounds.bottom,
@@ -545,7 +601,7 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full border-collapse text-sm select-none">
+        <table className="vellum-data-table w-full border-collapse text-sm select-none">
           <thead>
             <tr className="bg-elevated">
               <th className="w-9 border-b border-r border-border px-1 py-1 text-[0.6rem] text-muted-foreground" />
@@ -556,6 +612,7 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
                 >
                   <ColumnMenu
                     column={c}
+                    onManageOptions={() => setOptionsColumnId(c.id)}
                     index={ci}
                     canDelete={block.columns.length > 1}
                     onSelectColumn={() =>
@@ -625,6 +682,16 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
                           setSel((s) => ({ ...s, r2: ri, c2: ci }));
                           (document.activeElement as HTMLElement | null)?.blur();
                           wrap.current?.focus({ preventScroll: true });
+                        } else if (extendSelection) {
+                          e.preventDefault();
+                          setSel((s) => ({ ...s, r2: ri, c2: ci }));
+                          wrap.current?.focus({ preventScroll: true });
+                        } else if (
+                          multi &&
+                          inSelection(ri, ci) &&
+                          (e.target as HTMLElement).closest('input[type="checkbox"]')
+                        ) {
+                          // Preserve the range so a click applies one consistent state.
                         } else {
                           dragging.current = true;
                           setSel({ r1: ri, c1: ci, r2: ri, c2: ci });
@@ -647,8 +714,22 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
                       {c.type === "check" ? (
                         <input
                           type="checkbox"
+                          aria-label={`${c.name}, row ${ri + 1}`}
                           checked={raw === "true"}
-                          onChange={(e) => setCell(r.id, c.id, e.target.checked ? "true" : "")}
+                          onClick={(e) => {
+                            if (extendSelection) {
+                              e.preventDefault();
+                              return;
+                            }
+                            if (multi && inSelection(ri, ci)) {
+                              e.preventDefault();
+                              toggleChecks();
+                            }
+                          }}
+                          onChange={(e) => {
+                            if (!multi && !extendSelection)
+                              setCell(r.id, c.id, e.target.checked ? "true" : "");
+                          }}
                         />
                       ) : c.type === "select" ? (
                         <Dropdown
@@ -657,7 +738,16 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
                           label={`${c.name} value`}
                           placeholder="—"
                           value={raw}
-                          options={c.options.map((o) => ({ value: o, label: o }))}
+                          options={[
+                            { value: "", label: "Clear selection" },
+                            ...[
+                              ...new Set([
+                                ...c.options,
+                                ...(raw && !c.options.includes(raw) ? [raw] : []),
+                              ]),
+                            ].map((o) => ({ value: o, label: o })),
+                          ]}
+                          action={{ label: "Add options", onClick: () => setOptionsColumnId(c.id) }}
                           onChange={(v) => setCell(r.id, c.id, v)}
                         />
                       ) : c.type === "image" ? (
@@ -705,6 +795,29 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
         </table>
       </div>
 
+      <div className="table-selection-actions">
+        <button
+          type="button"
+          className="btn-ghost"
+          aria-pressed={extendSelection}
+          onClick={() => setExtendSelection((v) => !v)}
+        >
+          Select range
+        </button>
+        {multi && selectedChecks.length > 0 && (
+          <button type="button" className="btn-primary" onClick={toggleChecks}>
+            {selectedChecks.every((c) => c.checked) ? "Uncheck" : "Check"} {selectedChecks.length}{" "}
+            selected
+          </button>
+        )}
+        <span role="status">
+          {extendSelection
+            ? "Tap a cell to extend the range. Tap Select range again to finish."
+            : multi && selectedChecks.length
+              ? "Mixed values check all; all checked unchecks all. Enter or Space also works."
+              : "Shift + arrows, drag, or Select range to choose cells."}
+        </span>
+      </div>
       {/* selection summary — the Excel-style status bar */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-elevated px-2.5 py-1.5 text-xs">
         <span className="font-bold text-muted-foreground">
@@ -862,6 +975,25 @@ export const TableBlockEditor = ({ block, onChange }: Props) => {
           </p>
         )}
       </div>
+
+      {optionsColumn
+        ? createPortal(
+            <SelectOptionsDialog
+              column={optionsColumn}
+              onSave={(options) => {
+                onChange({
+                  ...block,
+                  columns: block.columns.map((c) =>
+                    c.id === optionsColumn.id ? { ...c, options } : c,
+                  ),
+                });
+                setOptionsColumnId(null);
+              }}
+              onClose={() => setOptionsColumnId(null)}
+            />,
+            document.body,
+          )
+        : null}
 
       <button
         className="btn-ghost self-start"

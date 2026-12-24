@@ -30,7 +30,9 @@ export function useLiquidTheme() {
     document.documentElement.style.removeProperty("--app-bg-image");
     try {
       localStorage.setItem("vellum-site-theme", theme);
-    } catch {}
+    } catch {
+      /* Optional browser capability or preference storage is unavailable; retain the current state. */
+    }
   }, [theme]);
   useEffect(
     () => () => {

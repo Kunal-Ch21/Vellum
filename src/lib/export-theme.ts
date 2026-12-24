@@ -12,14 +12,21 @@ export interface ExportTheme {
   elevated: string;
   border: string;
   backgroundImage?: string;
+  syntax?: Record<string, string>;
 }
 export function captureExportTheme(): ExportTheme {
   const root = getComputedStyle(document.documentElement);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d")!;
+  const probe = document.createElement("span");
+  probe.style.position = "fixed";
+  probe.style.visibility = "hidden";
+  document.body.append(probe);
   const color = (key: string, fallback: string) => {
-    ctx.fillStyle = root.getPropertyValue("--" + key).trim() || fallback;
+    probe.style.color = root.getPropertyValue("--" + key).trim() || fallback;
+    ctx.fillStyle = getComputedStyle(probe).color || fallback;
+    ctx.clearRect(0, 0, 1, 1);
     ctx.fillRect(0, 0, 1, 1);
     const pixel = ctx.getImageData(0, 0, 1, 1).data;
     return (
@@ -27,7 +34,7 @@ export function captureExportTheme(): ExportTheme {
     );
   };
   const wallpaper = root.getPropertyValue("--app-bg-image").trim();
-  return {
+  const result: ExportTheme = {
     ...(/^url\(["']?data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+["']?\)$/.test(wallpaper)
       ? { backgroundImage: wallpaper }
       : {}),
@@ -36,7 +43,21 @@ export function captureExportTheme(): ExportTheme {
     accent: color("primary", "#254ca0"),
     elevated: color("elevated", "#f3f4f6"),
     border: color("border", "#c9cdd2"),
+    syntax: Object.fromEntries(
+      [
+        "background",
+        "foreground",
+        "comment",
+        "string",
+        "keyword",
+        "number",
+        "function",
+        "type",
+      ].map((key) => [key, color("syntax-" + key, key === "background" ? "#f3f4f6" : "#20242a")]),
+    ),
   };
+  probe.remove();
+  return result;
 }
 export function exportThemeStyle(theme?: ExportTheme): CSSProperties {
   const t = theme ?? {
@@ -74,6 +95,17 @@ export function exportThemeStyle(theme?: ExportTheme): CSSProperties {
         }
       : {}),
   };
+  const syntax = t.syntax ?? {
+    background: t.elevated,
+    foreground: t.foreground,
+    comment: "#637080",
+    string: "#21834c",
+    keyword: t.accent,
+    number: "#c5354a",
+    function: "#996000",
+    type: "#277c9e",
+  };
+  for (const [key, value] of Object.entries(syntax)) tokens["syntax-" + key] = value;
   for (const [key, value] of Object.entries(tokens)) {
     style["--" + key] = value;
     style["--color-" + key] = value;

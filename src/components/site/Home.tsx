@@ -6,7 +6,7 @@
  */
 import { ScreenshotCollage } from "./ScreenshotCollage";
 import { IdeaConstellation } from "./IdeaConstellation";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDown,
@@ -35,96 +35,8 @@ import {
 } from "lucide-react";
 import { LogoMark } from "./LogoMark";
 import { SiteShell, SiteThemeContext } from "./SiteShell";
-type Release = {
-  platform: string;
-  file: string;
-  bytes: number;
-  sha256: string;
-  label: string;
-  notice: string;
-};
-function ReleaseDownloads() {
-  const [releases, setReleases] = useState<Release[]>([]),
-    [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    fetch("/downloads/releases.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(async (data: { releases: Release[] }) => {
-        const available = await Promise.all(
-          data.releases.map(async (release) => {
-            if (!release.file.startsWith("/")) return release;
-            try {
-              const head = await fetch(release.file, { method: "HEAD" });
-              return head.ok && !head.headers.get("content-type")?.includes("text/html")
-                ? release
-                : null;
-            } catch {
-              return null;
-            }
-          }),
-        );
-        setReleases(available.filter((release): release is Release => release !== null));
-      })
-      .catch(() => {})
-      .finally(() => setLoaded(true));
-  }, []);
-  return (
-    <div className="download-options">
-      {[
-        {
-          id: "windows",
-          title: "A home on your desktop.",
-          sub: "Windows 10 / 11 · 64-bit",
-          icon: Monitor,
-        },
-        {
-          id: "android",
-          title: "Ideas go where you go.",
-          sub: "Android 6.0+ · APK",
-          icon: Smartphone,
-        },
-      ].map(({ id, title, sub, icon: Icon }) => {
-        const release = releases.find((item) => item.platform === id);
-        return (
-          <article className="download-card" key={id}>
-            <div className="platform-icon">
-              <Icon size={25} />
-            </div>
-            <p className="site-eyebrow">
-              {id === "windows" ? "FOR THE BIG PICTURE" : "FOR THE ON-THE-GO THOUGHT"}
-            </p>
-            <h3>{title}</h3>
-            <p className="platform-sub">{sub}</p>
-            {release ? (
-              <>
-                <a className="site-button primary" href={release.file} download>
-                  <ArrowDownToLine size={16} />
-                  Download {id === "windows" ? "for Windows" : "Android APK"}
-                  <span>{(release.bytes / 1048576).toFixed(1)} MiB</span>
-                </a>
-                <p className="download-notice">{release.notice}</p>
-                <details className="release-checksum">
-                  <summary>Verify SHA-256</summary>
-                  <code>{release.sha256}</code>
-                </details>
-              </>
-            ) : (
-              <>
-                <button className="site-button primary" disabled>
-                  {loaded ? "Build not published yet" : "Checking downloads…"}
-                </button>
-                <p className="download-notice">
-                  Installers appear here only when a build is available. You can use the full web
-                  app now.
-                </p>
-              </>
-            )}
-          </article>
-        );
-      })}
-    </div>
-  );
-}
+import { ReleaseDownloads } from "./ReleaseDownloads";
+import { VERSION } from "@/lib/version";
 const features = [
   {
     icon: Move,
@@ -205,14 +117,17 @@ function HomeContent() {
     document.documentElement.classList.add("gallery-open");
   };
   const iframe = useRef<HTMLIFrameElement>(null);
-  const syncDemoTheme = () =>
-    iframe.current?.contentWindow?.postMessage(
-      { type: "vellum:demo-theme", theme: siteTheme },
-      window.location.origin,
-    );
+  const syncDemoTheme = useCallback(
+    () =>
+      iframe.current?.contentWindow?.postMessage(
+        { type: "vellum:demo-theme", theme: siteTheme },
+        window.location.origin,
+      ),
+    [siteTheme],
+  );
   useEffect(() => {
     syncDemoTheme();
-  }, [siteTheme, live, demoKey]);
+  }, [syncDemoTheme, live, demoKey]);
   useEffect(() => {
     document.title = "Vellum — A little room for big ideas";
     return () => document.documentElement.classList.remove("gallery-open");
@@ -240,6 +155,10 @@ function HomeContent() {
     },
   };
   const questions = [
+    [
+      "What does AI Mode send, and to whom?",
+      "Nothing until you use it. With your own API key, your request and the notes you choose go to that provider. With a local model or the built-in tools they stay on your device. With Manual AI you copy and paste the text yourself. Changes are previewed and wait for your approval.",
+    ],
     [
       "Is this the full app, or just a demo?",
       "The guided playground lets you move and connect sample cards, read notes, and edit the welcome note. Import, export, settings, deletion and advanced editing are reserved for the full app. Your real workspace and playground are stored separately.",
@@ -486,7 +405,9 @@ function HomeContent() {
                       try {
                         localStorage.removeItem("vellum-demo:kanban:v6");
                         localStorage.removeItem("vellum-demo:kanban:cfg:v2");
-                      } catch {}
+                      } catch {
+                        /* Optional browser capability or preference storage is unavailable; retain the current state. */
+                      }
                       setDemoKey((k) => k + 1);
                     }}
                     title="Reset sample board"
@@ -550,6 +471,31 @@ function HomeContent() {
             </div>
           </div>
         </section>
+        <section className="site-section ai-section" id="ai">
+          <p className="site-eyebrow">NEW IN {VERSION}</p>
+          <h2>
+            A helper in the margin.
+            <br />
+            <em>You hold the pen.</em>
+          </h2>
+          <p className="ai-intro">
+            Ask for a study sheet, a table or a tidy-up. AI Mode builds real, editable blocks, shows
+            them first, and changes nothing until you press Apply. Use your own key, a local model,
+            Manual AI by copy and paste, or the tools that run on your device.
+          </p>
+          <div className="ai-shots">
+            {[
+              ["ai-preview", "A proposed change, waiting for your approval"],
+              ["ai-ask", "Ask AI about the note you are reading"],
+              ["ai-mobile", "AI Mode on a phone"],
+            ].map(([name, caption]) => (
+              <figure key={name} data-shot={name}>
+                <img src={screenshot(name!)} alt={caption} loading="lazy" />
+                <figcaption>{caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
         <section className="site-section details-section" id="details">
           <div className="privacy-art" aria-hidden="true">
             <div className="privacy-ring">
@@ -573,8 +519,8 @@ function HomeContent() {
               <em>Actually personal.</em>
             </h2>
             <p className="details-copy">
-              No account to create. No server holding your notebook. Your workspace lives on your
-              device, with .vlm backups when you want to take it somewhere else.
+              No account to create. No Vellum server holding your notebook. Your workspace lives on
+              your device, with .vlm backups when you want to take it somewhere else.
             </p>
             <div className="privacy-checks">
               <span>

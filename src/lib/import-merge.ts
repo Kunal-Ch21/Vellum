@@ -82,6 +82,7 @@ export const mergeImportedTasks = (
     if (!orderedIds.includes(id)) orderedIds.push(id);
   });
 
+  const uploadedAt = Date.now();
   const idMap = new Map<string, string>();
   orderedIds.forEach((sourceId) => {
     const source = importedBoard.tasks[sourceId];
@@ -96,6 +97,7 @@ export const mergeImportedTasks = (
 
     const task = normalizeTaskTags(source, tagRegistry);
     task.id = targetId;
+    task.createdAt = uploadedAt;
     task.folderId =
       targetFolderId !== undefined
         ? targetFolderId
@@ -147,10 +149,10 @@ export const mergeImportedTasks = (
       tasks,
       folders,
       noteOrder: [
-        ...notebookOrder(currentBoard),
         ...notebookOrder(importedBoard)
           .map((id) => idMap.get(id))
           .filter((id): id is string => !!id),
+        ...notebookOrder(currentBoard),
       ],
       edges: normalizeEdges([...(currentBoard.edges ?? []), ...remappedEdges], tasks),
     },

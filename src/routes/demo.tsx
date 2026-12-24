@@ -13,7 +13,9 @@ export const Route = createFileRoute("/demo")({
       try {
         localStorage.removeItem("vellum-demo:kanban:v6");
         localStorage.removeItem("vellum-demo:kanban:cfg:v2");
-      } catch {}
+      } catch {
+        /* Optional browser capability or preference storage is unavailable; retain the current state. */
+      }
     }
   },
   component: Demo,

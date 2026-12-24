@@ -31,7 +31,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
     const scroll = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
       setProgress(max > 0 ? scrollY / max : 0);
-      const ids = ["explore", "playground", "details", "download"];
+      const ids = ["explore", "playground", "ai", "details", "download"];
       setActive(
         ids
           .filter(
@@ -105,6 +105,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
             >
               The details
             </a>
+            <a href="/roadmap" aria-current={location.pathname === "/roadmap" ? "page" : undefined}>
+              Roadmap
+            </a>
           </nav>
           <div className="site-nav-actions">
             <SoundToggle />
@@ -145,6 +148,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <a href="/#playground">
               Try the demo <MoveUpRight size={12} />
             </a>
+            <a href="/roadmap">Roadmap</a>
             <a href="/#download">
               Downloads <ArrowDownToLine size={12} />
             </a>

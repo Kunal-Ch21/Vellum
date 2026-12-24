@@ -23,17 +23,23 @@ let volume = 0.75;
 try {
   const v = localStorage.getItem("vellum-ui-volume");
   if (v !== null && Number.isFinite(Number(v))) volume = Math.max(0, Math.min(1, Number(v)));
-} catch {}
+} catch {
+  /* Optional browser capability or preference storage is unavailable; retain the current state. */
+}
 try {
   enabled = localStorage.getItem("vellum-ui-sounds") !== "off";
-} catch {}
+} catch {
+  /* Optional browser capability or preference storage is unavailable; retain the current state. */
+}
 const subscribers = new Set<() => void>();
 const notify = () => subscribers.forEach((fn) => fn());
 export function setUISounds(value: boolean) {
   enabled = value;
   try {
     localStorage.setItem("vellum-ui-sounds", value ? "on" : "off");
-  } catch {}
+  } catch {
+    /* Optional browser capability or preference storage is unavailable; retain the current state. */
+  }
   notify();
 }
 export function useUISounds() {
@@ -53,7 +59,9 @@ export function setUIVolume(value: number) {
   volume = Math.max(0, Math.min(1, value));
   try {
     localStorage.setItem("vellum-ui-volume", String(volume));
-  } catch {}
+  } catch {
+    /* Optional browser capability or preference storage is unavailable; retain the current state. */
+  }
   notify();
 }
 export function useUIVolume() {

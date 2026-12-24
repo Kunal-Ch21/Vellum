@@ -122,6 +122,12 @@ export const parseMarkdown = (text: string): string => {
 
   let result = text;
 
+  // A backslash keeps the next symbol as plain text: \~\~ shows ~~. Inside code it stays.
+  result = result.replace(
+    /(`[^`\n]+`)|\\([\\`*_~[\](){}<>#+\-.!|])/g,
+    (match, code: string | undefined, symbol: string) => (code ? match : stash(escapeHtml(symbol))),
+  );
+
   // Colored text: ```{#ff0000} ... ``` (including legacy named colors).
   result = result.replace(
     /(?<!`)```\{(#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?|#[0-9A-Fa-f]{4}(?:[0-9A-Fa-f]{4})?|[a-zA-Z]+)\}\n?([\s\S]*?)```(?!`)/g,
@@ -142,10 +148,18 @@ export const parseMarkdown = (text: string): string => {
 
   // Links
   result = result.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, url: string) => {
+    // A quote in the address must not end the attribute and start another.
+    url = url.replace(/"/g, "&quot;");
     if (url.startsWith("#note=")) return `<a href="${url}" class="note-link">↗ ${label}</a>`;
     if (!/^(https?:|mailto:|tel:|#|\/(?!\/)|\.\.?\/)/i.test(url)) return label;
     return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   });
+
+  // Bullets: "- item" or "* item". Marked before italics, which would eat the "*".
+  result = result.replace(
+    /^([ \t]*)[-*•][ \t]+(?=\S)/gm,
+    (_m, indent: string) => `\u0001${Math.min(3, Math.floor(indent.length / 2))}\u0001`,
+  );
 
   // Bold, italic, strike
   result = result.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
@@ -168,8 +182,17 @@ export const parseMarkdown = (text: string): string => {
   result = result.replace(/<br>(?=<blockquote>|<h[1-4])/g, "");
   result = result.replace(/(<\/h[1-4]>)<br>/g, "$1");
 
+  result = result.replace(
+    // eslint-disable-next-line no-control-regex
+    /\u0001(\d)\u0001(.*?)(<br>|(?=<h[1-4]|<blockquote)|$)/g,
+    (_m, depth: string, body: string) =>
+      `<span style="display:list-item;list-style:${depth === "0" ? "disc" : "circle"} outside;margin-left:${1.4 * (Number(depth) + 1)}em">${body}</span>`,
+  );
+
   // Restore protected color spans, literal backticks and inline code.
   // eslint-disable-next-line no-control-regex
-  result = result.replace(/\u0000BLOCK(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)] ?? "");
+  const restore = (s: string): string =>
+    s.replace(/\u0000BLOCK(\d+)\u0000/g, (_m, i: string) => restore(blocks[Number(i)] ?? ""));
+  result = restore(result);
   return result;
 };

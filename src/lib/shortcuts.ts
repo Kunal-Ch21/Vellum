@@ -46,7 +46,6 @@ export const SHORTCUT_ACTIONS: { id: ShortcutAction; label: string }[] = [
   { id: "trash", label: "Open trash" },
   { id: "export", label: "Download backup" },
   { id: "cycleTheme", label: "Switch theme" },
-
 ];
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {

@@ -4,9 +4,10 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { useNativeMenuDismiss } from "@/hooks/useNativeMenuDismiss";
 import { revealMenuItem } from "@/lib/menu-navigation";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 export interface MenuItem {
   key: string;
   label: string;
@@ -27,13 +28,14 @@ export function ContextMenu({ x, y, heading, items, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null),
     main = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement | null>(null);
+  useNativeMenuDismiss(true, [root], onClose);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepSubmenu = () => {
+  const keepSubmenu = useCallback(() => {
     if (closeTimer.current) {
       clearTimeout(closeTimer.current);
       closeTimer.current = null;
     }
-  };
+  }, []);
   useEffect(
     () => () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -44,28 +46,43 @@ export function ContextMenu({ x, y, heading, items, onClose }: Props) {
     [child, setChild] = useState<{ items: MenuItem[]; left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const r = main.current?.getBoundingClientRect();
+    const navigationInset =
+      document.querySelector<HTMLElement>(".android-workspace-nav")?.getBoundingClientRect()
+        .height ?? 0;
     if (r)
       setPos({
         left: Math.max(8, Math.min(x, innerWidth - r.width - 8)),
         top: Math.max(
           document.documentElement.dataset["desktop"] ? 44 : 8,
-          Math.min(y, innerHeight - r.height - 8),
+          Math.min(y, innerHeight - navigationInset - r.height - 8),
         ),
       });
   }, [x, y, items.length]);
-  const expand = (item: MenuItem, button: HTMLButtonElement) => {
-    if (!item.children) return;
-    keepSubmenu();
-    trigger.current = button;
-    const r = button.getBoundingClientRect(),
-      width = Math.min(220, innerWidth - 16),
-      right = r.right + 8 + width <= innerWidth;
-    setChild({
-      items: item.children,
-      left: right ? r.right + 8 : Math.max(8, r.left - width - 8),
-      top: Math.max(8, Math.min(r.top, innerHeight - item.children.length * 42 - 20)),
-    });
-  };
+  const expand = useCallback(
+    (item: MenuItem, button: HTMLButtonElement) => {
+      if (!item.children) return;
+      keepSubmenu();
+      trigger.current = button;
+      const navigationInset =
+        document.querySelector<HTMLElement>(".android-workspace-nav")?.getBoundingClientRect()
+          .height ?? 0;
+      const r = button.getBoundingClientRect(),
+        width = Math.min(220, innerWidth - 16),
+        right = r.right + 8 + width <= innerWidth;
+      setChild({
+        items: item.children,
+        left: right ? r.right + 8 : Math.max(8, r.left - width - 8),
+        top: Math.max(
+          8,
+          Math.min(
+            r.top,
+            innerHeight - navigationInset - item.children.length * (navigationInset ? 48 : 42) - 20,
+          ),
+        ),
+      });
+    },
+    [keepSubmenu],
+  );
   useEffect(() => {
     const outside = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) onClose();
@@ -129,7 +146,7 @@ export function ContextMenu({ x, y, heading, items, onClose }: Props) {
       window.removeEventListener("scroll", outside, true);
       document.removeEventListener("keydown", key);
     };
-  }, [onClose, child, items]);
+  }, [onClose, child, items, expand]);
   const render = (list: MenuItem[], sub = false) =>
     list.map((item) => (
       <button

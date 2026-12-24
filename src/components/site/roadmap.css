@@ -1,0 +1,231 @@
+.roadmap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 22px 40px;
+}
+.roadmap-hero {
+  text-align: center;
+  padding: 80px 0 56px;
+}
+.vellum-site .roadmap-hero h1 {
+  font-size: clamp(2.6rem, 7vw, 5rem);
+  line-height: 1.02;
+  margin: 22px 0 16px;
+}
+.roadmap-hero h1 em {
+  color: var(--s-copper);
+}
+.roadmap-hero > p {
+  color: var(--s-muted);
+}
+.roadmap-hero dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 34px auto 0;
+  max-width: 720px;
+}
+.roadmap-hero dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 16px 8px;
+  border: 1px solid var(--s-line);
+  border-radius: 18px;
+  background: var(--s-glass);
+}
+.roadmap-hero dt {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-muted);
+}
+.roadmap-hero dd {
+  margin: 0;
+  font-size: 2rem;
+  color: var(--s-accent);
+}
+.roadmap-track {
+  position: relative;
+}
+.roadmap-track svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.roadmap-track path {
+  fill: none;
+  stroke: var(--s-accent);
+  stroke-width: 2.5;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 6px var(--s-accent));
+}
+.roadmap-dot {
+  fill: var(--s-bg);
+  stroke: var(--s-accent);
+  stroke-width: 3;
+}
+.roadmap-light {
+  fill: var(--s-copper);
+  filter: drop-shadow(0 0 10px var(--s-copper));
+}
+.roadmap-track ol {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 10px 0 30px;
+}
+.roadmap-track ol > li {
+  display: flex;
+  margin-bottom: 26px;
+}
+.roadmap article {
+  --kind: var(--s-accent);
+  position: relative;
+  overflow: hidden;
+  width: calc(50% - 70px);
+  padding: 22px 24px;
+  border: 1px solid var(--s-line);
+  border-top: 3px solid var(--kind);
+  border-radius: 20px;
+  background: var(--s-surface);
+  box-shadow: 0 18px 40px -30px #000;
+}
+.roadmap article[data-side="right"] {
+  margin-left: auto;
+}
+.roadmap article[data-kind="major"] {
+  --kind: var(--s-copper);
+}
+.roadmap article[data-kind="launch"] {
+  --kind: #8a6fd1;
+}
+.roadmap article[data-kind="patch"] {
+  --kind: #3f8fb5;
+}
+.roadmap-ghost {
+  position: absolute;
+  right: 10px;
+  top: -6px;
+  font-size: 4.2rem;
+  font-weight: 700;
+  color: var(--kind);
+  opacity: 0.09;
+}
+.roadmap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--s-muted);
+}
+.roadmap-meta b {
+  color: var(--s-ink);
+}
+.roadmap-kind {
+  padding: 2px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--kind);
+  color: var(--kind);
+  text-transform: uppercase;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+}
+.vellum-site .roadmap article h2 {
+  font-size: 1.45rem;
+  margin: 0 0 6px;
+}
+.roadmap article > p:not(.roadmap-meta) {
+  color: var(--s-muted);
+  margin: 0 0 14px;
+}
+.roadmap article button,
+.roadmap-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--s-line);
+  border-radius: 99px;
+  background: var(--s-soft);
+  color: var(--s-ink);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.roadmap article button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.roadmap article ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.roadmap article ul li {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s-soft);
+  font-size: 0.9rem;
+  animation: roadmap-in 0.35s both;
+}
+.roadmap li span[data-type] {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--s-accent);
+  padding-top: 3px;
+}
+.roadmap li span[data-type="fixed"] {
+  color: var(--s-copper);
+}
+.roadmap-bar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 9px 14px;
+  border: 1px solid var(--s-line);
+  border-radius: 99px;
+  background: var(--s-glass);
+  backdrop-filter: blur(12px);
+  font-size: 0.85rem;
+}
+@keyframes roadmap-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 700px) {
+  .roadmap article,
+  .roadmap article[data-side="right"] {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    margin-left: 42px;
+  }
+  .roadmap-hero dl {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .roadmap-ghost {
+    font-size: 3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roadmap article ul li {
+    animation: none;
+  }
+}

@@ -34,7 +34,7 @@ export function PalettePicker({
       item?.focus({ preventScroll: true });
       revealMenuItem(popup.current, item);
     }
-  }, [open, ready]);
+  }, [open, ready, value]);
   return (
     <div ref={ref} className="palette-picker">
       <label className="text-sm font-bold">Color theme</label>

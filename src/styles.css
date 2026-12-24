@@ -359,9 +359,8 @@ html.has-bg-image :is(section, header, .surface-panel) {
     scroll-behavior: smooth;
   }
 
-  * {
-    scroll-behavior: smooth;
-  }
+  /* UI scrollers use native scrolling or the shared frame-based animator.
+     Global smooth scrolling restarts on every held-key repeat and causes jitter. */
 
   ::-webkit-scrollbar {
     width: 12px;
@@ -633,6 +632,11 @@ html.has-bg-image :is(section, header, .surface-panel) {
   background-color: var(--color-background);
 }
 
+/* Move the canvas as one graphics layer while panning; sharp text returns at rest. */
+.canvas-moving .react-flow__viewport {
+  will-change: transform;
+}
+
 .canvas-node {
   position: relative;
   display: flex;
@@ -646,12 +650,16 @@ html.has-bg-image :is(section, header, .surface-panel) {
   color: var(--color-card-foreground);
   padding: 0.75rem;
   box-shadow: var(--shadow-card-value);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .react-flow__node.selected .canvas-node {
   border-color: var(--color-ring);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-ring) 35%, transparent), var(--shadow-card-value);
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--color-ring) 35%, transparent),
+    var(--shadow-card-value);
 }
 
 .canvas-handle {
@@ -660,7 +668,9 @@ html.has-bg-image :is(section, header, .surface-panel) {
   border: 2px solid var(--color-background);
   background-color: var(--color-primary);
   opacity: 0;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 
 .canvas-node:hover .canvas-handle,
@@ -738,9 +748,10 @@ html.has-bg-image :is(section, header, .surface-panel) {
   font-style: italic;
 }
 
+/* Literal colours: older Chromium and WebView ignore variables inside ::highlight. */
 ::highlight(task-find-match) {
-  background-color: var(--color-primary-soft);
-  color: var(--color-foreground);
+  background-color: #ffe680;
+  color: #1c1917;
 }
 
 .task-modal-header:has([data-task-find-panel]) {
@@ -748,8 +759,26 @@ html.has-bg-image :is(section, header, .surface-panel) {
 }
 
 ::highlight(task-find-active) {
-  background-color: var(--color-warning-soft);
-  color: var(--color-foreground);
+  background-color: #ff8a1f;
+  color: #1c1917;
+}
+
+/* Matches inside text boxes cannot be highlighted by the browser, so they are drawn over. */
+.find-marks {
+  position: fixed;
+  inset: 0;
+  z-index: 175;
+  overflow: hidden;
+  pointer-events: none;
+}
+.find-marks i {
+  position: absolute;
+  border-radius: 3px;
+  background: #ffd60066;
+}
+.find-marks i[data-active="true"] {
+  background: #ff7a0080;
+  outline: 2px solid #e8650a;
 }
 
 @utility no-scrollbar {
@@ -897,4 +926,267 @@ html.has-bg-image :is(section, header, .surface-panel) {
     padding: 0 !important;
     animation: none !important;
   }
+}
+
+/* ---- Motion. Opacity and short slides only; nothing runs while the canvas is moving. ---- */
+@keyframes vellum-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vellum-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes vellum-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes vellum-slide-in {
+  from {
+    opacity: 0;
+    translate: 100% 0;
+  }
+}
+@keyframes vellum-slide-out {
+  to {
+    opacity: 0;
+    translate: 100% 0;
+  }
+}
+.ai-panel {
+  animation: vellum-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ai-panel.is-closing {
+  animation: vellum-slide-out 180ms ease-in forwards;
+  pointer-events: none;
+}
+.ai-panel .ai-body {
+  animation: vellum-rise 200ms ease-out;
+}
+.ai-msg,
+.ai-group,
+.ai-tile,
+.ai-chat-row,
+.ai-files,
+.ai-blocks,
+.ai-chips > * {
+  animation: vellum-rise 220ms ease-out backwards;
+}
+.ai-tile:nth-child(2) {
+  animation-delay: 25ms;
+}
+.ai-tile:nth-child(3) {
+  animation-delay: 50ms;
+}
+.ai-tile:nth-child(n + 4) {
+  animation-delay: 75ms;
+}
+/* Switching between notes and canvas. */
+.board-shell .notebook,
+.board-shell main {
+  animation: vellum-fade 260ms ease-out;
+}
+/* Menus, popovers and dialogs that did not already animate. */
+.board-shell [role="menu"],
+.board-shell [role="listbox"],
+[data-radix-popper-content-wrapper] > *,
+[role="alertdialog"],
+[data-task-find-panel] {
+  animation: vellum-pop 150ms ease-out;
+}
+.nb-folder,
+.board-shell aside li,
+.checklist-item {
+  animation: vellum-fade 220ms ease-out;
+}
+.diagram-block,
+.checklist-block {
+  animation: vellum-rise 240ms ease-out;
+}
+details[open] > :not(summary) {
+  animation: vellum-rise 180ms ease-out;
+}
+:where(.board-shell, .ai-panel, [role="dialog"]) :where(button, [role="button"]) {
+  transition:
+    background-color 140ms,
+    border-color 140ms,
+    color 140ms,
+    opacity 140ms,
+    scale 120ms;
+}
+:where(.board-shell, .ai-panel, [role="dialog"]) button:active:not(:disabled) {
+  scale: 0.96;
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.ai-moving .react-flow__node {
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Chart pop-ups follow the theme: the library's own are always white. */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+  background: var(--popover) !important;
+}
+.recharts-default-tooltip,
+.recharts-default-tooltip .recharts-tooltip-label,
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: var(--popover-foreground) !important;
+}
+.recharts-tooltip-cursor {
+  fill: color-mix(in srgb, var(--foreground) 9%, transparent);
+  stroke: var(--border);
+}
+/* Pop-ups dim what is behind them, in light and dark themes alike. */
+.vellum-modal-overlay {
+  background: rgb(0 0 0 / 0.55) !important;
+}
+
+/* Ask AI, inside a note */
+.ask-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+.ask-box {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--background);
+}
+.ask-box:focus-within {
+  border-color: var(--primary);
+}
+.ask-box > textarea {
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 14px 14px 6px;
+  font-size: 16px;
+}
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+.ask-row .ask-select,
+.ask-sources {
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 0 12px;
+  font-size: 13px;
+}
+.ask-row .ask-select,
+.ask-sources {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 6px;
+}
+.ask-row .ask-select > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-prompt {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ask-prompt > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ask-prompt button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ask-prompt textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 0;
+  background: transparent;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ask-list {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+}
+.ask-list > input {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 0 10px;
+}
+.ask-list > div {
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 4px;
+}
+.ask-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px;
+}
+.ask-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ask-ideas button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.ask-ideas button:hover {
+  color: var(--foreground);
+  background: var(--muted);
+}
+.ask-ai .field {
+  width: 100%;
+}
+.ask-answer {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
 }

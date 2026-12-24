@@ -1,3 +1,4 @@
+import { ColorPicker } from "@/components/common/ColorPicker";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -55,12 +56,13 @@ export const TagEditModal = ({ tag, onSave, onClose }: TagEditModalProps) => {
 
         <label className="flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">Background</span>
-          <input
-            type="color"
+          <ColorPicker
+            label="Background color"
+
             value={color}
-            onChange={(e) => {
-              setColor(e.target.value);
-              setTextColor(getContrastColor(e.target.value));
+            onChange={(color) => {
+              setColor(color);
+              setTextColor(getContrastColor(color));
             }}
             className="h-9 w-16 rounded-md border border-input bg-elevated p-1"
           />
@@ -68,10 +70,11 @@ export const TagEditModal = ({ tag, onSave, onClose }: TagEditModalProps) => {
 
         <label className="flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">Text</span>
-          <input
-            type="color"
+          <ColorPicker
+            label="Text color"
+
             value={textColor}
-            onChange={(e) => setTextColor(e.target.value)}
+            onChange={(color) => setTextColor(color)}
             className="h-9 w-16 rounded-md border border-input bg-elevated p-1"
           />
         </label>

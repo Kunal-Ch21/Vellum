@@ -6,24 +6,29 @@
  */
 import { captureExportTheme, exportThemeStyle } from "@/lib/export-theme";
 import { createPortal } from "react-dom";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Task } from "@/types/board";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { exportNotes, type NoteFormat } from "@/lib/note-export";
-import { printDocument } from "@/lib/platform";
+import { savePdf } from "@/lib/pdf-export";
 import { Modal } from "./Modal";
 import { BlockStackView } from "@/components/blocks/BlockStack";
 export function ExportNotes({ tasks }: { tasks: Task[] }) {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [pdf, setPdf] = useState(false);
-  const [keepTheme, setKeepTheme] = useState(false);
-  const theme = keepTheme ? captureExportTheme() : undefined;
+  const [pdfStage, setPdfStage] = useState("Preparing PDF…");
+  const [keepTheme, setKeepTheme] = useState(true);
+  const [outlines, setOutlines] = useState(true);
+  const theme = useMemo(
+    () => (keepTheme && open ? captureExportTheme() : undefined),
+    [keepTheme, open],
+  );
   const save = async (format: NoteFormat) => {
     setBusy(true);
     try {
-      await exportNotes(tasks, format, theme);
+      await exportNotes(tasks, format, theme, outlines);
       toast.success("Export ready");
     } catch {
       toast.error("Export could not be completed. Try another format.");
@@ -47,30 +52,39 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
           <Modal
             title="Export notes"
             onClose={() => {
+              if (busy) return;
               setOpen(false);
               setPdf(false);
             }}
             baseWidth={720}
             footer={
               <>
-                <button className="btn-ghost" onClick={() => setOpen(false)}>
+                <button className="btn-ghost" disabled={busy} onClick={() => setOpen(false)}>
                   Close
                 </button>
                 {pdf && (
                   <button
                     className="btn-primary"
+                    disabled={busy}
+                    aria-busy={busy}
                     onClick={async () => {
-                      await document.fonts.ready;
-                      await Promise.all(
-                        [
-                          ...document.querySelectorAll<HTMLImageElement>(".export-print-sheet img"),
-                        ].map((i) => i.decode?.().catch(() => {})),
-                      );
-                      await new Promise((r) => setTimeout(r, 200));
-                      await printDocument();
+                      setBusy(true);
+                      try {
+                        const result = await savePdf(tasks, theme, setPdfStage, outlines);
+                        if (!result.cancelled)
+                          toast.success("PDF saved to your selected destination");
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error
+                            ? error.message
+                            : "PDF could not be saved. Please try again.",
+                        );
+                      } finally {
+                        setBusy(false);
+                      }
                     }}
                   >
-                    Print / Save as PDF
+                    {busy ? pdfStage : "Save PDF…"}
                   </button>
                 )}
               </>
@@ -78,24 +92,34 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
           >
             <div className="export-controls">
               <p>
-                {tasks.length} note{tasks.length === 1 ? "" : "s"} selected. PDF uses your system
-                print dialog—choose Save as PDF.
+                {tasks.length} note{tasks.length === 1 ? "" : "s"} selected. Convert directly to
+                PDF, then choose a filename and destination. No print dialog is needed.
               </p>
               <label className="export-theme-option">
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={keepTheme}
                   onChange={(e) => setKeepTheme(e.target.checked)}
                 />
                 Keep current theme colors & backgrounds
               </label>
+              <label className="export-theme-option">
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={outlines}
+                  onChange={(e) => setOutlines(e.target.checked)}
+                />
+                Keep outlines around blocks (PDF, HTML and Word)
+              </label>
               <p className="text-xs text-muted-foreground">
                 Applies to PDF, HTML and Word. Unchecked uses clean white paper; content images and
                 charts are retained. Page wallpaper is retained in PDF/HTML; Word uses the palette
-                background. For PDF, enable background graphics in your print dialog when available.
+                background. PDF colors are included automatically.
               </p>
               <div className="flex flex-wrap gap-2 my-3">
-                <button className="btn-primary" onClick={() => setPdf(true)}>
+                <button className="btn-primary" disabled={busy} onClick={() => setPdf(true)}>
                   PDF · preview
                 </button>
                 {(["docx", "md", "txt", "html", "json"] as const).map((f) => (
@@ -125,9 +149,9 @@ export function ExportNotes({ tasks }: { tasks: Task[] }) {
                 notes.
               </p>
             </div>
-            {pdf && (
+            {pdf && !busy && (
               <div
-                className={`export-print-sheet ${keepTheme ? "export-themed" : ""}`}
+                className={`export-print-sheet ${keepTheme ? "export-themed" : ""} ${outlines ? "export-outlined" : "export-plain"}`}
                 style={exportThemeStyle(theme)}
               >
                 {tasks.map((t) => (

@@ -4,124 +4,52 @@ Project maintainer: KUNAL CHERALA
 Canonical repository: https://github.com/Kunal-Ch21/Vellum
 Third-party notices and licenses remain applicable.
 -->
-> **Website collage update:** one sliding four-image collage replaces the old overview + screenshot tabs. Angled neighboring frames straighten as they move forward, and Desktop/Mobile transitions reshape the frames while crossfading real device-specific screenshots. See [WEBSITE-COLLAGE.md](WEBSITE-COLLAGE.md). Native 1.0.0 installers are unchanged.
 
-> **Current stable 1.0.0 · internal build 2026120507:** improved Notes editing/properties, spacious responsive editors, remembered modes, visible block borders and hover states, complete downloadable Help, distinct violet `.nlm` icon, Settings layout fix and six rotating welcomes. Normal-file storage, additive imports and custom Windows setup retained. See [UPDATE-1.0.md](UPDATE-1.0.md), [VALIDATION-1.0.md](VALIDATION-1.0.md), and [the complete app guide](docs/Vellum-1.0.0-Guide.md). Earlier 2.x documents describe superseded development builds; the intentional public version reset does not reset the internal updater build.
+# Vellum — a little room for big ideas
 
-# Vellum — connected notes, tasks, and data
+A local-first notebook with a visual Canvas and an optional AI Mode, for Windows, Android and the web.
 
-A showcase website and local-first visual notebook, based on **your uploaded `w5-1.zip`**, not the earlier Vellum editor implementation.
+- **Download:** [latest release](https://github.com/Kunal-Ch21/Vellum/releases/latest)
+- **What changed:** the roadmap page on the website (`/roadmap`), from [`releases.json`](releases.json)
+- **Using the app:** open **Help** inside Vellum; it can also save the full Markdown guide, with examples you can give to another AI.
 
-## Start
+## What is in this repository
 
-Requires **Node.js 22.12+** and npm.
+This is the source code. Installers are not stored here; they are on the Releases page.
+
+| Path                            | What it is                                                |
+| ------------------------------- | --------------------------------------------------------- |
+| `releases.json`                 | **The one file to edit for a new version**                |
+| `src/`                          | The app and the website                                   |
+| `public/`                       | Fonts, sounds, screenshots and the on-device search model |
+| `desktop/`                      | Windows (Electron) shell and installer                    |
+| `android/`                      | Android (Capacitor) project                               |
+| `scripts/`                      | Build helpers                                             |
+| `.github/workflows/release.yml` | Builds the installers and drafts the release              |
+
+## Publishing a new version
+
+1. Add a new entry at the **top** of `releases.json`: a higher `version` and `build`, with `date`, `title`, `kind` (`major`, `feature` or `patch`), `summary` and `changes`. Commit it to `main`.
+2. GitHub Actions builds the Windows installer and creates a **draft** release with `update.json` and checksums.
+3. Test the files, then press **Publish release**. The website download buttons and the in-app update check pick it up. Nothing else needs editing.
+
+**Android** is built by the workflow only if the repository secret `ANDROID_KEYSTORE_BASE64` holds your signing keystore (base64 of a `debug.keystore` with the standard Android debug alias and passwords). Keep that file safe and never commit it. Without it, build the APK yourself, attach it to the draft, and run `node scripts/update-manifest.mjs` over the files in `release-assets/` to refresh `update.json`.
+
+## Run it locally
+
+Needs Node.js 22.12 or newer.
 
 ```bash
 npm ci
-npm run dev
-```
-
-Open `http://localhost:3000` for the website, `/app` for a private blank workspace, `/demo` for the isolated sample app, and `/404` for the custom error page. The preview binds to `0.0.0.0` and accepts the Arena preview host.
-
-```bash
-npm run typecheck
+npm run dev            # website at /, app at /app, roadmap at /roadmap
 npm test
-npm run build
-npm start
+npm run build && npm start
+npm run dist:win       # Windows installer, on Windows
+npm run android:sync   # then: cd android && ./gradlew assembleDebug  (JDK 21, SDK 35)
 ```
 
-`dist` is the static website output. `npm start` serves it with real HTTP 404 responses for unknown pages. No API keys or account are needed. The website and app fonts are bundled locally, with their OFL licenses.
+`./gradlew assembleDebug -Ppreview` makes a copy that installs beside the normal app, for testing.
 
-## What is preserved
+Website deployment (Vercel): framework Vite, build `npm run build`, output `dist`.
 
-The uploaded app is the implementation baseline. Its canvas, task types, calculations, and backup format are retained:
-
-- Free-position visual canvas; draggable/resizable task cards, directional connections, edge reconnection, pan/zoom/fit, return-to-origin and nearest-task controls.
-- Status, priority, tags/colors, due dates, filters, text search with snippets, contextual task/tag/status/connection menus.
-- Fullscreen reading, editing, in-note Find and printing.
-- All seven content block types: Markdown text, headings, highlighted code, image groups, typed tables, charts, and function graphs. Block reorder/delete, image crop/layout/captions, and original data editing controls remain.
-- Spreadsheet formulas, cell selection, column types, variables and sliders; all ten chart kinds: bar, horizontal bar, line, area, step, scatter, pie, donut, radar, radial.
-- Graph functions, points from tables, variables, derivatives/second derivatives and derivative orders, key points, shaded integrals, graph sizing and view controls.
-- Light/Dark with 16 named palettes, backgrounds/cropping, custom shortcuts, .vlm collection backup download, additive validated .nlm/.vlm import (each package creates a separate top-level folder), Trash selection/restore/permanent removal, undo feedback.
-- Automatic migration of legacy `kanban:v6` board and `kanban:cfg:v2` config from localStorage into IndexedDB, with v6 JSON import/export compatibility.
-
-No original product feature was intentionally removed. The hosting-only TanStack Start/Lovable server scaffolding was replaced with a static Vite + TanStack Router entry so the **same client app can be bundled offline** for Electron and Capacitor. This app did not use remote server functions for its workspace features. This is not the earlier Tiptap/VLM Vellum implementation; it does not claim that older, unrelated export set.
-
-## Improvements
-
-- New Vellum brand and product site: floating navigation, teal/copper palette, grid textures, interactive idea constellation, real screenshots, sample-app playground, feature information, FAQ, platform downloads/checksums and interactive custom 404. Supports light/dark website themes and reduced motion.
-- The `/demo` sample board uses `vellum-demo:`-prefixed storage. It never seeds or replaces your `/app` board. Reset affects only sample board/config. Canvas screenshots are captured from this app, not AI mockups.
-- Fixed stale store references that could lose rapid successive edits, initial canvas fitting interrupted during measurement, and card resize cleanup on canceled pointers. Added keyboard card resizing, modal focus containment/restoration and accessible dialog labeling.
-- Storage failures now warn clearly rather than silently implying the board was saved. Important: browser localStorage still has finite capacity, especially for embedded images; export backups.
-- Native Android backup exports use a share/save sheet. A local Capacitor plugin opens Android’s print service. Android back dismisses an app dialog or minimizes the app; backgrounding flushes pending saves.
-- Desktop shell uses context isolation, sandboxed rendering, no Node integration, guarded external links, native backup Save dialogs and a stable loopback origin for persistence.
-
-## Use your existing notes
-
-1. In your existing Task Board installation/site, export a **JSON backup**.
-2. In Vellum, use Upload board data and choose **Merge tasks** or **Replace tasks**.
-3. Your settings remain unchanged; import validation reports repaired/invalid content.
-
-Different domains and installed apps have separate browser storage. They cannot automatically read each other’s local data. Export before uninstalling, clearing storage, or changing installer signing keys. The demo is never your backup.
-
-## Windows installer
-
-On Windows with Node 22.12+:
-
-```bash
-npm ci
-npm run dist:win
-```
-
-Output: `release/Vellum-2.6.0-Windows-x64-Setup.exe`. This is a per-user, 64-bit Windows NSIS installer with a location chooser and branded executable. The preview build is **unsigned**; SmartScreen may warn. Source includes a Linux-tested Electron shell, but an actual Windows install/uninstall/upgrade test is still required. The native updater now checks the repository release manifest; it is not active until assets and update.json are published. Installation still requires confirmation.
-
-For local desktop development:
-
-```bash
-npm run build
-npm run desktop
-```
-
-The shell serves bundled files at `127.0.0.1:45873` (not an external service). If another program occupies that port, Vellum explains the conflict instead of silently switching origins and appearing to lose the board. Electron is downloaded automatically on first launch if needed.
-
-## Android APK
-
-Install Android Studio/SDK 35, build-tools 35, **JDK 21**, and configure `ANDROID_HOME` (or an untracked `android/local.properties` with your SDK path).
-
-```bash
-npm ci
-npm run android:sync
-cd android
-./gradlew assembleDebug
-```
-
-On Windows use `gradlew.bat assembleDebug`. Output: `android/app/build/outputs/apk/debug/app-debug.apk`. Android 6.0+ with an up-to-date System WebView is required; advanced browser features vary with WebView version.
-
-The provided APK is an **installable development-signed preview**, not a Play Store production release. Enable installation from the chosen file source. It has not been tested on a physical Android device. For public production releases, create and privately retain your own Android release keystore, configure Gradle release signing, increment `versionCode`, and build `assembleRelease` or `bundleRelease`. Do not commit a keystore/password. A future build signed with a different key cannot update this preview in place: export a backup before uninstalling it.
-
-## Download publishing and deployment
-
-The source archive intentionally does **not duplicate the large EXE/APK binaries**. Download those separately or rebuild them. Put completed artifacts in their expected build-output paths, then run:
-
-```bash
-npm run publish:downloads
-npm run build
-```
-
-This copies valid installer files to `public/downloads`, generates file sizes/SHA-256 metadata, and excludes incomplete outputs. The website verifies local download availability before displaying an active button. If you deploy source without installers, it keeps the guided playground and clearly says the missing platform build is unpublished.
-
-For Vercel, import the repository with the Vite preset, build `npm run build`, output `dist`; `vercel.json` handles `/app`, `/demo`, and the static 404 page. Ensure the installer files are included in deployment, or upload them to your own release hosting and set the manifest `file` fields to their real HTTPS URLs. Do not invent release URLs. Git ignores binaries by default; publishing them is a separate deliberate step. Local workspace download buttons already serve the built files when available.
-
-## Tests and screenshots
-
-```bash
-npx playwright install chromium
-npm run build
-npm start
-# In another terminal:
-npm run test:browser
-npm run screenshots
-npm run test:desktop
-```
-
-Browser tests default to port 3000; override `VELLUM_TEST_URL` if needed. Linux desktop tests require Xvfb (`xvfb-run -a npm run test:desktop`). See `VALIDATION.md` for exact tested boundaries. Screenshots are generated from the real `/demo` UI into `public/screenshots`; rebuild after regenerating them.
+Attribution and third-party notices are in [NOTICE.md](NOTICE.md).

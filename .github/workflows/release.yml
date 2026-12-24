@@ -1,0 +1,76 @@
+# Runs when releases.json changes on main. Builds the installers for the newest version
+# and puts them in a DRAFT release; nothing is public until you press "Publish".
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [releases.json]
+permissions:
+  contents: write
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      new: ${{ steps.read.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./releases.json').releases[0].version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo new=false; else echo new=true; fi >> "$GITHUB_OUTPUT"
+  windows:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: release/*Setup.exe }
+  android:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      # Without your own signing key every build would be signed differently and could not update.
+      - if: env.KEYSTORE != ''
+        run: |
+          mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          sdkmanager 'platforms;android-35'
+          npm ci
+          npm run android:sync
+          cd android && bash ./gradlew --no-daemon assembleDebug
+          mkdir -p ../out && cp app/build/outputs/apk/debug/app-debug.apk "../out/Vellum-${{ needs.version.outputs.version }}-Android.apk"
+      - if: env.KEYSTORE != ''
+        uses: actions/upload-artifact@v4
+        with: { name: android, path: out/*.apk }
+  draft:
+    needs: [version, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: release-assets, merge-multiple: true }
+      - run: node scripts/update-manifest.mjs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          node -e "const r=require('./releases.json').releases[0];console.log(r.summary+'\n\n'+r.changes.map(c=>'- '+c[1]).join('\n'))" > notes.md
+          gh release create "v$VERSION" release-assets/* --draft --title "Vellum $VERSION" --notes-file notes.md --target "$GITHUB_SHA"

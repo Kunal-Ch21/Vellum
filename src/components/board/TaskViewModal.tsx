@@ -10,22 +10,32 @@ import { ExportNotes } from "./ExportNotes";
 import { useRef, useState } from "react";
 import { CalendarDays, Pencil, Search, Tag as TagIcon } from "lucide-react";
 import { Modal } from "./Modal";
-import type { Task } from "@/types/board";
+import type { Task, Block } from "@/types/board";
 import { COLUMNS } from "@/types/board";
 import { dueBadgeClass, priorityBadgeClass } from "@/lib/board-helpers";
 import { BlockStackView } from "@/components/blocks/BlockStack";
+import { NoteZoom } from "./NoteZoom";
+import { useNoteZoom } from "@/hooks/useNoteZoom";
 import { TaskFind } from "./TaskFind";
 
 interface TaskViewModalProps {
   demo?: boolean;
+  onBlocksChange?: ((blocks: Block[]) => void) | undefined;
   task: Task;
   onEdit: (task: Task) => void;
   onClose: () => void;
 }
 
-export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewModalProps) => {
+export const TaskViewModal = ({
+  task,
+  onEdit,
+  onClose,
+  demo = false,
+  onBlocksChange,
+}: TaskViewModalProps) => {
   const [raw, setRaw] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const zoom = useNoteZoom(contentRef);
 
   return (
     <Modal
@@ -33,6 +43,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
       onClose={onClose}
       baseWidth={640}
       fullscreen
+      documentStyle
       contentRef={contentRef}
       headerActions={
         <>
@@ -44,6 +55,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
           ) : (
             <ExportNotes tasks={[task]} />
           )}
+          <NoteZoom zoom={zoom} />
           <TaskFind rootRef={contentRef} />
         </>
       }
@@ -66,45 +78,43 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
         </>
       }
     >
-      <article className="task-print-sheet mx-auto flex w-full reader-document flex-col gap-4">
-        <header className="task-print-heading border-b border-border pb-4">
-          <h1 className="text-2xl font-bold leading-tight break-words">{task.title}</h1>
-        </header>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-md px-2 py-0.5 text-[0.7rem] font-bold uppercase ${priorityBadgeClass(task.priority)}`}
-          >
-            {task.priority} priority
-          </span>
-          <span className="rounded-md bg-muted px-2 py-0.5 text-[0.7rem] font-bold uppercase text-muted-foreground">
-            {COLUMNS.find((c) => c.key === task.status)?.label ?? task.status}
-          </span>
-          {task.due ? (
-            <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.7rem] font-bold ${dueBadgeClass(task.due)}`}
-            >
-              <CalendarDays size={11} /> {task.due}
+      <article
+        ref={zoom.surfaceRef}
+        style={zoom.style}
+        {...zoom.gestureProps}
+        className="task-print-sheet fullscreen-note-document mx-auto flex w-full reader-document flex-col gap-4"
+      >
+        <header className="task-print-heading fullscreen-note-heading">
+          <h1>{task.title}</h1>
+          <div className="fullscreen-note-meta">
+            <span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
+              {COLUMNS.find((c) => c.key === task.status)?.label ?? task.status}
             </span>
-          ) : null}
-        </div>
-
-        {task.tags.length ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <TagIcon size={13} className="text-muted-foreground" />
+            <span className={`rounded-md px-2 py-0.5 text-xs ${priorityBadgeClass(task.priority)}`}>
+              {task.priority} priority
+            </span>
+            {task.due && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs ${dueBadgeClass(task.due)}`}
+              >
+                <CalendarDays size={11} />
+                {task.due}
+              </span>
+            )}
             {task.tags.map((tag) => (
               <span
                 key={tag.name}
+                className="rounded-md px-2 py-0.5 text-xs"
                 style={{ backgroundColor: tag.color, color: tag.textColor }}
-                className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               >
                 {tag.name}
               </span>
             ))}
           </div>
-        ) : null}
+        </header>
 
         {task.blocks?.length ? (
-          <div className="rounded-xl border border-border bg-elevated p-4">
+          <div className="fullscreen-note-content">
             {raw ? (
               <div className="nb-source-read">
                 {task.blocks.map((b) => (
@@ -118,7 +128,7 @@ export const TaskViewModal = ({ task, onEdit, onClose, demo = false }: TaskViewM
                 ))}
               </div>
             ) : (
-              <BlockStackView blocks={task.blocks} />
+              <BlockStackView blocks={task.blocks} onChange={onBlocksChange} />
             )}
           </div>
         ) : (

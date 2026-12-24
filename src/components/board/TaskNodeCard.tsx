@@ -4,14 +4,25 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { hasNativeUI, isDesktopApp } from "@/lib/native-ui";
+import { isAndroidApp } from "@/lib/android-storage";
 import { LockedFeature } from "./LockedFeature";
 import { isDemo } from "@/lib/demo-board";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position, useStore } from "@xyflow/react";
-import { CalendarDays, ChevronDown, Pencil, Tag as TagIcon, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  MoreHorizontal,
+  GripVertical,
+  Pencil,
+  Tag as TagIcon,
+  Trash2,
+} from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import type { Tag, Task } from "@/types/board";
 import {
+  canvasCardSize,
   NODE_WIDTH_DEFAULT,
   NODE_WIDTH_MAX,
   NODE_WIDTH_MIN,
@@ -55,15 +66,21 @@ const HANDLES: { id: string; position: Position }[] = [
   { id: "left", position: Position.Left },
 ];
 
-const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
+const TaskNodeCardBase = ({ data, selected, height }: NodeProps<TaskFlowNode>) => {
   const demo = isDemo();
   const { task, statusColors, callbacks } = data;
   const zoom = useStore((s) => s.transform[2]);
   const lastTap = useRef(0);
+  const lastTouchAt = useRef(0);
+  const cardTouch = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickUntil = useRef(0);
   const titleClickTimer = useRef<number | null>(null);
   const stopResize = useRef<(() => void) | null>(null);
   const [clamped, setClamped] = useState(false);
-  const preview = stripMarkdown(blocksToText(task.blocks ?? []));
+  const [previewLines, setPreviewLines] = useState(2);
+  const previewBox = useRef<HTMLDivElement>(null),
+    previewText = useRef<HTMLParagraphElement>(null);
+  const preview = useMemo(() => stripMarkdown(blocksToText(task.blocks ?? [])), [task.blocks]);
 
   useEffect(
     () => () => {
@@ -73,17 +90,40 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
     [],
   );
 
+  useLayoutEffect(() => {
+    const box = previewBox.current,
+      p = previewText.current;
+    if (!box || !p) return;
+    const measure = () => {
+      const line = parseFloat(getComputedStyle(p).lineHeight) || 18;
+      const count = Math.max(2, Math.floor((box.clientHeight - 24) / line));
+      setPreviewLines(count);
+      setClamped(p.scrollHeight > count * line + 2);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    measure();
+    return () => observer.disconnect();
+  }, [preview]);
+
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const initialWidth =
-      task.width ?? e.currentTarget.parentElement?.offsetWidth ?? NODE_WIDTH_DEFAULT;
-    const initialHeight =
-      task.height ?? e.currentTarget.parentElement?.offsetHeight ?? NODE_HEIGHT_DEFAULT;
+    const initial = canvasCardSize(
+      e.currentTarget.parentElement?.offsetWidth,
+      e.currentTarget.parentElement?.offsetHeight,
+      isAndroidApp(),
+    );
+    const initialWidth = initial.width,
+      initialHeight = initial.height;
     let size = { width: initialWidth, height: initialHeight };
+    const native = hasNativeUI(),
+      grip = e.currentTarget,
+      pointerId = e.pointerId;
     const move = (ev: PointerEvent) => {
+      if (native && ev.pointerId !== pointerId) return;
       size = {
         width: Math.min(
           NODE_WIDTH_MAX,
@@ -94,20 +134,50 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
           Math.max(NODE_HEIGHT_MIN, Math.round(initialHeight + (ev.clientY - startY) / zoom)),
         ),
       };
+      size = canvasCardSize(size.width, size.height, isAndroidApp());
       callbacks.setNodeSize(task.id, size);
     };
     const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("vellum:cancel-drag", cancel);
+      document.removeEventListener("visibilitychange", hidden);
+      grip.removeEventListener("lostpointercapture", cancel);
+      if (native && grip.hasPointerCapture(pointerId)) grip.releasePointerCapture(pointerId);
     };
-    const up = () => {
+    const cancel = () => {
+      stopResize.current = null;
+      cleanup();
+      callbacks.setNodeSize(task.id, { width: initialWidth, height: initialHeight });
+    };
+    const hidden = () => {
+      if (document.hidden) cancel();
+    };
+    const up = (ev: PointerEvent) => {
+      if (native && ev.pointerId !== pointerId) return;
+      if (native && ev.type === "pointercancel") {
+        cancel();
+        return;
+      }
       cleanup();
       stopResize.current = null;
       callbacks.commitNodeSize(task.id, size);
     };
     stopResize.current?.();
     stopResize.current = cleanup;
+    if (native) {
+      try {
+        grip.setPointerCapture(pointerId);
+      } catch {
+        /* Window listeners still handle the release. */
+      }
+      grip.addEventListener("lostpointercapture", cancel);
+      window.addEventListener("blur", cancel);
+      window.addEventListener("vellum:cancel-drag", cancel);
+      document.addEventListener("visibilitychange", hidden);
+    }
     window.addEventListener("pointercancel", up);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -115,9 +185,16 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
 
   return (
     <div
-      className="canvas-node group"
+      className={`canvas-node group ${(height ?? canvasCardSize(task.width, task.height).height) <= 280 ? "canvas-node-compact" : ""}`}
+      data-task-id={task.id}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          callbacks.onMenu(task, r.left, r.bottom);
+          return;
+        }
         if (e.key === "Delete" || e.key === "Backspace") {
           if (document.querySelectorAll(".react-flow__node.selected").length > 1) return;
           e.preventDefault();
@@ -128,10 +205,39 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (hasNativeUI()) window.dispatchEvent(new Event("vellum:cancel-drag"));
         callbacks.onMenu(task, e.clientX, e.clientY);
+      }}
+      onTouchStart={(e) => {
+        lastTouchAt.current = Date.now();
+        const t = e.touches[0];
+        cardTouch.current =
+          isAndroidApp() && e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
+      }}
+      onTouchMove={(e) => {
+        const start = cardTouch.current,
+          t = e.touches[0];
+        if (start && t && Math.hypot(t.clientX - start.x, t.clientY - start.y) >= 8) {
+          suppressClickUntil.current = Date.now() + 800;
+          if (titleClickTimer.current !== null) {
+            window.clearTimeout(titleClickTimer.current);
+            titleClickTimer.current = null;
+          }
+        }
+      }}
+      onTouchCancel={() => {
+        cardTouch.current = null;
+        if (isAndroidApp()) suppressClickUntil.current = Date.now() + 500;
+      }}
+      onClickCapture={(e) => {
+        if (isAndroidApp() && Date.now() < suppressClickUntil.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        if (isAndroidApp() || (isDesktopApp() && Date.now() - lastTouchAt.current < 1000)) return;
         if (titleClickTimer.current !== null) {
           window.clearTimeout(titleClickTimer.current);
           titleClickTimer.current = null;
@@ -139,6 +245,7 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
         callbacks.onMenu(task, e.clientX, e.clientY);
       }}
       onTouchEnd={(e) => {
+        if (hasNativeUI()) return;
         const now = Date.now();
         if (now - lastTap.current < 400) {
           if (titleClickTimer.current !== null) {
@@ -172,62 +279,82 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
         />
       ))}
 
-      <div className="flex items-start gap-1.5">
+      <div className="canvas-card-heading">
+        {isAndroidApp() && (
+          <div className="android-card-touch-bar">
+            <span className="android-canvas-drag" title="Drag anywhere on the card to move">
+              <GripVertical size={18} />
+              <span>Move card</span>
+            </span>{" "}
+            {isAndroidApp() && (
+              <button
+                className="android-node-actions nodrag nopan"
+                aria-label={`Actions for note ${task.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  callbacks.onMenu(task, r.left, r.bottom);
+                }}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            )}
+          </div>
+        )}
+        <div className="flex items-start gap-1.5">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              callbacks.onStatusMenu(task, e.clientX, e.clientY);
+            }}
+            title="Change status"
+            className={`${isAndroidApp() ? "nodrag nopan " : ""}canvas-status-pill`}
+            style={{
+              backgroundColor: statusColors[task.status],
+              color: getContrastColor(statusColors[task.status]),
+            }}
+          >
+            <span className="truncate">
+              {task.status === "inprogress"
+                ? "In Progress"
+                : task.status === "todo"
+                  ? "To Do"
+                  : "Done"}
+            </span>
+            <ChevronDown size={11} className="shrink-0 opacity-80" />
+          </button>
+          {data.folderLabel && (
+            <span className="canvas-folder-badge" title={data.folderLabel}>
+              {data.folderLabel}
+            </span>
+          )}
+          <span
+            className={`ml-auto shrink-0 rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase ${priorityBadgeClass(task.priority)}`}
+          >
+            {task.priority}
+          </span>
+        </div>
+
         <button
           onClick={(e) => {
             e.stopPropagation();
-            callbacks.onStatusMenu(task, e.clientX, e.clientY);
+            if (titleClickTimer.current !== null) window.clearTimeout(titleClickTimer.current);
+            titleClickTimer.current = window.setTimeout(() => {
+              titleClickTimer.current = null;
+              callbacks.onOpen(task);
+            }, 220);
           }}
-          title="Change status"
-          className="canvas-status-pill"
-          style={{
-            backgroundColor: statusColors[task.status],
-            color: getContrastColor(statusColors[task.status]),
-          }}
+          className={`canvas-node-title mt-1.5 line-clamp-2 w-full text-left text-sm font-semibold leading-snug break-words hover:text-primary`}
         >
-          <span className="truncate">
-            {task.status === "inprogress"
-              ? "In Progress"
-              : task.status === "todo"
-                ? "To Do"
-                : "Done"}
-          </span>
-          <ChevronDown size={11} className="shrink-0 opacity-80" />
+          {task.title}
         </button>
-        {data.folderLabel && (
-          <span className="canvas-folder-badge" title={data.folderLabel}>
-            {data.folderLabel}
-          </span>
-        )}
-        <span
-          className={`ml-auto shrink-0 rounded-md px-2 py-0.5 text-[0.68rem] font-bold uppercase ${priorityBadgeClass(task.priority)}`}
-        >
-          {task.priority}
-        </span>
       </div>
-
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          if (titleClickTimer.current !== null) window.clearTimeout(titleClickTimer.current);
-          titleClickTimer.current = window.setTimeout(() => {
-            titleClickTimer.current = null;
-            callbacks.onOpen(task);
-          }, 220);
-        }}
-        className="mt-1.5 line-clamp-2 w-full text-left text-sm font-semibold leading-snug break-words hover:text-primary"
-      >
-        {task.title}
-      </button>
-
       {preview ? (
-        <div className="mt-1 min-h-0">
+        <div ref={previewBox} className="canvas-card-preview">
           <p
-            ref={(el) => {
-              if (!el) return;
-              setClamped(el.scrollHeight - el.clientHeight > 2);
-            }}
-            className="line-clamp-4 text-xs leading-relaxed text-muted-foreground"
+            ref={previewText}
+            style={{ WebkitLineClamp: previewLines }}
+            className="canvas-preview-text text-xs leading-relaxed text-muted-foreground"
           >
             {preview}
           </p>
@@ -237,7 +364,7 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
                 e.stopPropagation();
                 callbacks.onOpen(task);
               }}
-              className="mt-0.5 text-xs font-semibold text-primary hover:underline"
+              className={`${isAndroidApp() ? "nodrag nopan " : ""}mt-0.5 text-xs font-semibold text-primary hover:underline`}
             >
               Read more…
             </button>
@@ -245,83 +372,84 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
         </div>
       ) : null}
 
-      {task.tags.length ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <TagIcon size={12} className="shrink-0 text-muted-foreground" />
-          {task.tags.map((tag) => (
-            <button
-              key={tag.name}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
-              }}
-              style={{ backgroundColor: tag.color, color: tag.textColor }}
-              className="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold transition-transform hover:scale-105"
-              title="Tag options"
-            >
-              {tag.name}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div className="canvas-card-footer">
+        {task.tags.length ? (
+          <div className="canvas-card-tags mt-1.5 flex flex-wrap items-center gap-1">
+            <TagIcon size={12} className="shrink-0 text-muted-foreground" />
+            {task.tags.map((tag) => (
+              <button
+                key={tag.name}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callbacks.onTagMenu(task, tag, e.clientX, e.clientY);
+                }}
+                style={{ backgroundColor: tag.color, color: tag.textColor }}
+                className={`${isAndroidApp() ? "nodrag nopan " : ""}rounded-full px-2 py-0.5 text-[0.68rem] font-semibold transition-transform hover:scale-105`}
+                title="Tag options"
+              >
+                {tag.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
-      {task.due ? (
-        <div
-          className={`mt-1.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.7rem] font-semibold ${dueBadgeClass(task.due)}`}
-        >
-          <CalendarDays size={11} />
-          {task.due}
-        </div>
-      ) : null}
+        {task.due ? (
+          <div
+            className={`mt-1.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.7rem] font-semibold ${dueBadgeClass(task.due)}`}
+          >
+            <CalendarDays size={11} />
+            {task.due}
+          </div>
+        ) : null}
 
-      {
-        <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
-          {demo && task.id !== "welcome" ? (
-            <LockedFeature
-              label="Edit note"
-              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary"
-            >
-              <Pencil size={12} />
-              Edit
-            </LockedFeature>
-          ) : (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                callbacks.onEdit(task);
-              }}
-              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-            >
-              <Pencil size={12} /> {demo ? "Edit sample note" : "Edit"}
-            </button>
-          )}
-          {demo ? (
-            <LockedFeature
-              label="Delete note"
-              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive"
-            >
-              <Trash2 size={12} />
-              Delete
-            </LockedFeature>
-          ) : (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                callbacks.onDelete(task.id);
-              }}
-              className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-            >
-              <Trash2 size={12} /> Delete
-            </button>
-          )}
-        </div>
-      }
-
+        {
+          <div className="mt-auto flex gap-1.5 pt-2 opacity-80 transition-opacity group-hover:opacity-100">
+            {demo && task.id !== "welcome" ? (
+              <LockedFeature
+                label="Edit note"
+                className={`${isAndroidApp() ? "nodrag nopan " : ""}flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary`}
+              >
+                <Pencil size={12} />
+                Edit
+              </LockedFeature>
+            ) : (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callbacks.onEdit(task);
+                }}
+                className={`${isAndroidApp() ? "nodrag nopan " : ""}flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground`}
+              >
+                <Pencil size={12} /> {demo ? "Edit sample note" : "Edit"}
+              </button>
+            )}
+            {demo ? (
+              <LockedFeature
+                label="Delete note"
+                className={`${isAndroidApp() ? "nodrag nopan " : ""}flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive`}
+              >
+                <Trash2 size={12} />
+                Delete
+              </LockedFeature>
+            ) : (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callbacks.onDelete(task.id);
+                }}
+                className={`${isAndroidApp() ? "nodrag nopan " : ""}flex flex-1 items-center justify-center gap-1 rounded-lg bg-destructive-soft px-2 py-1 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground`}
+              >
+                <Trash2 size={12} /> Delete
+              </button>
+            )}
+          </div>
+        }
+      </div>
       <div
         className="canvas-resize-grip nodrag"
         onPointerDown={startResize}
@@ -334,12 +462,13 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
           event.preventDefault();
           event.stopPropagation();
           const step = event.shiftKey ? 20 : 5;
+          const current = canvasCardSize(task.width, task.height, isAndroidApp());
           const size = {
             width: Math.max(
               NODE_WIDTH_MIN,
               Math.min(
                 NODE_WIDTH_MAX,
-                (task.width ?? NODE_WIDTH_DEFAULT) +
+                current.width +
                   (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0),
               ),
             ),
@@ -347,13 +476,14 @@ const TaskNodeCardBase = ({ data, selected }: NodeProps<TaskFlowNode>) => {
               NODE_HEIGHT_MIN,
               Math.min(
                 NODE_HEIGHT_MAX,
-                (task.height ?? NODE_HEIGHT_DEFAULT) +
+                current.height +
                   (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0),
               ),
             ),
           };
-          callbacks.setNodeSize(task.id, size);
-          callbacks.commitNodeSize(task.id, size);
+          const bounded = canvasCardSize(size.width, size.height, isAndroidApp());
+          callbacks.setNodeSize(task.id, bounded);
+          callbacks.commitNodeSize(task.id, bounded);
         }}
       />
     </div>

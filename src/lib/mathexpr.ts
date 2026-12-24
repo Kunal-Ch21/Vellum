@@ -32,7 +32,25 @@ export type Node =
 
 type Tok = { t: "num" | "id" | "op"; v: string };
 
-const OPS = ["<=", ">=", "==", "!=", "<>", "+", "-", "*", "/", "%", "^", "(", ")", ",", "<", ">", "="];
+const OPS = [
+  "<=",
+  ">=",
+  "==",
+  "!=",
+  "<>",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "^",
+  "(",
+  ")",
+  ",",
+  "<",
+  ">",
+  "=",
+];
 
 export class ExprError extends Error {}
 
@@ -271,7 +289,13 @@ const VARIADIC: Record<string, (v: number[]) => number> = {
     counts.forEach((c, n) => c > (counts.get(best) ?? 0) && (best = n));
     return best;
   },
-  gcd: (v) => v.map((n) => Math.abs(Math.round(n))).reduce((a, b) => { while (b) [a, b] = [b, a % b]; return a; }, 0),
+  gcd: (v) =>
+    v
+      .map((n) => Math.abs(Math.round(n)))
+      .reduce((a, b) => {
+        while (b) [a, b] = [b, a % b];
+        return a;
+      }, 0),
 };
 
 const BINARY: Record<string, (a: number, b: number) => number> = {
@@ -284,7 +308,8 @@ const BINARY: Record<string, (a: number, b: number) => number> = {
   roundup: (a, b) => (a < 0 ? Math.floor(a * 10 ** b) : Math.ceil(a * 10 ** b)) / 10 ** b,
   rounddown: (a, b) => Math.trunc(a * 10 ** b) / 10 ** b,
   log: (a, b) => Math.log(a) / Math.log(b),
-  randbetween: (a, b) => Math.floor(Math.random() * (Math.floor(b) - Math.ceil(a) + 1)) + Math.ceil(a),
+  randbetween: (a, b) =>
+    Math.floor(Math.random() * (Math.floor(b) - Math.ceil(a) + 1)) + Math.ceil(a),
   percent: (a, b) => (b ? (a / b) * 100 : NaN),
 };
 
@@ -401,7 +426,10 @@ const evalCall = (n: Node & { k: "call" }, ctx: Ctx): number => {
     };
     // Function of the given variables, all moving together.
     const along = (vars: string[]) => (t: number) =>
-      evalNode(n.args[0]!, { ...inner, locals: { ...inner.locals, ...Object.fromEntries(vars.map((v) => [v, t])) } });
+      evalNode(n.args[0]!, {
+        ...inner,
+        locals: { ...inner.locals, ...Object.fromEntries(vars.map((v) => [v, t])) },
+      });
     const isAxisVar = (a: Node | undefined): a is Node & { k: "var" } => {
       if (!a || a.k !== "var") return false;
       const l = a.name.toLowerCase();
@@ -485,7 +513,12 @@ export const integrate = (f: (x: number) => number, a: number, b: number, steps 
 export const compile = (src: string): ((lookup?: Lookup, axis?: string[]) => number) => {
   const ast = parse(src);
   return (lookup, axis) =>
-    evalNode(ast, { ...(lookup ? { lookup } : {}), ...(axis ? { axis } : {}), locals: {}, depth: 0 });
+    evalNode(ast, {
+      ...(lookup ? { lookup } : {}),
+      ...(axis ? { axis } : {}),
+      locals: {},
+      depth: 0,
+    });
 };
 
 export const compileNode = (src: string): Node => parse(src);
@@ -498,7 +531,10 @@ export const evaluate = (src: string, lookup?: Lookup): number =>
   evalNode(parse(src), { ...(lookup ? { lookup } : {}), locals: {}, depth: 0 });
 
 /** Evaluation that never throws — returns null instead. */
-export const tryEvaluate = (src: string, lookup?: Lookup): { value: number | null; error?: string } => {
+export const tryEvaluate = (
+  src: string,
+  lookup?: Lookup,
+): { value: number | null; error?: string } => {
   try {
     const v = evaluate(src, lookup);
     return Number.isFinite(v) ? { value: v } : { value: null, error: "Not a number" };
@@ -532,54 +568,85 @@ const D = (cat: FunctionCategory, graph: boolean, rows: string[][]): FunctionDoc
 /** Every supported function — drives autocomplete in tables and graphs, and the Help guide. */
 export const FUNCTION_DOCS: FunctionDoc[] = [
   ...D("Statistics", false, [
-    ["SUM", "SUM(A1:A5)", "Adds numbers"], ["TOTAL", "TOTAL(A1:A5)", "Same as SUM"],
+    ["SUM", "SUM(A1:A5)", "Adds numbers"],
+    ["TOTAL", "TOTAL(A1:A5)", "Same as SUM"],
     ["AVERAGE", "AVERAGE(A1:A5)", "Mean of numbers (also AVG, MEAN)"],
-    ["MIN", "MIN(A1:A5)", "Smallest value"], ["MAX", "MAX(A1:A5)", "Largest value"],
-    ["COUNT", "COUNT(A1:A5)", "How many numbers"], ["MEDIAN", "MEDIAN(A1:A5)", "Middle value"],
-    ["MODE", "MODE(A1:A5)", "Most common value"], ["STDEV", "STDEV(A1:A5)", "Standard deviation"],
-    ["VAR", "VAR(A1:A5)", "Variance"], ["PRODUCT", "PRODUCT(A1:A5)", "Multiplies numbers (also PROD)"],
-    ["SUMSQ", "SUMSQ(A1:A5)", "Sum of squares"], ["RANGE", "RANGE(A1:A5)", "Max minus min"],
+    ["MIN", "MIN(A1:A5)", "Smallest value"],
+    ["MAX", "MAX(A1:A5)", "Largest value"],
+    ["COUNT", "COUNT(A1:A5)", "How many numbers"],
+    ["MEDIAN", "MEDIAN(A1:A5)", "Middle value"],
+    ["MODE", "MODE(A1:A5)", "Most common value"],
+    ["STDEV", "STDEV(A1:A5)", "Standard deviation"],
+    ["VAR", "VAR(A1:A5)", "Variance"],
+    ["PRODUCT", "PRODUCT(A1:A5)", "Multiplies numbers (also PROD)"],
+    ["SUMSQ", "SUMSQ(A1:A5)", "Sum of squares"],
+    ["RANGE", "RANGE(A1:A5)", "Max minus min"],
     ["GCD", "GCD(12, 18)", "Greatest common divisor"],
   ]),
   ...D("Logic", true, [
-    ["IF", "IF(x>0, x, -x)", "Pick a value by condition; the third (false) value is optional and defaults to 0"],
+    [
+      "IF",
+      "IF(x>0, x, -x)",
+      "Pick a value by condition; the third (false) value is optional and defaults to 0",
+    ],
     ["IFERROR", "IFERROR(1/x, 0)", "Fallback when the first part fails"],
-    ["AND", "AND(x>0, x<5)", "1 if all true"], ["OR", "OR(x<0, x>5)", "1 if any true"],
-    ["NOT", "NOT(x>0)", "Flips true/false"], ["CLAMP", "CLAMP(x, 0, 100)", "Keep within limits"],
+    ["AND", "AND(x>0, x<5)", "1 if all true"],
+    ["OR", "OR(x<0, x>5)", "1 if any true"],
+    ["NOT", "NOT(x>0)", "Flips true/false"],
+    ["CLAMP", "CLAMP(x, 0, 100)", "Keep within limits"],
   ]),
   ...D("Rounding", true, [
     ["ROUND", "ROUND(x, 2)", "Round to digits (digits optional)"],
-    ["ROUNDUP", "ROUNDUP(x, 0)", "Round away from zero (digits optional)"], ["ROUNDDOWN", "ROUNDDOWN(x, 0)", "Round toward zero (digits optional)"],
-    ["FLOOR", "FLOOR(x)", "Whole number below"], ["CEIL", "CEIL(x)", "Whole number above"],
-    ["INT", "INT(x)", "Whole number below"], ["TRUNC", "TRUNC(x)", "Drop the decimals"],
-    ["EVEN", "EVEN(x)", "Round up to even"], ["ODD", "ODD(x)", "Round to odd"],
+    ["ROUNDUP", "ROUNDUP(x, 0)", "Round away from zero (digits optional)"],
+    ["ROUNDDOWN", "ROUNDDOWN(x, 0)", "Round toward zero (digits optional)"],
+    ["FLOOR", "FLOOR(x)", "Whole number below"],
+    ["CEIL", "CEIL(x)", "Whole number above"],
+    ["INT", "INT(x)", "Whole number below"],
+    ["TRUNC", "TRUNC(x)", "Drop the decimals"],
+    ["EVEN", "EVEN(x)", "Round up to even"],
+    ["ODD", "ODD(x)", "Round to odd"],
   ]),
   ...D("Arithmetic", true, [
-    ["ABS", "ABS(x)", "Absolute value"], ["SIGN", "SIGN(x)", "-1, 0 or 1"],
-    ["MOD", "MOD(x, 3)", "Remainder"], ["PERCENT", "PERCENT(A1, B1)", "A as % of B"],
+    ["ABS", "ABS(x)", "Absolute value"],
+    ["SIGN", "SIGN(x)", "-1, 0 or 1"],
+    ["MOD", "MOD(x, 3)", "Remainder"],
+    ["PERCENT", "PERCENT(A1, B1)", "A as % of B"],
     ["FACT", "FACT(5)", "Factorial"],
   ]),
   ...D("Powers & logs", true, [
-    ["SQRT", "SQRT(x)", "Square root"], ["CBRT", "CBRT(x)", "Cube root"],
-    ["NTHROOT", "NTHROOT(x, 3)", "n-th root"], ["POWER", "POWER(x, 2)", "Raise to a power (also POW, or x^2)"],
-    ["EXP", "EXP(x)", "e to the power"], ["LN", "LN(x)", "Natural log"],
-    ["LOG", "LOG(x)", "Log base 10, or LOG(x, base)"], ["LOG2", "LOG2(x)", "Log base 2"],
+    ["SQRT", "SQRT(x)", "Square root"],
+    ["CBRT", "CBRT(x)", "Cube root"],
+    ["NTHROOT", "NTHROOT(x, 3)", "n-th root"],
+    ["POWER", "POWER(x, 2)", "Raise to a power (also POW, or x^2)"],
+    ["EXP", "EXP(x)", "e to the power"],
+    ["LN", "LN(x)", "Natural log"],
+    ["LOG", "LOG(x)", "Log base 10, or LOG(x, base)"],
+    ["LOG2", "LOG2(x)", "Log base 2"],
     ["LOG10", "LOG10(x)", "Log base 10"],
   ]),
   ...D("Trigonometry", true, [
-    ["SIN", "SIN(x)", "Sine (radians)"], ["COS", "COS(x)", "Cosine"], ["TAN", "TAN(x)", "Tangent"],
-    ["ASIN", "ASIN(x)", "Inverse sine"], ["ACOS", "ACOS(x)", "Inverse cosine"], ["ATAN", "ATAN(x)", "Inverse tangent"],
-    ["ATAN2", "ATAN2(y, x)", "Angle of a point"], ["SINH", "SINH(x)", "Hyperbolic sine"],
-    ["COSH", "COSH(x)", "Hyperbolic cosine"], ["TANH", "TANH(x)", "Hyperbolic tangent"],
-    ["RADIANS", "RADIANS(180)", "Degrees to radians"], ["DEGREES", "DEGREES(pi)", "Radians to degrees"],
+    ["SIN", "SIN(x)", "Sine (radians)"],
+    ["COS", "COS(x)", "Cosine"],
+    ["TAN", "TAN(x)", "Tangent"],
+    ["ASIN", "ASIN(x)", "Inverse sine"],
+    ["ACOS", "ACOS(x)", "Inverse cosine"],
+    ["ATAN", "ATAN(x)", "Inverse tangent"],
+    ["ATAN2", "ATAN2(y, x)", "Angle of a point"],
+    ["SINH", "SINH(x)", "Hyperbolic sine"],
+    ["COSH", "COSH(x)", "Hyperbolic cosine"],
+    ["TANH", "TANH(x)", "Hyperbolic tangent"],
+    ["RADIANS", "RADIANS(180)", "Degrees to radians"],
+    ["DEGREES", "DEGREES(pi)", "Radians to degrees"],
   ]),
   ...D("Calculus & series", true, [
     ["INTEGRAL", "INTEGRAL(f)", "Area from 0 to x — or INTEGRAL(f, a, b), INTEGRAL(f, t, a, b)"],
     ["DERIV", "DERIV(f)", "Slope at x — DERIV(f, 2) for 2nd order, or DERIV(f, t, at, n)"],
-    ["SUM", "SUM(k^2, k, 1, 10)", "Series Σ over k"], ["PROD", "PROD(k, k, 1, 5)", "Product Π over k"],
+    ["SUM", "SUM(k^2, k, 1, 10)", "Series Σ over k"],
+    ["PROD", "PROD(k, k, 1, 5)", "Product Π over k"],
   ]),
   ...D("Random & constants", true, [
-    ["PI", "PI()", "3.14159… (or just pi)"], ["RAND", "RAND()", "Random 0–1"],
+    ["PI", "PI()", "3.14159… (or just pi)"],
+    ["RAND", "RAND()", "Random 0–1"],
     ["RANDBETWEEN", "RANDBETWEEN(1, 6)", "Random whole number"],
   ]),
 ];
@@ -604,17 +671,30 @@ export const freeVariables = (src: string): string[] => {
         if (!(l in CONSTANTS) && !bound.has(l)) out.add(l);
         return;
       }
-      case "neg": return walk(n.a, bound);
-      case "bin": walk(n.a, bound); walk(n.b, bound); return;
+      case "neg":
+        return walk(n.a, bound);
+      case "bin":
+        walk(n.a, bound);
+        walk(n.b, bound);
+        return;
       case "call": {
         const name = n.name.toLowerCase();
-        if ((name === "sum" || name === "prod" || name === "product") && n.args.length === 4 && n.args[1]!.k === "var") {
+        if (
+          (name === "sum" || name === "prod" || name === "product") &&
+          n.args.length === 4 &&
+          n.args[1]!.k === "var"
+        ) {
           const idx = (n.args[1] as { name: string }).name.toLowerCase();
-          walk(n.args[2]!, bound); walk(n.args[3]!, bound);
+          walk(n.args[2]!, bound);
+          walk(n.args[3]!, bound);
           walk(n.args[0]!, new Set([...bound, idx]));
           return;
         }
-        if (["integral", "int", "deriv", "derivative"].includes(name) && n.args.length >= 3 && n.args[1]!.k === "var") {
+        if (
+          ["integral", "int", "deriv", "derivative"].includes(name) &&
+          n.args.length >= 3 &&
+          n.args[1]!.k === "var"
+        ) {
           const idx = (n.args[1] as { name: string }).name.toLowerCase();
           n.args.slice(2).forEach((a) => walk(a, bound));
           walk(n.args[0]!, new Set([...bound, idx]));
@@ -623,9 +703,14 @@ export const freeVariables = (src: string): string[] => {
         n.args.forEach((a) => walk(a, bound));
         return;
       }
-      default: return;
+      default:
+        return;
     }
   };
-  try { walk(parse(src), new Set()); } catch { return []; }
+  try {
+    walk(parse(src), new Set());
+  } catch {
+    return [];
+  }
   return [...out];
 };

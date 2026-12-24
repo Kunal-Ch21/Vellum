@@ -4,6 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { cancelScrollMotion, moveScroll } from "@/lib/scroll-motion";
 import { isDemo } from "@/lib/demo-board";
 import {
   useCallback,
@@ -29,6 +30,7 @@ interface ModalProps {
   sizeKey?: string;
   /** Fill the whole screen (used by "Expand note"). */
   fullscreen?: boolean;
+  documentStyle?: boolean;
   fixedHeight?: number;
   /** Set false to keep Escape from closing the dialog. */
   closeOnEscape?: boolean;
@@ -71,6 +73,7 @@ export const Modal = ({
   resizable = true,
   sizeKey,
   fullscreen = false,
+  documentStyle = false,
   fixedHeight,
   closeOnEscape = true,
   headerActions,
@@ -131,9 +134,57 @@ export const Modal = ({
   const escapeRef = useRef(closeOnEscape);
   escapeRef.current = closeOnEscape;
   useLayoutEffect(() => {
+    const scroller = panelRef.current?.querySelector<HTMLElement>(".vellum-modal-body");
+    const cancelMotion = () => {
+      if (scroller) cancelScrollMotion(scroller);
+    };
+    scroller?.addEventListener("wheel", cancelMotion, { passive: true });
+    scroller?.addEventListener("pointerdown", cancelMotion, { passive: true });
+    window.addEventListener("blur", cancelMotion);
     const onKey = (e: KeyboardEvent) => {
       const dialogs = [...document.querySelectorAll('[role="dialog"]')];
-      if (dialogs.at(-1) !== panelRef.current) return;
+      if (
+        dialogs.at(-1) !== panelRef.current ||
+        (e.target as HTMLElement)?.closest?.("[data-task-find-panel]")
+      )
+        return;
+      // Menus and portaled dropdowns own their keyboard focus and Escape first.
+      if (document.querySelector('[role="menu"],[data-editor-select-popup]')) return;
+      if (
+        fullscreen &&
+        !e.defaultPrevented &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        [" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)
+      ) {
+        const target = e.target as HTMLElement;
+        if (
+          !target.closest(
+            'input,textarea,select,button,a,[contenteditable="true"],[role="combobox"],[role="menu"],[role="listbox"]',
+          )
+        ) {
+          const scroller = panelRef.current?.querySelector<HTMLElement>(".vellum-modal-body");
+          if (scroller) {
+            e.preventDefault();
+            const step = scroller.clientHeight * 0.85;
+            if (e.key === "Home") moveScroll(scroller, 0, false, true);
+            else if (e.key === "End") moveScroll(scroller, scroller.scrollHeight, false, true);
+            else
+              moveScroll(
+                scroller,
+                e.key === "ArrowUp"
+                  ? -48
+                  : e.key === "ArrowDown"
+                    ? 48
+                    : e.key === "PageUp" || (e.key === " " && e.shiftKey)
+                      ? -step
+                      : step,
+                true,
+              );
+          }
+        }
+      }
       if (e.key === "Tab") {
         const focusable = [
           ...panelRef.current!.querySelectorAll<HTMLElement>(
@@ -160,17 +211,63 @@ export const Modal = ({
           first.focus();
         }
       }
-      if (e.key === "Escape" && escapeRef.current) closeRef.current();
+      if (e.key === "Escape" && !e.defaultPrevented && escapeRef.current) closeRef.current();
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      scroller?.removeEventListener("wheel", cancelMotion);
+      scroller?.removeEventListener("pointerdown", cancelMotion);
+      window.removeEventListener("blur", cancelMotion);
+      cancelMotion();
+    };
+  }, [fullscreen]);
 
-  const caps = useCallback(() => {
-    const maxW = Math.min(window.innerWidth - 24, 960);
-    const maxH = Math.min(window.innerHeight - 32, 860);
-    return { maxW, maxH };
+  const readViewport = () => {
+    const vv = window.visualViewport;
+    const top = vv?.offsetTop ?? 0;
+    const height = vv?.height ?? window.innerHeight;
+    // Fixed overlays use viewport coordinates, not the board's flex layout.
+    // Keep every dialog below the native draggable title bar, including portals.
+    const bar = document.documentElement.hasAttribute("data-desktop")
+      ? document.querySelector(".desktop-titlebar")?.getBoundingClientRect()
+      : undefined;
+    const safeTop = Math.max(top, bar?.bottom ?? top);
+    return {
+      width: vv?.width ?? window.innerWidth,
+      height: Math.max(0, top + height - safeTop),
+      top: safeTop,
+      left: vv?.offsetLeft ?? 0,
+    };
+  };
+  const [viewport, setViewport] = useState(readViewport);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setViewport(readViewport()));
+    };
+    setViewport(readViewport());
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    const bar = document.querySelector(".desktop-titlebar");
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (bar) observer?.observe(bar);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
   }, []);
+  const caps = useCallback(() => {
+    const maxW = Math.max(240, Math.min(viewport.width - 24, 1160));
+    const maxH = Math.max(160, Math.min(viewport.height - 24, 860));
+    return { maxW, maxH };
+  }, [viewport]);
 
   // Keep a user-resized panel inside bounds when the viewport changes.
   useEffect(() => {
@@ -209,7 +306,15 @@ export const Modal = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm animate-fade-in ${fullscreen ? "p-0" : "p-3"}`}
+      style={{
+        top: viewport.top,
+        left: viewport.left,
+        width: viewport.width,
+        height: viewport.height,
+        right: "auto",
+        bottom: "auto",
+      }}
+      className={`vellum-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm animate-fade-in ${fullscreen ? "p-0" : "p-3"}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -221,8 +326,9 @@ export const Modal = ({
         aria-labelledby={titleId}
         tabIndex={-1}
         data-fullscreen={fullscreen || undefined}
+        data-document={(fullscreen && documentStyle) || undefined}
         data-fixed-height={fixedHeight || undefined}
-        className={`relative flex flex-col overflow-hidden border border-border ${fullscreen ? "rounded-none" : "rounded-2xl"} bg-card text-card-foreground shadow-float animate-pop-in`}
+        className={`vellum-modal-panel relative flex flex-col overflow-hidden border border-border ${fullscreen ? "rounded-none" : "rounded-2xl"} bg-card text-card-foreground shadow-float animate-pop-in`}
         style={
           fullscreen
             ? { width: "100%", height: "100%", maxHeight: "100%" }
@@ -234,27 +340,31 @@ export const Modal = ({
               }
         }
       >
-        <header className="task-modal-header grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-elevated px-5 py-3.5 sm:flex sm:justify-between">
-          <h2 id={titleId} className="flex min-w-0 items-center gap-2 truncate text-base font-bold">
+        <header className="task-modal-header shrink-0 border-b border-border bg-elevated">
+          <h2 id={titleId} className="min-w-0 truncate text-base font-bold">
             {title}
           </h2>
-          <div className="flex shrink-0 items-center gap-1">
-            {headerActions}
-            <button onClick={onClose} className="icon-button size-8" aria-label="Close">
-              <X size={16} />
-            </button>
-          </div>
+          {headerActions && <div className="task-modal-actions">{headerActions}</div>}
+          <button
+            type="button"
+            onClick={onClose}
+            className="task-modal-close icon-button size-8"
+            aria-label="Close"
+          >
+            <X size={16} />
+          </button>
         </header>
 
         <div
           ref={contentRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+          tabIndex={0}
+          className="vellum-modal-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
         >
           {children}
         </div>
 
         {footer ? (
-          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-elevated px-5 py-3">
+          <footer className="vellum-modal-footer flex shrink-0 items-center justify-end gap-2 border-t border-border bg-elevated px-5 py-3">
             {footer}
           </footer>
         ) : null}

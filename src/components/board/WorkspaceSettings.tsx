@@ -4,11 +4,18 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { VERSION } from "@/lib/version";
+import { requestUpdate, UPDATE_BUSY } from "./UpdateCenter";
+import { AndroidFolderSettings, AndroidFolderPrompt } from "./AndroidFolderAccess";
+import { isAndroidApp } from "@/lib/android-storage";
 import { useEffect, useState } from "react";
 import { storage } from "@/lib/storage";
 import { updateBridge, getFolderStatus } from "@/lib/workspace-folder";
 import { toast } from "sonner";
 export function WorkspaceSettings() {
+  return isAndroidApp() ? <AndroidFolderSettings /> : <BrowserWorkspaceSettings />;
+}
+function BrowserWorkspaceSettings() {
   const [busy, setBusy] = useState(false),
     [status, setStatus] = useState(getFolderStatus());
   return (
@@ -50,9 +57,25 @@ export function WorkspaceSettings() {
   );
 }
 export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
+  return isAndroidApp() ? (
+    <AndroidFolderPrompt loaded={loaded} />
+  ) : (
+    <BrowserWorkspacePrompt loaded={loaded} />
+  );
+}
+function BrowserWorkspacePrompt({ loaded }: { loaded: boolean }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (loaded) setShow(!getFolderStatus().folder || !getFolderStatus().available);
+    if (loaded) {
+      let dismissed = false;
+      try {
+        dismissed =
+          isAndroidApp() && sessionStorage.getItem("vellum:android-folder-dismissed") === "true";
+      } catch {
+        /* Optional browser capability or preference storage is unavailable; retain the current state. */
+      }
+      setShow(getFolderStatus().folder ? !getFolderStatus().available : !dismissed);
+    }
     const unavailable = () => setShow(true);
     window.addEventListener("vellum:folder-unavailable", unavailable);
     return () => window.removeEventListener("vellum:folder-unavailable", unavailable);
@@ -61,8 +84,9 @@ export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
   return (
     <div className="workspace-prompt" role="status">
       <span>
-        Choose a notes folder to keep your workspace in files you control. Until connected, changes
-        stay in the local recovery cache.
+        {isAndroidApp()
+          ? "Choose a notes folder for files you control. Device recovery is kept separately."
+          : "Choose a notes folder to keep your workspace in files you control. Until connected, changes stay in the local recovery cache."}
       </span>
       <button
         className="btn-ghost"
@@ -73,7 +97,15 @@ export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
       <button
         className="icon-button"
         aria-label="Dismiss folder reminder"
-        onClick={() => setShow(false)}
+        onClick={() => {
+          setShow(false);
+          if (isAndroidApp())
+            try {
+              sessionStorage.setItem("vellum:android-folder-dismissed", "true");
+            } catch {
+              /* Optional browser capability or preference storage is unavailable; retain the current state. */
+            }
+        }}
       >
         ×
       </button>
@@ -81,36 +113,43 @@ export function WorkspacePrompt({ loaded }: { loaded: boolean }) {
   );
 }
 export function UpdateSettings() {
-  const [state, setState] = useState<any>({
+  const [state, setState] = useState<import("@/lib/workspace-folder").UpdateState>({
       phase: "idle",
-      message: "Version 1.0.0 · build 2026120507",
+      message: isAndroidApp()
+        ? "Checking installed Android build…"
+        : "Checking installed Windows build…",
       automatic: false,
     }),
     [busy, setBusy] = useState(false);
-  const api = updateBridge();
+  const [api] = useState(updateBridge);
   const run = async (action: string) => {
-    if (!api) return;
-    setBusy(true);
-    setState((s: any) => ({ ...s, phase: action === "install" ? "downloading" : "checking" }));
-    try {
-      if (action === "install") await storage.settled();
-      setState(await api.invoke(action));
-    } catch (e) {
-      setState((s: any) => ({ ...s, phase: "error", message: String(e) }));
-    } finally {
-      setBusy(false);
-    }
+    requestUpdate(action);
   };
   useEffect(() => {
-    if (api) void api.invoke("status").then(setState);
-  }, []);
+    const accept = (event: Event) => {
+      const s = (event as CustomEvent).detail;
+      setState(s);
+      setBusy(UPDATE_BUSY.includes(s.phase) || s.phase === "checking");
+    };
+    window.addEventListener("vellum:update-state", accept);
+    if (api)
+      void api
+        .invoke("status")
+        .then(setState)
+        .catch(() => {});
+    return () => window.removeEventListener("vellum:update-state", accept);
+  }, [api]);
   return (
     <section className={"update-panel update-" + state.phase}>
       <div className="update-orbit" aria-hidden="true">
         V
       </div>
       <h3>Info & Update</h3>
-      <p>Vellum 1.0.0 · build 2026120507</p>
+      <p>
+        {isAndroidApp()
+          ? `Vellum ${state.version ?? VERSION} · Android build ${state.build ?? "checking…"}`
+          : `Vellum ${state.version ?? VERSION} · Windows build ${state.build ?? "checking…"}`}
+      </p>
       <p>
         Local-first notes, connected ideas. Keep backups of your workspace and original linked
         files.
@@ -127,8 +166,8 @@ export function UpdateSettings() {
             Auto Update · check automatically
           </label>
           <p className="text-xs">
-            Checks at startup. Installing an update always asks first and waits for your notes to
-            save.
+            When enabled, checks on each launch and shows a popup only if an update is available.
+            Update now saves your notes before installation.
           </p>
           <button className="btn-ghost" disabled={busy} onClick={() => void run("check")}>
             Check for updates
@@ -138,7 +177,7 @@ export function UpdateSettings() {
               Download, verify & install
             </button>
           )}
-          <p role="status">{busy ? "Working safely…" : state.message}</p>
+          <p role="status">{state.message}</p>
         </>
       ) : (
         <>

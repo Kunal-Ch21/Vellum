@@ -22,7 +22,18 @@ export interface Tag {
 
 /* ---------- content blocks ---------- */
 
-export type BlockType = "text" | "heading" | "code" | "image" | "table" | "chart" | "graph";
+import type { ChecklistBlock, StructureBlock, AlgorithmBlock } from "./structured";
+export type BlockType =
+  | "text"
+  | "heading"
+  | "code"
+  | "image"
+  | "table"
+  | "chart"
+  | "graph"
+  | "checklist"
+  | "structure"
+  | "algorithm";
 
 export interface TextBlock {
   id: string;
@@ -157,13 +168,22 @@ export interface GraphBlock {
   yMin: number;
   yMax: number;
   showGrid: boolean;
-  interactionLocked?:boolean;
+  interactionLocked?: boolean;
   /** Fixed graph height (px) in the expanded task view; null/undefined = default size. */
   viewHeight?: number | null;
 }
 
 export type Block =
-  TextBlock | HeadingBlock | CodeBlock | ImageBlock | TableBlock | ChartBlock | GraphBlock;
+  | TextBlock
+  | HeadingBlock
+  | CodeBlock
+  | ImageBlock
+  | TableBlock
+  | ChartBlock
+  | GraphBlock
+  | ChecklistBlock
+  | StructureBlock
+  | AlgorithmBlock;
 
 export interface Folder {
   id: string;
@@ -212,8 +232,8 @@ export interface Board {
 }
 
 export interface Config {
-  folderWidth?:number;
-  notesWidth?:number;
+  folderWidth?: number;
+  notesWidth?: number;
   canvasViews?: Record<string, { x: number; y: number; zoom: number }>;
   colorTheme?: string;
   activeFolder?: string;

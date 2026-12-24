@@ -79,7 +79,7 @@ Function VellumCanvas
   ${NSD_CreateLabel} 0 0 100% 7u ""
   Pop $0
   SetCtlColors $0 BDE3BA BDE3BA
-  ${NSD_CreateLabel} 18u 20u 270u 12u "V E L L U M     /     D E S K T O P   1.0"
+  ${NSD_CreateLabel} 18u 20u 270u 12u "V E L L U M     /     D E S K T O P"
   Pop $0
   SetCtlColors $0 BDE3BA 14251F
   SendMessage $0 ${WM_SETFONT} $VellumSmallFont 0
@@ -94,6 +94,9 @@ Function VellumCanvasClose
 FunctionEnd
 
 Function VellumSetup
+  ${If} ${isUpdated}
+    Abort
+  ${EndIf}
   Call VellumCanvas
   ${NSD_CreateLabel} 18u 40u 290u 33u "Make room for ideas."
   Pop $0
@@ -144,7 +147,8 @@ Function VellumSetupLeave
 FunctionEnd
 Function VellumProgress
   Call VellumSkin
-  !insertmacro MUI_HEADER_TEXT "02  /  Making it yours" "Installing Vellum. Your notes and existing workspace stay in place."
+  !insertmacro MUI_HEADER_TEXT "02  /  Extracting Vellum" "Extracting and replacing application files. Your notes stay in place."
+  SetDetailsPrint both
   GetDlgItem $0 $HWNDPARENT 1016
   SetCtlColors $0 EDF4EC 14251F
   FindWindow $1 "#32770" "" $HWNDPARENT
@@ -158,6 +162,10 @@ Function VellumProgress
   SendMessage $0 ${PBM_SETBKCOLOR} 0 0x1F2514
 FunctionEnd
 Function VellumFinish
+  ${If} ${isUpdated}
+    ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${PRODUCT_FILENAME}.exe" "open" "--updated"
+    Quit
+  ${EndIf}
   Call VellumCanvas
   ${NSD_CreateLabel} 18u 42u 286u 36u "Your next chapter."
   Pop $0
@@ -188,4 +196,14 @@ Function VellumFinishLeave
     ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${PRODUCT_FILENAME}.exe" "open" ""
   ${EndIf}
 FunctionEnd
+!macroend
+
+; Called by electron-builder immediately after application decompression.
+!macro customFiles_x64
+  !insertmacro MUI_HEADER_TEXT "03  /  Updating installation" "Updating shortcuts and file associations. Your workspace is preserved."
+!macroend
+!macro customInstall
+  ${If} ${isUpdated}
+    !insertmacro MUI_HEADER_TEXT "04  /  Restarting Vellum" "Update complete. Reopening your notebook…"
+  ${EndIf}
 !macroend

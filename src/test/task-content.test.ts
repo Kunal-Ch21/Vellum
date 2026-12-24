@@ -26,7 +26,9 @@ describe("task editor content helpers", () => {
       deletedAt: null,
     };
 
-    expect(taskMatches(task, { search: "", priority: "", tags: [], status: "inprogress" })).toBe(true);
+    expect(taskMatches(task, { search: "", priority: "", tags: [], status: "inprogress" })).toBe(
+      true,
+    );
     expect(taskMatches(task, { search: "", priority: "", tags: [], status: "done" })).toBe(false);
   });
 
@@ -38,9 +40,7 @@ describe("task editor content helpers", () => {
 
   it("preserves triple-backtick text instead of converting it into a code block", () => {
     const text = "Before\n```python\nprint('hi')\n```\nAfter";
-    const blocks = normalizeBlocks([
-      { id: "legacy", type: "text", text },
-    ]);
+    const blocks = normalizeBlocks([{ id: "legacy", type: "text", text }]);
     expect(blocks).toEqual([{ id: "legacy", type: "text", text }]);
     expect(normalizeBlocks(JSON.parse(JSON.stringify(blocks)))).toEqual(blocks);
     expect(normalizeBlocks([], text)).toEqual([{ id: expect.any(String), type: "text", text }]);
@@ -62,7 +62,9 @@ describe("task editor content helpers", () => {
       const text = `Before \`\`\`{${color}} colored text \`\`\` after`;
       const blocks = normalizeBlocks([{ id: "color", type: "text", text }]);
       expect(blocks).toEqual([{ id: "color", type: "text", text }]);
-      expect(parseMarkdown(text)).toBe(`Before <span style="color:${color}">colored text</span> after`);
+      expect(parseMarkdown(text)).toBe(
+        `Before <span style="color:${color}">colored text</span> after`,
+      );
     },
   );
 
@@ -77,7 +79,11 @@ describe("task editor content helpers", () => {
   });
 
   it("keeps invalid and unfinished colors literal without interpreting them as code", () => {
-    for (const text of ["```{#12345} text ```", "```{#ff5555} text", '```{#f00;"onclick=evil} text ```']) {
+    for (const text of [
+      "```{#12345} text ```",
+      "```{#ff5555} text",
+      '```{#f00;"onclick=evil} text ```',
+    ]) {
       const element = document.createElement("div");
       element.innerHTML = parseMarkdown(text);
       expect(element.textContent).toBe(text);
@@ -87,7 +93,12 @@ describe("task editor content helpers", () => {
 
   it("keeps single-backtick code and dedicated code blocks working", () => {
     expect(parseMarkdown("Use `print(42)` here")).toBe("Use <code>print(42)</code> here");
-    const code = { id: "code", type: "code", language: "py", code: "print(42)\n```{#f00} literal ```" };
+    const code = {
+      id: "code",
+      type: "code",
+      language: "py",
+      code: "print(42)\n```{#f00} literal ```",
+    };
     expect(normalizeBlocks([code])).toEqual([code]);
     const element = document.createElement("div");
     element.innerHTML = highlightCode(code.code, code.language);

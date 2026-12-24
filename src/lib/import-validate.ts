@@ -190,7 +190,7 @@ export const validateImport = (text: string, allowEmpty = false): ImportResult =
       updatedAt: typeof t.updatedAt === "number" ? t.updatedAt : undefined,
       id,
       title,
-      blocks: normalizeBlocks((t as { blocks?: unknown }).blocks, legacyDesc),
+      blocks: normalizeBlocks((t as { blocks?: unknown }).blocks, legacyDesc, true),
       priority,
       tags,
       due,

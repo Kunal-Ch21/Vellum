@@ -92,8 +92,11 @@ export const statusTextColor = (hexColor: string): string => getContrastColor(he
 export const stripMarkdown = (text: string): string =>
   text
     .replace(/```[\s\S]*?```/g, " ")
+    // A symbol after a backslash is meant literally, so it is shown and the backslash is not.
+    .replace(/\\([\\`*_~[\](){}<>#+\-.!|])/g, (_m, c: string) => `\uE000${c.charCodeAt(0)}\uE001`)
     .replace(/[*_~`>]/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\uE000(\d+)\uE001/g, (_m, code: string) => String.fromCharCode(Number(code)))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -118,11 +121,11 @@ export const taskMatches = (task: Task | undefined, f: TaskFilters): boolean => 
 /* ---------- canvas layout ---------- */
 
 export const NODE_WIDTH_DEFAULT = 248;
-export const NODE_WIDTH_MIN = 180;
-export const NODE_WIDTH_MAX = 520;
-export const NODE_HEIGHT_DEFAULT = 240;
-export const NODE_HEIGHT_MIN = 180;
-export const NODE_HEIGHT_MAX = 760;
+export const NODE_WIDTH_MIN = 248;
+export const NODE_WIDTH_MAX = 480;
+export const NODE_HEIGHT_DEFAULT = 248;
+export const NODE_HEIGHT_MIN = 248;
+export const NODE_HEIGHT_MAX = 560;
 
 const STATUS_KEYS: Task["status"][] = ["todo", "inprogress", "done"];
 const LANE_GAP = 96;
@@ -294,8 +297,14 @@ export const normalizeConfig = (raw: unknown): Config => {
         : "light";
   return {
     theme,
-    folderWidth:typeof c.folderWidth==='number'&&Number.isFinite(c.folderWidth)?Math.min(420,Math.max(170,c.folderWidth)):220,
-    notesWidth:typeof c.notesWidth==='number'&&Number.isFinite(c.notesWidth)?Math.min(620,Math.max(240,c.notesWidth)):310,
+    folderWidth:
+      typeof c.folderWidth === "number" && Number.isFinite(c.folderWidth)
+        ? Math.min(420, Math.max(170, c.folderWidth))
+        : 220,
+    notesWidth:
+      typeof c.notesWidth === "number" && Number.isFinite(c.notesWidth)
+        ? Math.min(620, Math.max(240, c.notesWidth))
+        : 310,
     canvasViews: normalizeCanvasViews(c.canvasViews),
     colorTheme:
       typeof c.colorTheme === "string"
@@ -315,3 +324,16 @@ export const normalizeConfig = (raw: unknown): Config => {
     shortcutsEnabled: c.shortcutsEnabled !== false,
   };
 };
+
+export function canvasCardSize(
+  width: number | undefined,
+  height: number | undefined,
+  _android = false,
+) {
+  const w = typeof width === "number" && Number.isFinite(width) ? width : NODE_WIDTH_DEFAULT;
+  const h = typeof height === "number" && Number.isFinite(height) ? height : NODE_HEIGHT_DEFAULT;
+  return {
+    width: Math.max(NODE_WIDTH_MIN, Math.min(NODE_WIDTH_MAX, w)),
+    height: Math.max(NODE_HEIGHT_MIN, Math.min(NODE_HEIGHT_MAX, h)),
+  };
+}

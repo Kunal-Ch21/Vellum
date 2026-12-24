@@ -43,7 +43,7 @@ http
         res.end();
         return;
       }
-      if (["/", "/app", "/demo"].includes(name)) file = path.join(root, "index.html");
+      if (["/", "/app", "/demo", "/roadmap"].includes(name)) file = path.join(root, "index.html");
       else {
         try {
           const info = await stat(file);

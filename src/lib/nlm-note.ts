@@ -1,3 +1,4 @@
+import { parseChecklist, parseDiagram } from "./structured";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -8,6 +9,8 @@ import type { Task } from "@/types/board";
 export const noteText = (note: Task) =>
   JSON.stringify({ format: "vellum-note", version: 1, note }, null, 2) + "\n";
 /** Read without flattening or projecting blocks: formulas, data URIs and file links stay intact. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object";
 export function parseNote(text: string): Task {
   const value = JSON.parse(text);
   const n = value?.format === "vellum-note" && value.version === 1 ? value.note : null;
@@ -35,6 +38,13 @@ export function parseNote(text: string): Task {
       throw Error("Invalid or duplicate block identity.");
     ids.add(b.id);
     switch (b.type) {
+      case "checklist":
+        parseChecklist(b, b.id);
+        break;
+      case "structure":
+      case "algorithm":
+        parseDiagram(b, b.id);
+        break;
       case "text":
       case "heading":
         if (typeof b.text !== "string") throw Error("Invalid text block.");
@@ -44,22 +54,28 @@ export function parseNote(text: string): Task {
           throw Error("Invalid code block.");
         break;
       case "image":
-        if (!Array.isArray(b.images) || b.images.some((i: any) => !i || typeof i.src !== "string"))
+        if (
+          !Array.isArray(b.images) ||
+          b.images.some((i: unknown) => !isRecord(i) || typeof i["src"] !== "string")
+        )
           throw Error("Invalid images.");
         break;
       case "table":
         if (
           !Array.isArray(b.columns) ||
           !Array.isArray(b.rows) ||
-          b.columns.some((c: any) => !c || typeof c.id !== "string") ||
-          b.rows.some((r: any) => !r || typeof r.cells !== "object" || !r.cells)
+          b.columns.some((c: unknown) => !isRecord(c) || typeof c["id"] !== "string") ||
+          b.rows.some((r: unknown) => !isRecord(r) || typeof r["cells"] !== "object" || !r["cells"])
         )
           throw Error("Invalid table data.");
         break;
       case "chart":
         break;
       case "graph":
-        if (!Array.isArray(b.series) || b.series.some((s: any) => !s || typeof s.expr !== "string"))
+        if (
+          !Array.isArray(b.series) ||
+          b.series.some((s: unknown) => !isRecord(s) || typeof s["expr"] !== "string")
+        )
           throw Error("Invalid graph data.");
         break;
       default:

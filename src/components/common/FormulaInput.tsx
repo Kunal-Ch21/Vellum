@@ -43,29 +43,38 @@ export const FormulaInput = ({
   const [focused, setFocused] = useState(false);
   const [hi, setHi] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  const [requested, setRequested] = useState(false);
 
   const isFormula = alwaysFormula || graphMode || value.startsWith("=");
-  const tok = focused && isFormula ? tokenAt(value, caret) : null;
+  const tok =
+    focused && (isFormula || requested)
+      ? (tokenAt(value, caret) ?? (requested ? { word: "", start: caret } : null))
+      : null;
   const matches = useMemo(() => {
     if (!tok) return [];
     const w = tok.word.toLowerCase();
     const seen = new Set<string>();
-    return FUNCTION_DOCS.filter((f) => {
-      if (graphMode && !f.graph) return false;
-      if (!f.name.toLowerCase().startsWith(w) || seen.has(f.name + f.sig)) return false;
-      seen.add(f.name + f.sig);
-      return true;
-    })
+    const candidates = FUNCTION_DOCS.filter((f) => !graphMode || f.graph);
+    const prefixMatches = candidates.filter((f) => f.name.toLowerCase().startsWith(w));
+    return (requested && !prefixMatches.length ? candidates : prefixMatches)
+      .filter((f) => {
+        if (graphMode && !f.graph) return false;
+        if (seen.has(f.name + f.sig)) return false;
+        seen.add(f.name + f.sig);
+        return true;
+      })
       .map((f) => (graphMode ? { ...f, name: f.name.toLowerCase(), sig: f.sig.toLowerCase() } : f))
       .slice(0, 8);
-  }, [tok?.word, graphMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tok?.word, graphMode, requested]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = !dismissed && matches.length > 0;
 
   const accept = (name: string) => {
     if (!tok) return;
-    const next = value.slice(0, tok.start) + name + "(" + value.slice(caret);
+    const prefix = !graphMode && !alwaysFormula && !value.startsWith("=") ? "=" : "";
+    const next = prefix + value.slice(0, tok.start) + name + "(" + value.slice(caret);
     onValue(next);
-    const pos = tok.start + name.length + 1;
+    const pos = prefix.length + tok.start + name.length + 1;
+    setRequested(false);
     requestAnimationFrame(() => {
       ref.current?.setSelectionRange(pos, pos);
       setCaret(pos);
@@ -86,6 +95,9 @@ export const FormulaInput = ({
       <input
         {...rest}
         ref={ref}
+        data-formula-input={graphMode ? "graph" : "table"}
+        autoComplete="off"
+        spellCheck={false}
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -100,13 +112,24 @@ export const FormulaInput = ({
         onSelect={(e) => setCaret((e.target as HTMLInputElement).selectionStart ?? 0)}
         onFocus={(e) => {
           setFocused(true);
+          setCaret(e.currentTarget.selectionStart ?? value.length);
           rest.onFocus?.(e);
         }}
         onBlur={(e) => {
           setFocused(false);
+          setRequested(false);
           onBlur?.(e);
         }}
         onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && (e.code === "Space" || e.key === " ")) {
+            e.preventDefault();
+            e.stopPropagation();
+            setCaret(e.currentTarget.selectionStart ?? value.length);
+            setHi(0);
+            setDismissed(false);
+            setRequested(true);
+            return;
+          }
           if (open) {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();

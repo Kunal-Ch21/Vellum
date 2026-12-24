@@ -4,6 +4,7 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { isAndroidApp } from "./android-storage";
 import { normalizeConfig } from "./board-helpers";
 import { validateImport } from "./import-validate";
 import {
@@ -36,31 +37,59 @@ interface FolderHandle {
     }>;
   }>;
 }
+export interface UpdateState {
+  phase: string;
+  automatic?: boolean;
+  version?: string;
+  build?: number;
+  message?: string;
+  releaseVersion?: string;
+  releaseBuild?: number;
+  totalBytes?: number;
+  downloadedBytes?: number;
+}
 export interface FolderStatus {
   folder: string | null;
   available: boolean;
+  displayName?: string;
+  provider?: string;
+  readGranted?: boolean;
+  writeGranted?: boolean;
+  persisted?: boolean;
+  canCreate?: boolean;
+  probePassed?: boolean;
+  testedAt?: number;
+  stage?: string;
+  error?: string | undefined;
 }
 export interface WorkspacePayload {
+  savedAt?: number;
+  folderPending?: boolean;
+  folderName?: string | null;
   version: string;
   board: unknown;
   config: unknown;
 }
 interface NativeFiles {
   onOpen?: (callback: () => void) => () => void;
-  invoke: (action: string, data?: unknown) => Promise<any>;
+  invoke: (action: string, data?: unknown) => Promise<unknown>;
 }
 declare global {
   interface Window {
     vellumFiles?: NativeFiles;
-    vellumUpdates?: { invoke: (action: string) => Promise<any> };
+    vellumUpdates?: { invoke: (action: string) => Promise<UpdateState> };
     showDirectoryPicker?: () => Promise<FolderHandle>;
   }
 }
-const native = Capacitor.isNativePlatform() ? registerPlugin<NativeFiles>("VellumFiles") : null;
+const native = Capacitor.isNativePlatform()
+  ? registerPlugin<{ invoke: (options: { action: string; data?: unknown }) => Promise<unknown> }>(
+      "VellumFiles",
+    )
+  : null;
 let handle: FolderHandle | null = null;
 let diskTree: TreeSnapshot = emptyTree();
 let folderStatus: FolderStatus = { folder: null, available: false };
-function metadata(mode: "get" | "put", value?: unknown, key = "folder"): Promise<any> {
+function metadata<T = unknown>(mode: "get" | "put", value?: unknown, key = "folder"): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open("vellum-file-grants", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("grants");
@@ -70,34 +99,85 @@ function metadata(mode: "get" | "put", value?: unknown, key = "folder"): Promise
         tx = db.transaction("grants", mode === "get" ? "readonly" : "readwrite"),
         s = tx.objectStore("grants"),
         r = mode === "get" ? s.get(key) : s.put(value, key);
-      r.onsuccess = () => resolve(r.result);
+      r.onsuccess = () => resolve(r.result as T);
       r.onerror = () => reject(r.error);
       tx.oncomplete = () => db.close();
     };
   });
 }
-const bridge = () =>
-  window.vellumFiles ??
-  (native
-    ? { invoke: (action: string, data?: unknown) => native.invoke({ action, data } as never) }
-    : null);
+const bridge = () => {
+  const api =
+    window.vellumFiles ??
+    (native
+      ? { invoke: (action: string, data?: unknown) => native.invoke({ action, data }) }
+      : null);
+  // Native/IPC is an untyped trust boundary; callers name the expected response.
+  return api
+    ? {
+        invoke: <T = unknown>(action: string, data?: unknown) =>
+          api.invoke(action, data) as Promise<T>,
+      }
+    : null;
+};
 export async function initializeFolder() {
   const api = bridge();
-  if (api) folderStatus = await api.invoke("status");
+  if (api) folderStatus = await api.invoke<FolderStatus>("status");
   else {
-    handle = await metadata("get").catch(() => null);
+    handle = await metadata<FolderHandle | null>("get").catch(() => null);
     if (handle)
       folderStatus = {
         folder: handle.name,
         available: (await handle.queryPermission({ mode: "readwrite" })) === "granted",
       };
   }
+  folderChanged();
   return folderStatus;
 }
 export const getFolderStatus = () => folderStatus;
-export const markFolderUnavailable = () => {
+function folderChanged() {
+  if (isAndroidApp()) window.dispatchEvent(new Event("vellum:folder-status"));
+}
+export const markFolderUnavailable = (error?: unknown) => {
   folderStatus.available = false;
+  if (isAndroidApp() && error && !folderStatus.error)
+    folderStatus.error = error instanceof Error ? error.message : String(error);
+  folderChanged();
 };
+export async function checkAndroidFolder(probe = false) {
+  if (!isAndroidApp()) throw Error("Folder diagnostics are only available in the Android app.");
+  const api = bridge();
+  if (!api)
+    throw Error("Android folder bridge is unavailable. Open the installed APK, not the website.");
+  const previous = { ...folderStatus };
+  try {
+    const status: FolderStatus = await api.invoke<FolderStatus>(probe ? "probeFolder" : "status");
+    // A successful grant check must not erase a workspace conflict or failed write.
+    folderStatus = {
+      ...status,
+      available: status.available && previous.available,
+      error: previous.error ?? status.error,
+    };
+    if (probe && status.available) folderStatus = { ...status, error: previous.error };
+    folderChanged();
+    return { ...folderStatus };
+  } catch (error) {
+    markFolderUnavailable(error);
+    throw error;
+  }
+}
+let androidSelection: { status: FolderStatus; tree: TreeSnapshot } | null = null;
+export async function finishAndroidFolder(commit: boolean) {
+  const saved = androidSelection;
+  if (!saved) return;
+  if (commit) await bridge()!.invoke("commitFolder");
+  else {
+    await bridge()!.invoke("cancelFolder");
+    folderStatus = saved.status;
+    diskTree = saved.tree;
+  }
+  androidSelection = null;
+  folderChanged();
+}
 export async function chooseFolder(): Promise<{
   folder: string;
   existing: WorkspacePayload | null;
@@ -106,17 +186,38 @@ export async function chooseFolder(): Promise<{
   if (api) {
     const previousStatus = { ...folderStatus },
       previousTree = diskTree;
-    const r = await api.invoke("choose");
-    if (!r) return null;
+    const r = await api.invoke<{
+      cancelled?: boolean;
+      folder: string;
+      existing?: WorkspacePayload | null;
+    } | null>("choose");
+    if (!r || r.cancelled || !r.folder) return null;
     try {
-      folderStatus = { folder: r.folder, available: true };
+      if (isAndroidApp()) {
+        androidSelection = { status: previousStatus, tree: previousTree };
+        const status: FolderStatus = await api.invoke<FolderStatus>("probeFolder");
+        folderStatus = { ...status };
+        if (!status.available || !status.probePassed)
+          throw Error(status.error ?? "Folder access test was not confirmed by Android.");
+      } else folderStatus = { folder: r.folder, available: true };
       r.existing = await readFolder();
-      await api.invoke("commitFolder");
-      return r;
+      if (!isAndroidApp()) await api.invoke("commitFolder");
+      folderChanged();
+      return { folder: r.folder, existing: r.existing ?? null };
     } catch (e) {
       await api.invoke("cancelFolder").catch(() => {});
+      androidSelection = null;
       folderStatus = previousStatus;
       diskTree = previousTree;
+      if (isAndroidApp()) {
+        // Preserve the attempted folder's failure for the UI, not a fake success.
+        window.dispatchEvent(
+          new CustomEvent("vellum:folder-connect-error", {
+            detail: e instanceof Error ? e.message : String(e),
+          }),
+        );
+        folderChanged();
+      }
       throw e;
     }
   }
@@ -257,16 +358,20 @@ async function browserWrite(plan: TreePlan) {
   for (const p of plan.removeDirectories)
     try {
       await handle?.removeEntry(p);
-    } catch {} // Never recursively remove user directories.
+    } catch {
+      /* Optional browser capability or preference storage is unavailable; retain the current state. */
+    } // Never recursively remove user directories.
 }
 export async function readFolder(): Promise<WorkspacePayload | null> {
   const api = bridge();
-  diskTree = api ? await api.invoke("readTree") : await browserTree();
+  diskTree = api ? await api.invoke<TreeSnapshot>("readTree") : await browserTree();
   if (diskTree.files.some((f) => f.path === META || /\.nlm$/i.test(f.path)))
     return readDirectory(diskTree);
   let legacy: WorkspacePayload | null = null;
-  if (api) legacy = await api.invoke("read");
-  else if (handle)
+  if (api) {
+    legacy = await api.invoke<WorkspacePayload | null>("read");
+    if (isAndroidApp() && (legacy as unknown as { empty?: boolean })?.empty) legacy = null;
+  } else if (handle)
     for (const name of ["Vellum.workspace.json", "Vellum.vlm"]) {
       try {
         legacy = JSON.parse(await (await (await handle.getFileHandle(name)).getFile()).text());
@@ -292,7 +397,12 @@ export async function readFolder(): Promise<WorkspacePayload | null> {
 async function performWriteFolder(payload: WorkspacePayload) {
   if (!folderStatus.folder && !handle) return;
   if (!folderStatus.available)
-    throw Error("Reconnect your notes folder before saving. Changes remain in recovery storage.");
+    throw Error(
+      isAndroidApp()
+        ? (folderStatus.error ??
+            "Folder access is not verified. Tap Grant folder access inside Vellum Settings. Device recovery is separate.")
+        : "Reconnect your notes folder before saving. Changes remain in recovery storage.",
+    );
   const api = bridge();
   try {
     const { plan, snapshot } = planDirectory(
@@ -303,12 +413,35 @@ async function performWriteFolder(payload: WorkspacePayload) {
     else await browserWrite(plan);
     diskTree = snapshot;
     folderStatus.available = true;
+    if (isAndroidApp()) {
+      delete folderStatus.error;
+      folderChanged();
+    }
   } catch (e) {
-    folderStatus.available = false;
+    if (isAndroidApp()) markFolderUnavailable(e);
+    else folderStatus.available = false;
     window.dispatchEvent(new Event("vellum:folder-unavailable"));
     throw e;
   }
 }
+interface OriginalFileHandle {
+  name: string;
+  getFile: () => Promise<File>;
+  requestPermission: (options: { mode: string }) => Promise<string>;
+}
+export interface OriginalLink {
+  id: string;
+  name: string;
+}
+export interface OriginalPreview {
+  name: string;
+  kind: string;
+  text: string;
+}
+export function originalFile(action: "pickFile", id?: string): Promise<OriginalLink | null>;
+export function originalFile(action: "filePreview", id?: string): Promise<OriginalPreview>;
+export function originalFile(action: "reveal", id?: string): Promise<unknown>;
+export function originalFile(action: "openAssociated", id?: string): Promise<OriginalLink | null>;
 export async function originalFile(
   action: "pickFile" | "filePreview" | "reveal" | "openAssociated",
   id?: string,
@@ -320,7 +453,9 @@ export async function originalFile(
       throw Error(
         "Browsers cannot reveal originals in the system file manager. Use the native app.",
       );
-    const browser = window as typeof window & { showOpenFilePicker?: () => Promise<any[]> };
+    const browser = window as typeof window & {
+      showOpenFilePicker?: () => Promise<OriginalFileHandle[]>;
+    };
     if (action === "pickFile") {
       if (!browser.showOpenFilePicker)
         throw Error("This browser does not support live original-file links. Use the native app.");
@@ -331,7 +466,7 @@ export async function originalFile(
       await metadata("put", handle, "file-" + key);
       return { id: key, name: handle.name };
     }
-    const fileHandle = await metadata("get", undefined, "file-" + id);
+    const fileHandle = await metadata<OriginalFileHandle | null>("get", undefined, "file-" + id);
     if (!fileHandle) throw Error("File permission missing; link the original again.");
     if ((await fileHandle.requestPermission({ mode: "read" })) !== "granted")
       throw Error("File access was not granted.");
@@ -368,7 +503,9 @@ export function writeFolder(payload: WorkspacePayload) {
   return folderWrites;
 }
 const nativeUpdates = Capacitor.isNativePlatform()
-  ? registerPlugin<{ invoke: (options: { action: string }) => Promise<any> }>("VellumUpdates")
+  ? registerPlugin<{ invoke: (options: { action: string }) => Promise<UpdateState> }>(
+      "VellumUpdates",
+    )
   : null;
 export const updateBridge = () =>
   window.vellumUpdates ??

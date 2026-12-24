@@ -4,6 +4,8 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { menuContains } from "@/lib/menu-scope";
+import { useNativeMenuDismiss } from "./useNativeMenuDismiss";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 interface Position {
   top: number;
@@ -20,7 +22,9 @@ export function useAnchoredMenu(
   width?: number,
   height = 288,
   align: "left" | "right" = "left",
+  nested = false,
 ) {
+  useNativeMenuDismiss(open, [anchor, popup], close, !nested);
   const [position, setPosition] = useState<Position | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -36,10 +40,14 @@ export function useAnchoredMenu(
         return;
       }
       const vv = window.visualViewport;
+      const navigationInset = el.closest('[role="dialog"]')
+        ? 0
+        : (document.querySelector<HTMLElement>(".android-workspace-nav")?.getBoundingClientRect()
+            .height ?? 0);
       const left = vv?.offsetLeft ?? 0,
         top = vv?.offsetTop ?? 0,
         right = left + (vv?.width ?? innerWidth),
-        bottom = top + (vv?.height ?? innerHeight);
+        bottom = top + (vv?.height ?? innerHeight) - navigationInset;
       const r = el.getBoundingClientRect();
       let clipTop = top,
         clipBottom = bottom,
@@ -75,14 +83,26 @@ export function useAnchoredMenu(
       const below = bottom - r.bottom - 14,
         above = r.top - top - 14;
       const down = below >= desired || below >= above;
-      const maxHeight = Math.max(0, Math.min(height, down ? below : above));
+      // A nested editor may overlap its trigger rather than clip useful controls
+      // into the tiny space above/below it (especially with a phone keyboard).
+      const maxHeight = Math.max(
+        0,
+        Math.min(height, nested ? bottom - top - 16 : down ? below : above),
+      );
       if (maxHeight < 36) {
         closeRef.current();
         return;
       }
       const actual = Math.min(desired, maxHeight);
       const next = {
-        top: down ? r.bottom + 6 : Math.max(top + 8, r.top - actual - 6),
+        top: nested
+          ? Math.max(
+              top + 8,
+              Math.min(down ? r.bottom + 6 : r.top - actual - 6, bottom - actual - 8),
+            )
+          : down
+            ? r.bottom + 6
+            : Math.max(top + 8, r.top - actual - 6),
         left: Math.max(left + 8, Math.min(align === "right" ? r.right - w : r.left, right - w - 8)),
         width: w,
         maxHeight,
@@ -102,7 +122,7 @@ export function useAnchoredMenu(
     };
     const down = (event: PointerEvent) => {
       const t = event.target as Node;
-      if (!anchor.current?.contains(t) && !popup.current?.contains(t)) closeRef.current();
+      if (!menuContains(anchor.current, t) && !menuContains(popup.current, t)) closeRef.current();
     };
     place();
     const observer = new ResizeObserver(place);
@@ -121,7 +141,7 @@ export function useAnchoredMenu(
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
     };
-  }, [open, anchor, popup, width, height, align]);
+  }, [open, anchor, popup, width, height, align, nested]);
   return {
     position,
     ready: !!position,

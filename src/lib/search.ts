@@ -1,3 +1,4 @@
+import { structuredText } from "./structured";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -29,6 +30,10 @@ export interface SearchHit {
 
 const blockText = (b: Block): string => {
   switch (b.type) {
+    case "checklist":
+    case "structure":
+    case "algorithm":
+      return structuredText(b);
     case "text":
     case "heading":
       return b.text;

@@ -164,14 +164,82 @@ it("undoes note content and metadata across views while rebuilding status column
   };
   const a = {
     ...b,
-    tasks: { a: { ...b.tasks['a'], title: "Changed", status: "done" as const, blocks: [] } },
+    tasks: { a: { ...b.tasks["a"], title: "Changed", status: "done" as const, blocks: [] } },
     columns: { todo: [], inprogress: [], done: ["a"] },
   };
   const e = boardHistory(b, a)!;
   const u = applyHistory(a, e, "before");
-  expect(u.tasks['a']!.title).toBe("a");
-  expect(u.tasks['a']!.blocks.length).toBeGreaterThan(0);
+  expect(u.tasks["a"]!.title).toBe("a");
+  expect(u.tasks["a"]!.blocks.length).toBeGreaterThan(0);
   expect(u.columns.inprogress).toEqual(["a"]);
   expect(u.columns.done).toEqual([]);
-  expect(applyHistory(u, e, "after").tasks['a']!.title).toBe("Changed");
+  expect(applyHistory(u, e, "after").tasks["a"]!.title).toBe("Changed");
+});
+
+describe("compact disconnected layouts", () => {
+  const loose = Array.from({ length: 16 }, (_, i) => ({
+    ...task(String(i)),
+    width: 288,
+    height: 240,
+  }));
+  const nonOverlap = (tasks: typeof loose, positions: ReturnType<typeof treeLayout>) => {
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    expect(new Set(positions.map((p) => p.id)).size).toBe(tasks.length);
+    for (let i = 0; i < positions.length; i++)
+      for (let j = i + 1; j < positions.length; j++) {
+        const a = positions[i]!,
+          b = positions[j]!,
+          ta = byId.get(a.id)!,
+          tb = byId.get(b.id)!;
+        expect(
+          a.position.x + ta.width <= b.position.x ||
+            b.position.x + tb.width <= a.position.x ||
+            a.position.y + ta.height <= b.position.y ||
+            b.position.y + tb.height <= a.position.y,
+        ).toBe(true);
+      }
+  };
+  for (const [name, layout] of [
+    ["tree", treeLayout],
+    ["radial", radialLayout],
+  ] as const) {
+    it(`${name} packs unattached notes in both axes, without empty branch gaps`, () => {
+      const p = layout(loose, []);
+      nonOverlap(loose, p);
+      expect(new Set(p.map((n) => n.position.x)).size).toBeGreaterThan(1);
+      expect(new Set(p.map((n) => n.position.y)).size).toBeGreaterThan(1);
+      expect(
+        Math.max(...p.map((n) => n.position.x)) - Math.min(...p.map((n) => n.position.x)),
+      ).toBeLessThan(1800);
+      expect(
+        layout(loose, [
+          { id: "external", source: "missing", target: "0" },
+          { id: "self", source: "0", target: "0" },
+        ]),
+      ).toEqual(p);
+      expect(layout([], [])).toEqual([]);
+    });
+    it(`${name} packs mixed-size connected groups and keeps the overall center`, () => {
+      const mixed = loose.map((t, i) => ({
+        ...t,
+        width: i % 2 ? 500 : 288,
+        height: i % 3 ? 240 : 540,
+      }));
+      const edges = [
+        { id: "a", source: "0", target: "1" },
+        { id: "b", source: "2", target: "3" },
+      ];
+      const p = centeredLayout(mixed, layout(mixed, edges));
+      nonOverlap(mixed, p);
+      const oldX =
+        (Math.min(...mixed.map((t) => t.pos.x)) +
+          Math.max(...mixed.map((t) => t.pos.x + t.width))) /
+        2;
+      const nextX =
+        (Math.min(...p.map((n) => n.position.x)) +
+          Math.max(...p.map((n) => n.position.x + mixed.find((t) => t.id === n.id)!.width))) /
+        2;
+      expect(nextX).toBeCloseTo(oldX);
+    });
+  }
 });

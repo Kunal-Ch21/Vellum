@@ -32,7 +32,7 @@ export function safeName(value: string) {
   let name =
     value
       .normalize("NFC")
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+      .replace(/[<>:"/\\|?*\p{Cc}]/gu, "_")
       .replace(/[. ]+$/g, "")
       .trim()
       .slice(0, 90) || "Untitled";

@@ -1,0 +1,253 @@
+.vellum-color-trigger {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--card);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.vellum-color-trigger *,
+label:has(> .vellum-color-trigger),
+label:has(> .vellum-color-trigger) > span {
+  cursor: pointer;
+}
+.vellum-color-trigger:hover {
+  border-color: var(--ring);
+}
+.vellum-color-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.vellum-color-trigger:disabled,
+.vellum-color-trigger:disabled * {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.vellum-color-swatch {
+  display: block;
+  width: 100%;
+  min-height: 20px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #80808055;
+}
+.vellum-color-menu {
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--popover);
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow:
+    0 16px 48px #0004,
+    0 2px 8px #0002;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  text-align: left;
+  isolation: isolate;
+}
+.vellum-color-menu > header,
+.vellum-color-menu > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+.vellum-color-menu > header {
+  border-bottom: 1px solid var(--border);
+}
+.vellum-color-menu > header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vellum-color-menu > header button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.vellum-color-menu > footer {
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+}
+.vellum-color-menu > footer button {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+.vellum-color-menu button,
+.vellum-color-menu input[type="range"] {
+  cursor: pointer;
+}
+.vellum-color-menu button:focus-visible,
+.vellum-color-menu [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.vellum-color-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.vellum-color-plane {
+  position: relative;
+  min-height: 128px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background-image: linear-gradient(to top, #000, #0000), linear-gradient(to right, #fff, #fff0);
+  cursor: crosshair;
+  touch-action: none;
+  outline-offset: 2px;
+}
+.vellum-color-plane > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 100%;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1px #0009,
+    0 1px 3px #0008;
+  pointer-events: none;
+}
+.vellum-color-hue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vellum-color-hue > span,
+.vellum-color-caption,
+.vellum-color-hex label > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.vellum-color-hue input {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  appearance: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  border-radius: 7px;
+  border: 1px solid #80808055;
+  touch-action: pan-y;
+}
+.vellum-color-hue input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 30px;
+  background: #fff;
+  border: 2px solid #374151;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.vellum-color-hue input::-moz-range-thumb {
+  width: 10px;
+  height: 26px;
+  background: #fff;
+  border: 2px solid #374151;
+  border-radius: 5px;
+}
+.vellum-color-hex {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.vellum-color-comparison {
+  display: flex;
+  flex: 0 0 76px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.vellum-color-comparison span {
+  flex: 1;
+}
+.vellum-color-hex label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+.vellum-color-hex input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: ui-monospace, monospace;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: text;
+}
+.vellum-color-hex input[aria-invalid="true"] {
+  border-color: var(--danger-strong);
+}
+.vellum-color-error {
+  color: var(--danger-strong);
+  font-size: 11px;
+  margin: 0;
+}
+.vellum-color-presets {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.vellum-color-presets > button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 1px solid #80808066;
+  border-radius: 6px;
+}
+.vellum-color-presets > button[aria-pressed="true"] {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.vellum-color-presets svg {
+  color: white;
+  mix-blend-mode: difference;
+}
+@media (pointer: coarse) {
+  .vellum-color-trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .vellum-color-menu > header button,
+  .vellum-color-menu > footer button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .vellum-color-hex input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .vellum-color-hue input {
+    min-height: 36px;
+  }
+}

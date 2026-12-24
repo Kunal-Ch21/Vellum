@@ -1,0 +1,85 @@
+{
+  "releases": [
+    {
+      "version": "2.0.1",
+      "build": 2026122401,
+      "date": "2026-12-24",
+      "title": "AI arrives in your notebook",
+      "kind": "major",
+      "summary": "An optional AI Mode that proposes real, editable blocks and waits for your approval.",
+      "changes": [
+        [
+          "added",
+          "AI Mode beside your notes: create, rewrite and organise with a preview, Apply or Discard, and Undo"
+        ],
+        ["added", "Ask AI inside any note with /ai, using this note and any others you choose"],
+        [
+          "added",
+          "Bring your own API key, run a local model with Ollama, or use Manual AI by copy and paste"
+        ],
+        [
+          "added",
+          "Find pictures with or without AI, with safe search always on and the source shown"
+        ],
+        [
+          "added",
+          "Ready-made tools that run on your device: summaries, quizzes, flashcards, tidy-ups and more"
+        ],
+        ["added", "Saved chats, usage statistics and a model name on every reply"],
+        ["added", "Lists carry on by themselves, and a formatting menu for symbols and bullets"],
+        [
+          "fixed",
+          "Double-clicking a note file while Vellum is open now imports it instead of showing an error"
+        ],
+        ["polish", "Dimmed pop-ups, themed chart tooltips and clearer export outlines"]
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-23",
+      "title": "Colour and comfort",
+      "kind": "feature",
+      "summary": "An in-app colour picker and tidier phone controls.",
+      "changes": [
+        ["added", "Custom colour picker with hex, presets and recent colours"],
+        ["fixed", "Priority colours in Notes and button outlines on phones"],
+        ["polish", "Compact, centred Canvas layouts"]
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-12-13",
+      "title": "Find your way back",
+      "kind": "feature",
+      "summary": "Better navigation on narrow windows and phones.",
+      "changes": [
+        ["fixed", "The selected note is remembered between Notes, Canvas and restarts"],
+        ["added", "One-finger hold menus on the Canvas"],
+        ["polish", "Settings navigation stays put while its content scrolls"]
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-12-07",
+      "title": "Room to grow",
+      "kind": "feature",
+      "summary": "Structures, documents and a more capable editor.",
+      "changes": [
+        ["added", "Data structure and algorithm blocks"],
+        ["added", "Focal zoom, find in note and richer exports"]
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-07",
+      "title": "The first page",
+      "kind": "launch",
+      "summary": "Notes, folders and a connected Canvas for Windows, Android and the web.",
+      "changes": [
+        ["added", "Rich notes with tables, charts, graphs and code"],
+        ["added", "A visual Canvas that connects the same notes"],
+        ["added", "Local-first storage with no account"]
+      ]
+    }
+  ]
+}

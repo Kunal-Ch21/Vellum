@@ -1,3 +1,4 @@
+import { structuredHtml, structuredText } from "./structured";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
@@ -20,6 +21,10 @@ export const noteMarkdown = (t: Task) =>
   t.blocks
     .map((b) => {
       switch (b.type) {
+        case "checklist":
+        case "structure":
+        case "algorithm":
+          return structuredText(b);
         case "text":
           return b.text;
         case "heading":
@@ -57,34 +62,48 @@ const esc = (v: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-export const noteHTML = (t: Task, graphics?: ExportGraphics) =>
+/** The line drawn round each block when "outlines" is ticked. Lines inside content are separate. */
+export const outlineCSS = (color: string) =>
+  `.vellum-block{border:1px solid ${color};border-radius:8px;padding:8pt 10pt;margin:8pt 0}.vellum-block>*:first-child{margin-top:0}.vellum-block>*:last-child{margin-bottom:0}`;
+export const noteHTML = (t: Task, graphics?: ExportGraphics, outlines = false) =>
   `<article><h1>${esc(t.title)}</h1>` +
   t.blocks
     .map((b) => {
-      if (b.type === "text") return parseMarkdown(b.text);
-      if (b.type === "heading") return `<h2>${esc(b.text)}</h2>`;
-      if (b.type === "code") return `<pre><code>${esc(b.code)}</code></pre>`;
-      if (b.type === "image")
-        return b.images
-          .filter((i) => /^data:image\//.test(i.src))
-          .map(
-            (i) =>
-              `<figure><img src="${esc(i.src)}" alt="${esc(i.caption)}"><figcaption>${esc(i.caption)}</figcaption></figure>`,
-          )
-          .join("");
-      if (b.type === "table")
-        return `<h3>${esc(b.name)}</h3><table><thead><tr>${b.columns.map((c) => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => "<tr>" + b.columns.map((c) => `<td>${esc(r.cells[c.id] ?? "")}</td>`).join("") + "</tr>").join("")}</tbody></table>`;
-      const image = graphics?.get(t.id + ":" + b.id);
-      if (image)
-        return `<figure><h3>${esc(b.title)}</h3><img src="${image}" alt="${esc(b.title || b.type)}"></figure>`;
-      return `<pre>${esc(b.type === "graph" ? b.title + "\n" + b.series.map((s) => s.expr).join("\n") : `${b.title} (${b.kind}) — see source table data`)}</pre>`;
+      const html = blockHTML(t, b, graphics);
+      return outlines ? `<div class="vellum-block">${html}</div>` : html;
     })
     .join("") +
   "</article>";
-export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: ExportTheme) {
+function blockHTML(t: Task, b: Task["blocks"][number], graphics?: ExportGraphics) {
+  if (b.type === "checklist" || b.type === "structure" || b.type === "algorithm")
+    return structuredHtml(b);
+  if (b.type === "text") return parseMarkdown(b.text);
+  if (b.type === "heading") return `<h2>${esc(b.text)}</h2>`;
+  if (b.type === "code") return `<pre><code>${esc(b.code)}</code></pre>`;
+  if (b.type === "image")
+    return b.images
+      .filter((i) => /^data:image\//.test(i.src))
+      .map(
+        (i) =>
+          `<figure><img src="${esc(i.src)}" alt="${esc(i.caption)}"><figcaption>${esc(i.caption)}</figcaption></figure>`,
+      )
+      .join("");
+  if (b.type === "table")
+    return `<h3>${esc(b.name)}</h3><table><thead><tr>${b.columns.map((c) => `<th>${esc(c.name)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => "<tr>" + b.columns.map((c) => `<td>${esc(r.cells[c.id] ?? "")}</td>`).join("") + "</tr>").join("")}</tbody></table>`;
+  const image = graphics?.get(t.id + ":" + b.id);
+  if (image)
+    return `<figure><h3>${esc(b.title)}</h3><img src="${image}" alt="${esc(b.title || b.type)}"></figure>`;
+  return `<pre>${esc(b.type === "graph" ? b.title + "\n" + b.series.map((s) => s.expr).join("\n") : `${b.title} (${b.kind}) — see source table data`)}</pre>`;
+}
+export async function exportNotes(
+  tasks: Task[],
+  format: NoteFormat,
+  theme?: ExportTheme,
+  outlines = false,
+) {
   const name =
     (tasks.length === 1 ? tasks[0]!.title : "Vellum notes")
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+      .replace(/[<>:"/\\|?*\p{Cc}]/gu, "_")
       .slice(0, 90) || "Vellum notes";
   const graphics =
     format === "docx" || format === "html"
@@ -109,6 +128,7 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
         new Paragraph({ text: t.title, heading: HeadingLevel.TITLE, pageBreakBefore: idx > 0 }),
       );
       for (const b of t.blocks) {
+        const first = children.length;
         if (b.type === "table") {
           children.push(new Paragraph({ text: b.name, heading: HeadingLevel.HEADING_2 }));
           children.push(
@@ -162,7 +182,13 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
             }
             if (image.caption) children.push(new Paragraph(image.caption));
           }
-        } else if ((b.type === "chart" || b.type === "graph") && graphics.has(t.id + ":" + b.id)) {
+        } else if (
+          (b.type === "chart" ||
+            b.type === "graph" ||
+            b.type === "structure" ||
+            b.type === "algorithm") &&
+          graphics.has(t.id + ":" + b.id)
+        ) {
           const data = graphics.get(t.id + ":" + b.id)!;
           const image = new Image();
           image.src = data;
@@ -185,14 +211,19 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
           children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
         else {
           const text =
-            b.type === "text"
-              ? b.text
-              : b.type === "code"
-                ? b.code
-                : b.type === "graph"
-                  ? b.title + "\n" + b.series.map((s) => s.expr).join("\n")
-                  : `${b.title} (${b.kind}) — chart data is preserved in the source table; use PDF for the visual chart.`;
-          for (const line of text.split("\n"))
+            b.type === "checklist" || b.type === "structure" || b.type === "algorithm"
+              ? structuredText(b)
+              : b.type === "text"
+                ? b.text
+                : b.type === "code"
+                  ? b.code
+                  : b.type === "graph"
+                    ? b.title + "\n" + b.series.map((s) => s.expr).join("\n")
+                    : `${b.title} (${b.kind}) — chart data is preserved in the source table; use PDF for the visual chart.`;
+          for (const line of (b.type === "text"
+            ? text.replace(/\\([\\`*_~[\](){}<>#+\-.!|])/g, "$1")
+            : text
+          ).split("\n"))
             children.push(
               new Paragraph({
                 children: [
@@ -203,6 +234,17 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
                 ],
               }),
             );
+        }
+        if (outlines && children.length > first) {
+          const inside = children.splice(first);
+          children.push(
+            new Table({
+              width: { size: 100, type: "pct" },
+              margins: { top: 100, bottom: 100, left: 140, right: 140 },
+              rows: [new TableRow({ children: [new TableCell({ children: inside })] })],
+            }),
+            new Paragraph(""),
+          );
         }
       }
     }
@@ -267,7 +309,8 @@ export async function exportNotes(tasks: Task[], format: NoteFormat, theme?: Exp
           (theme
             ? `<style>body{background:${theme.background};color:${theme.foreground};${theme.backgroundImage ? `background-image:${theme.backgroundImage};background-size:cover;background-position:center;` : ""}}pre,th{background:${theme.elevated}}td,th,article+article{border-color:${theme.border}}a,h1,h2,h3{color:${theme.accent}}</style>`
             : "") +
-          tasks.map((t) => noteHTML(t, graphics)).join("\n") +
+          (outlines ? `<style>${outlineCSS(theme?.border ?? "#c9cdd2")}</style>` : "") +
+          tasks.map((t) => noteHTML(t, graphics, outlines)).join("\n") +
           "</body></html>",
       ],
       { type: "text/html" },

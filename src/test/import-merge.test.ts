@@ -58,10 +58,7 @@ describe("mergeImportedTasks", () => {
     expect(result.board.tasks["new"]?.tags[0]?.color).toBe("#456789");
     expect(result.config).toEqual({
       ...config,
-      allTags: [
-        ...config.allTags,
-        { name: "Fresh", color: "#00ff00", textColor: "#000000" },
-      ],
+      allTags: [...config.allTags, { name: "Fresh", color: "#00ff00", textColor: "#000000" }],
     });
   });
 

@@ -26,7 +26,7 @@ export function extentFor(tasks: Task[]): CanvasExtent {
   ];
 }
 /** Directed spanning forest. Cross-links/cycles remain in data, never cause recursion. */
-export function treeLayout(tasks: Task[], edges: BoardEdge[], horizontal = false) {
+function treeComponentLayout(tasks: Task[], edges: BoardEdge[], horizontal = false) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const ids = tasks.map((t) => t.id);
   const links = new Map(ids.map((id) => [id, [] as string[]]));
@@ -146,7 +146,7 @@ export function centeredLayout(
   }));
 }
 /** Directed radial forest: each source-side handle determines the branch quadrant. */
-export function radialLayout(tasks: Task[], edges: BoardEdge[]) {
+function radialComponentLayout(tasks: Task[], edges: BoardEdge[]) {
   const byId = new Map(tasks.map((t) => [t.id, t])),
     seen = new Set<string>(),
     positions = new Map<string, { x: number; y: number }>(),
@@ -169,8 +169,15 @@ export function radialLayout(tasks: Task[], edges: BoardEdge[]) {
   };
   for (const root of [...roots, ...tasks]) {
     if (seen.has(root.id)) continue;
-    let origin = { x: component * 2200, y: 0 };
-    while (!free(root.id, origin)) origin.x += 600;
+    // Multiple directed roots can belong to the same connected component.
+    // Search nearby space, not a fixed 2200px strip per root.
+    let origin = { x: 0, y: 0 };
+    while (!free(root.id, origin)) {
+      component++;
+      const angle = component * 2.399963229728653;
+      const radius = 420 * Math.sqrt(component);
+      origin = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+    }
     positions.set(root.id, origin);
     seen.add(root.id);
     component++;
@@ -208,4 +215,86 @@ export function radialLayout(tasks: Task[], edges: BoardEdge[]) {
     }
   }
   return result;
+}
+
+/** Pack disconnected groups as measured rectangles, rather than one endless row.
+ * Connections only influence nodes in their own group; unrelated/hidden edges
+ * cannot create empty radial branches. All traversals are iterative for cycles.
+ */
+function componentLayout(
+  tasks: Task[],
+  edges: BoardEdge[],
+  layout: (tasks: Task[], edges: BoardEdge[]) => ReturnType<typeof treeComponentLayout>,
+) {
+  if (!tasks.length) return [];
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const links = new Map(tasks.map((t) => [t.id, new Set<string>()]));
+  const valid = edges.filter(
+    (e) => e.source !== e.target && byId.has(e.source) && byId.has(e.target),
+  );
+  for (const e of valid) {
+    links.get(e.source)!.add(e.target);
+    links.get(e.target)!.add(e.source);
+  }
+  const seen = new Set<string>();
+  const groups: { tasks: Task[]; edges: BoardEdge[] }[] = [];
+  const groupOf = new Map<string, number>();
+  for (const task of tasks) {
+    if (seen.has(task.id)) continue;
+    const ids = [task.id];
+    seen.add(task.id);
+    for (let i = 0; i < ids.length; i++) {
+      for (const id of links.get(ids[i]!)!) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          ids.push(id);
+        }
+      }
+    }
+    for (const id of ids) groupOf.set(id, groups.length);
+    groups.push({ tasks: ids.map((id) => byId.get(id)!), edges: [] });
+  }
+  for (const edge of valid) groups[groupOf.get(edge.source)!]!.edges.push(edge);
+  const boxes = groups.map((group) => {
+    const positions = layout(group.tasks, group.edges);
+    const x = Math.min(...positions.map((p) => p.position.x));
+    const y = Math.min(...positions.map((p) => p.position.y));
+    const width =
+      Math.max(...positions.map((p) => p.position.x + (byId.get(p.id)!.width ?? 248))) - x;
+    const height =
+      Math.max(...positions.map((p) => p.position.y + (byId.get(p.id)!.height ?? 240))) - y;
+    return { positions, x, y, width, height };
+  });
+  if (boxes.length === 1) return boxes[0]!.positions;
+  const gap = 100;
+  const targetWidth = Math.max(
+    ...boxes.map((b) => b.width),
+    Math.sqrt(boxes.reduce((sum, b) => sum + (b.width + gap) * (b.height + gap), 0)),
+  );
+  let x = 0,
+    y = 0,
+    rowHeight = 0;
+  return boxes.flatMap((b) => {
+    if (x > 0 && x + b.width > targetWidth) {
+      x = 0;
+      y += rowHeight + gap;
+      rowHeight = 0;
+    }
+    const positions = b.positions.map((p) => ({
+      id: p.id,
+      position: { x: p.position.x - b.x + x, y: p.position.y - b.y + y },
+    }));
+    x += b.width + gap;
+    rowHeight = Math.max(rowHeight, b.height);
+    return positions;
+  });
+}
+
+export function treeLayout(tasks: Task[], edges: BoardEdge[], horizontal = false) {
+  return componentLayout(tasks, edges, (group, links) =>
+    treeComponentLayout(group, links, horizontal),
+  );
+}
+export function radialLayout(tasks: Task[], edges: BoardEdge[]) {
+  return componentLayout(tasks, edges, radialComponentLayout);
 }

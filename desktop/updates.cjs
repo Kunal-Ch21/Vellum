@@ -8,7 +8,7 @@ const fs = require("node:fs/promises"),
   path = require("node:path"),
   crypto = require("node:crypto"),
   { spawn } = require("node:child_process");
-const BUILD = 2026120507;
+const BUILD = require("./package.json").vellumBuild;
 module.exports = ({ app, ipcMain, dialog, trusted }) => {
   let release = null,
     downloaded = null,
@@ -17,9 +17,23 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
     busy = false;
   const pref = path.join(app.getPath("userData"), "updates.json");
   let automatic = false;
-  fs.readFile(pref, "utf8")
+  const preferencesReady = fs
+    .readFile(pref, "utf8")
     .then((s) => (automatic = !!JSON.parse(s).automatic))
     .catch(() => {});
+  let downloadedBytes = 0,
+    totalBytes = 0;
+  const state = () => ({
+    phase,
+    message,
+    automatic,
+    version: app.getVersion(),
+    build: BUILD,
+    downloadedBytes,
+    totalBytes,
+    releaseVersion: release?.version,
+    releaseBuild: release?.build,
+  });
   const allowed = (url) => {
     const u = new URL(url);
     return (
@@ -79,7 +93,8 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
   }
   ipcMain.handle("vellum-updates", async (event, action) => {
     if (!trusted(event)) throw Error("Untrusted window");
-    if (action === "status") return { phase, message, automatic, build: BUILD };
+    await preferencesReady;
+    if (action === "status") return state();
     if (action === "toggle") {
       automatic = !automatic;
       await fs.writeFile(pref, JSON.stringify({ automatic }));
@@ -91,6 +106,8 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
       if (!release || release.build <= BUILD) throw Error("Check for an available update first.");
       busy = true;
       try {
+        downloadedBytes = 0;
+        totalBytes = release.bytes;
         phase = "downloading";
         message = "Downloading update…";
         const response = await fetch(release.url, { signal: AbortSignal.timeout(180000) });
@@ -101,7 +118,10 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
           bytes += chunk.length;
           if (bytes > release.bytes) throw Error("Update is larger than its declared size.");
           chunks.push(chunk);
+          downloadedBytes = bytes;
         }
+        phase = "verifying";
+        message = "Verifying downloaded file…";
         const data = Buffer.concat(chunks);
         if (
           data.length !== release.bytes ||
@@ -110,21 +130,22 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
           throw Error("Update verification failed. Nothing was installed.");
         downloaded = path.join(app.getPath("temp"), "Vellum-verified-update.exe");
         await fs.writeFile(downloaded, data);
-        phase = "ready";
-        message = "Verified. Ready to install and restart.";
-        const answer = await dialog.showMessageBox({
-          type: "question",
-          title: "Install Vellum update?",
-          message: "Save your work, install the verified update and restart Vellum?",
-          buttons: ["Cancel", "Install and restart"],
-          defaultId: 0,
-          cancelId: 0,
+        phase = "saving";
+        message = "Saving your notes before updating…";
+        await event.sender.executeJavaScript("window.vellumFlush()");
+        phase = "launching";
+        message = "Starting extraction and update. Vellum will reopen when installation finishes.";
+        // Keep the real NSIS progress window; --updated skips only setup/finish pages.
+        const installer = spawn(downloaded, ["--updated", "--force-run"], {
+          detached: true,
+          stdio: "ignore",
         });
-        if (answer.response === 1) {
-          await event.sender.executeJavaScript("window.vellumFlush()");
-          spawn(downloaded, ["/S", "--force-run"], { detached: true, stdio: "ignore" }).unref();
-          app.quit();
-        }
+        await new Promise((resolve, reject) => {
+          installer.once("spawn", resolve);
+          installer.once("error", reject);
+        });
+        installer.unref();
+        app.quit();
       } catch (e) {
         phase = "error";
         message = e.message;
@@ -132,9 +153,7 @@ module.exports = ({ app, ipcMain, dialog, trusted }) => {
         busy = false;
       }
     } else if (action !== "toggle") throw Error("Unsupported update action");
-    return { phase, message, automatic, build: BUILD };
+    return state();
   });
-  setTimeout(async () => {
-    if (automatic) await check();
-  }, 10000);
+  // The shared renderer checks once at launch after the user's preference is loaded.
 };

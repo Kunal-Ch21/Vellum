@@ -4,6 +4,9 @@
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { AndroidWorkspaceNav } from "./AndroidWorkspaceNav";
+import { hasNativeUI } from "@/lib/native-ui";
+import { isAndroidApp } from "@/lib/android-storage";
 import { createPortal } from "react-dom";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import { revealMenuItem } from "@/lib/menu-navigation";
@@ -13,6 +16,7 @@ import { isDemo } from "@/lib/demo-board";
 import { LogoMark } from "@/components/site/LogoMark";
 import { useEffect, useMemo, useDeferredValue, useRef, useState } from "react";
 import {
+  Sparkles,
   Check,
   BookOpen,
   Network,
@@ -20,6 +24,7 @@ import {
   Download,
   HelpCircle,
   ListFilter,
+  SlidersHorizontal,
   Plus,
   Search,
   Settings,
@@ -219,6 +224,8 @@ export const TopBar = ({
   tasks,
   onOpenTask,
 }: TopBarProps) => {
+  const android = isAndroidApp();
+  const [androidTools, setAndroidTools] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -272,11 +279,12 @@ export const TopBar = ({
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
         {/* Row 1 — brand, new task, search, settings, help */}
-        <div className="flex items-center gap-2">
+        <div className="workspace-primary-row flex items-center gap-2">
           <a
             data-app-brand
-            href="/"
-            title="Vellum home"
+            href={hasNativeUI() ? undefined : "/"}
+            aria-label={hasNativeUI() ? "Vellum" : "Vellum home"}
+            title={hasNativeUI() ? "Vellum" : "Vellum home"}
             className="flex shrink-0 items-center gap-2 mr-1"
           >
             <LogoMark />
@@ -286,14 +294,14 @@ export const TopBar = ({
           </a>
           <button
             onClick={onAddTask}
-            className="btn-primary h-[2.375rem] shrink-0 px-3 shadow-card"
+            className="workspace-new-note btn-primary h-[2.375rem] shrink-0 px-3 shadow-card"
             title="Add new note"
           >
             <Plus size={18} strokeWidth={2.6} />
             <span className="hidden md:inline">{layout === "notes" ? "New note" : "New note"}</span>
           </button>
 
-          {historyControls}
+          {!android && historyControls}
           {isDemo() && (
             <>
               <button
@@ -312,7 +320,7 @@ export const TopBar = ({
               </button>
             </>
           )}
-          <div className="relative min-w-0 flex-1">
+          <div className="workspace-search relative min-w-0 flex-1">
             <Search
               size={16}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -327,6 +335,11 @@ export const TopBar = ({
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 150)}
               onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setFocused(false);
+                  e.currentTarget.blur();
+                  return;
+                }
                 if (!hits.length) return;
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
@@ -338,8 +351,6 @@ export const TopBar = ({
                   e.preventDefault();
                   const selectedHit = hits[active] ?? hits[0];
                   if (selectedHit) open(selectedHit.task);
-                } else if (e.key === "Escape") {
-                  setFocused(false);
                 }
               }}
               placeholder="Search notes, tags, content…"
@@ -361,7 +372,7 @@ export const TopBar = ({
                   <span>
                     {hits.length} best match{hits.length === 1 ? "" : "es"}
                   </span>
-                  <span className="hidden sm:inline">↑↓ to move · Enter to open</span>
+                  {!android && <span className="hidden sm:inline">↑↓ to move · Enter to open</span>}
                 </div>
                 <ul className="max-h-80 overflow-y-auto p-1">
                   {hits.map((h, i) => (
@@ -391,20 +402,54 @@ export const TopBar = ({
             ) : null}
           </div>
 
-          <button onClick={onSettings} className="icon-button shrink-0" title="Settings">
+          <button
+            onClick={onSettings}
+            className="workspace-settings icon-button shrink-0"
+            title="Settings"
+          >
             <Settings size={17} />
           </button>
-          <button onClick={onHelp} className="icon-button shrink-0" title="Help & formatting">
+          {!android && !isDemo() && (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("vellum:open-ai"))}
+              className="icon-button shrink-0"
+              title="AI Mode"
+              aria-label="AI Mode"
+            >
+              <Sparkles size={17} />
+            </button>
+          )}
+          <button
+            onClick={onHelp}
+            className="workspace-help icon-button shrink-0"
+            title="Help & formatting"
+            aria-label="Help & formatting"
+          >
             <HelpCircle size={17} />
           </button>
+          {android && (
+            <button
+              className="android-tools-toggle icon-button"
+              aria-label="Filters and tools"
+              aria-expanded={androidTools}
+              onClick={() => setAndroidTools(!androidTools)}
+            >
+              <SlidersHorizontal size={18} />
+              {(priority || status || tagFilter.length > 0) && (
+                <i className="android-filter-active" />
+              )}
+            </button>
+          )}
         </div>
 
         <div className="workspace-view-switch" aria-label="Workspace layout">
           <button aria-pressed={layout === "notes"} onClick={() => onLayout?.("notes")}>
-            <BookOpen size={15} /> Notes
+            <BookOpen size={15} />
+            <span>Notes</span>
           </button>
           <button aria-pressed={layout === "canvas"} onClick={() => onLayout?.("canvas")}>
-            <Network size={15} /> Canvas
+            <Network size={15} />
+            <span>Canvas</span>
           </button>
           <span>
             {isDemo() ? (
@@ -417,7 +462,10 @@ export const TopBar = ({
           </span>
         </div>
         {/* Row 2 — filters and data actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div
+          className="workspace-secondary-row flex items-center gap-1.5 sm:gap-2"
+          data-expanded={!android || androidTools}
+        >
           <Dropdown label="Priority" icon={<ListFilter size={16} />} active={!!priority}>
             {(close) =>
               PRIORITIES.map((p) => (
@@ -516,11 +564,18 @@ export const TopBar = ({
             >
               <Upload size={17} />
             </button>
+            {/* Android providers frequently report custom extensions as binary/text.
+                No picker filter on Android; the importer validates document content. */}
             <input
               ref={fileRef}
               type="file"
               multiple
-              accept=".nlm,.vlm,.json,application/vnd.vellum.note,application/vnd.vellum.workspace,application/json"
+              accept={
+                android
+                  ? undefined
+                  : ".nlm,.vlm,.json,application/vnd.vellum.note,application/vnd.vellum.workspace,application/json"
+              }
+              aria-label="Choose Vellum files to import"
               className="hidden"
               onChange={async (e) => {
                 const files = Array.from(e.target.files ?? []);
@@ -531,6 +586,7 @@ export const TopBar = ({
           </div>
         </div>
 
+        {android && androidTools && <div className="android-extra-tools">{historyControls}</div>}
         {tagFilter.length ? (
           <div className="flex flex-wrap items-center gap-1.5">
             {tagFilter.map((name) => {
@@ -555,6 +611,9 @@ export const TopBar = ({
           </div>
         ) : null}
       </div>
+      {android && (
+        <AndroidWorkspaceNav layout={layout ?? "notes"} {...(onLayout ? { onLayout } : {})} />
+      )}
     </header>
   );
 };

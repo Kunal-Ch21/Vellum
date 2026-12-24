@@ -1,14 +1,22 @@
+import { StructuredBoundary } from "./StructuredBoundary";
+import { makeDiagram, freshVisuals } from "@/lib/structured";
+import type { StructureKind } from "@/types/structured";
+import { ChecklistView, DiagramView, StructuredBlockEditor } from "./StructuredBlocks";
 /*!
  * Vellum project attribution
  * Project maintainer: KUNAL CHERALA
  * Canonical repository: https://github.com/Kunal-Ch21/Vellum
  * Third-party notices and licenses remain applicable.
  */
+import { editorAnchor } from "@/lib/editor-anchor";
+import { isAndroidApp } from "@/lib/android-storage";
 import { NoteTextField } from "./NoteTextField";
+import { EditorSelect } from "./EditorSelect";
 import { Suspense, lazy, memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Code2, GripVertical, Plus, Trash2 } from "lucide-react";
 import { BlockPalette } from "./BlockPalette";
+import { AskAi } from "@/components/ai/AskAi";
 import { ImageGroupEditor, ImageGroupView } from "./ImageGroup";
 import { TableBlockEditor, TableBlockView } from "./TableBlockEditor";
 import { makeBlock } from "@/lib/blocks";
@@ -44,54 +52,112 @@ const ChartFallback = () => (
 
 /* ---------------- read-only stack ---------------- */
 
-const BlockView = memo(({ block, blocks }: { block: Block; blocks: Block[] }) => {
-  switch (block.type) {
-    case "heading":
-      return block.text ? <h3 className="text-base font-bold">{block.text}</h3> : null;
-    case "text":
-      return block.text ? (
-        <div className="md-body" dangerouslySetInnerHTML={{ __html: parseMarkdown(block.text) }} />
-      ) : null;
-    case "code":
-      return (
-        <section className="overflow-hidden rounded-lg border border-border bg-elevated">
-          <header className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
-            <Code2 size={14} />
-            {CODE_LANGUAGES.find((item) => item.value === block.language)?.label ?? "Plain text"}
-          </header>
-          <pre className="task-code-view overflow-x-auto p-3 font-mono text-xs leading-relaxed">
-            <code dangerouslySetInnerHTML={{ __html: highlightCode(block.code, block.language) }} />
-          </pre>
-        </section>
-      );
-    case "image":
-      return <ImageGroupView block={block} />;
-    case "table":
-      return <TableBlockView block={block} />;
-    case "chart":
-      return (
-        <Suspense fallback={<ChartFallback />}>
-          <ChartView block={block} blocks={blocks} />
-        </Suspense>
-      );
-    case "graph":
-      return (
-        <Suspense fallback={<ChartFallback />}>
-          <GraphView block={block} blocks={blocks} />
-        </Suspense>
-      );
-    default:
-      return null;
-  }
-});
+const BlockView = memo(
+  ({
+    block,
+    blocks,
+    onChange,
+  }: {
+    block: Block;
+    blocks: Block[];
+    onChange?: ((blocks: Block[]) => void) | undefined;
+  }) => {
+    switch (block.type) {
+      case "checklist":
+        return (
+          <StructuredBoundary
+            block={block}
+            onChange={
+              onChange
+                ? (next) => onChange(blocks.map((b) => (b.id === next.id ? next : b)))
+                : undefined
+            }
+          >
+            <ChecklistView
+              block={block}
+              onChange={
+                onChange
+                  ? (next) => onChange(blocks.map((b) => (b.id === next.id ? next : b)))
+                  : undefined
+              }
+            />
+          </StructuredBoundary>
+        );
+      case "structure":
+      case "algorithm":
+        return (
+          <StructuredBoundary
+            block={block}
+            onChange={
+              onChange
+                ? (next) => onChange(blocks.map((b) => (b.id === next.id ? next : b)))
+                : undefined
+            }
+          >
+            <DiagramView block={block} />
+          </StructuredBoundary>
+        );
+      case "heading":
+        return block.text ? <h3 className="text-base font-bold">{block.text}</h3> : null;
+      case "text":
+        return block.text ? (
+          <div
+            className="md-body"
+            dangerouslySetInnerHTML={{ __html: parseMarkdown(block.text) }}
+          />
+        ) : null;
+      case "code":
+        return (
+          <section className="overflow-hidden rounded-lg border border-border bg-elevated">
+            <header className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs font-semibold text-muted-foreground">
+              <Code2 size={14} />
+              {CODE_LANGUAGES.find((item) => item.value === block.language)?.label ?? "Plain text"}
+            </header>
+            <pre className="task-code-view overflow-x-auto p-3 font-mono text-xs leading-relaxed">
+              <code
+                dangerouslySetInnerHTML={{ __html: highlightCode(block.code, block.language) }}
+              />
+            </pre>
+          </section>
+        );
+      case "image":
+        return <ImageGroupView block={block} />;
+      case "table":
+        return <TableBlockView block={block} />;
+      case "chart":
+        return (
+          <Suspense fallback={<ChartFallback />}>
+            <ChartView block={block} blocks={blocks} />
+          </Suspense>
+        );
+      case "graph":
+        return (
+          <Suspense fallback={<ChartFallback />}>
+            <GraphView block={block} blocks={blocks} />
+          </Suspense>
+        );
+      default:
+        return null;
+    }
+  },
+);
 BlockView.displayName = "BlockView";
 
-export const BlockStackView = ({ blocks }: { blocks: Block[] }) => {
+export const BlockStackView = ({
+  blocks,
+  onChange,
+  all,
+}: {
+  /** Blocks charts and graphs may read from, when not all of them are shown. */
+  all?: Block[];
+  blocks: Block[];
+  onChange?: ((blocks: Block[]) => void) | undefined;
+}) => {
   if (!blocks.length) return null;
   return (
     <div className="flex flex-col gap-4">
       {blocks.map((b) => (
-        <BlockView key={b.id} block={b} blocks={blocks} />
+        <BlockView key={b.id} block={b} blocks={all ?? blocks} onChange={onChange} />
       ))}
     </div>
   );
@@ -124,6 +190,7 @@ const BlockRow = memo(
   ({ block, blocks, index, dragging, onChange, onGrab, onRemove }: RowProps) => (
     <div
       data-block-row
+      data-block-id={block.id}
       data-block-type={block.type}
       data-block-index={index}
       className={`rounded-xl border bg-card p-3 transition-[border-color,box-shadow] ${
@@ -167,7 +234,7 @@ const BlockRow = memo(
           value={block.text}
           onChange={(text) => onChange({ ...block, text })}
           onCommand={(type, remaining) => {
-            if (!remaining.trim()) {
+            if (type !== "ask-ai" && !remaining.trim()) {
               const replacement = makeBlock(type);
               onChange({ ...replacement, id: block.id });
             } else {
@@ -184,21 +251,21 @@ const BlockRow = memo(
         />
       ) : block.type === "code" ? (
         <div className="flex flex-col gap-2">
-          <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             Language
-            <select
+            <EditorSelect
               aria-label="Code language"
-              value={block.language}
+              value={block.language || "text"}
               onChange={(event) => onChange({ ...block, language: event.target.value })}
-              className="field max-w-48 py-1.5"
+              className="max-w-48"
             >
               {CODE_LANGUAGES.map((language) => (
                 <option key={language.value} value={language.value}>
                   {language.label}
                 </option>
               ))}
-            </select>
-          </label>
+            </EditorSelect>
+          </div>
           <textarea
             value={block.code}
             onChange={(event) => onChange({ ...block, code: event.target.value })}
@@ -218,6 +285,10 @@ const BlockRow = memo(
             className="field resize-y whitespace-pre font-mono text-xs leading-relaxed"
           />
         </div>
+      ) : block.type === "checklist" || block.type === "structure" || block.type === "algorithm" ? (
+        <StructuredBoundary block={block} onChange={onChange}>
+          <StructuredBlockEditor block={block} onChange={onChange} />
+        </StructuredBoundary>
       ) : block.type === "image" ? (
         <ImageGroupEditor block={block} onChange={(b: ImageBlock) => onChange(b)} />
       ) : block.type === "table" ? (
@@ -233,6 +304,14 @@ const BlockRow = memo(
       )}
     </div>
   ),
+  (a, b) =>
+    a.block === b.block &&
+    a.index === b.index &&
+    a.dragging === b.dragging &&
+    a.onChange === b.onChange &&
+    a.onGrab === b.onGrab &&
+    a.onRemove === b.onRemove &&
+    (!["chart", "graph"].includes(a.block.type) || a.blocks === b.blocks),
 );
 BlockRow.displayName = "BlockRow";
 
@@ -260,8 +339,8 @@ const InsertGap = ({
     <div className="absolute inset-x-6 h-px bg-primary opacity-0 transition-opacity group-hover:opacity-50" />
     <button
       onClick={() => {
-        if (touchMode && !visible) onReveal();
-        else onAdd();
+        onReveal();
+        onAdd();
       }}
       aria-label="Add block here"
       title="Add block here"
@@ -272,32 +351,53 @@ const InsertGap = ({
   </div>
 );
 
-export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: StackProps) => {
+export const BlockStackEditor = memo(({ blocks, onChange, slashFirst = false }: StackProps) => {
+  const android = isAndroidApp();
   const [palette, setPalette] = useState(false);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const [visibleInsertAt, setVisibleInsertAt] = useState<number | null>(null);
   const [drag, setDrag] = useState<BlockDrag | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [paletteAnchor, setPaletteAnchor] = useState<DOMRect | null>(null);
   const touchMode =
     typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches;
 
   /* Ctrl+Enter (or Cmd+Enter) opens the command menu anywhere in the editor. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.defaultPrevented) {
+        const target = e.target as HTMLElement;
+        if (!listRef.current?.contains(target)) return;
         e.preventDefault();
+        e.stopPropagation();
+        const row = target.closest<HTMLElement>("[data-block-index]");
+        setInsertAt(row ? Number(row.dataset["blockIndex"]) + 1 : blocks.length);
+        setPaletteAnchor(editorAnchor(target));
         setPalette(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [blocks.length]);
 
+  /** Where an "Ask AI" answer will go, while its box is open. */
+  const [asking, setAsking] = useState<number | null>(null);
   const add = useCallback(
-    (type: BlockType) => {
+    (type: BlockType | "ask-ai", kind?: StructureKind) => {
+      if (type === "ask-ai") {
+        setAsking(insertAt ?? blocks.length);
+        setPalette(false);
+        setInsertAt(null);
+        setReplaceId(null);
+        return;
+      }
       const next = [...blocks];
       const replacement = makeBlock(type);
+      if (kind && replacement.type === "structure") {
+        Object.assign(replacement, makeDiagram(kind, replacement.id));
+        freshVisuals.set(replacement.id, "edit");
+      }
       const replaceIndex = replaceId ? next.findIndex((b) => b.id === replaceId) : -1;
       if (replaceIndex >= 0) next.splice(replaceIndex, 1, replacement);
       else next.splice(insertAt ?? next.length, 0, replacement);
@@ -323,6 +423,7 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
       const index = blocks.findIndex((b) => b.id === after);
       if (index < 0) return;
       const next = [...blocks];
+      if (type === "ask-ai") return setAsking(index + 1);
       next.splice(index + 1, 0, makeBlock(type));
       onChange(next);
     };
@@ -402,6 +503,10 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
   );
 
   const openAt = (i: number) => {
+    const buttons = listRef.current?.querySelectorAll<HTMLElement>("[data-insert-gap] button");
+    setPaletteAnchor(
+      buttons?.[i]?.getBoundingClientRect() ?? listRef.current?.getBoundingClientRect() ?? null,
+    );
     setInsertAt(i);
     setPalette(true);
   };
@@ -411,6 +516,14 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
     [blocks, onChange],
   );
 
+  const rowHandlers = useRef({ update, grab, remove });
+  rowHandlers.current = { update, grab, remove };
+  const changeRow = useCallback((b: Block) => rowHandlers.current.update(b), []);
+  const grabRow = useCallback(
+    (i: number, e: React.PointerEvent) => rowHandlers.current.grab(i, e),
+    [],
+  );
+  const removeRow = useCallback((id: string) => rowHandlers.current.remove(id), []);
   const draggedBlock = drag ? blocks[drag.from] : undefined;
 
   useEffect(() => {
@@ -456,9 +569,9 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
               blocks={blocks}
               index={i}
               dragging={drag?.from === i}
-              onChange={update}
-              onGrab={grab}
-              onRemove={remove}
+              onChange={changeRow}
+              onGrab={grabRow}
+              onRemove={removeRow}
             />
             {drag && drag.to === i && drag.from < i ? (
               <div className="drop-placeholder" style={{ height: drag.height }}>
@@ -467,7 +580,7 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
             ) : null}
           </div>
         ))
-      ) : (
+      ) : slashFirst ? null : (
         <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
           Nothing here yet. Press <kbd className="font-bold">Ctrl</kbd> +{" "}
           <kbd className="font-bold">Enter</kbd> to add text, images, a table, a chart or a graph.
@@ -485,11 +598,20 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
 
       {!slashFirst && (
         <button className="btn-ghost self-start" onClick={() => openAt(blocks.length)}>
-          <Plus size={14} /> Add block (Ctrl+Enter)
+          <Plus size={14} /> {android ? "Add block" : "Add block (Ctrl+Enter)"}
+        </button>
+      )}
+      {android && slashFirst && (
+        <button
+          type="button"
+          className="android-add-block btn-ghost"
+          onClick={() => openAt(blocks.length)}
+        >
+          <Plus size={16} /> Add block
         </button>
       )}
       {slashFirst && (
-        <div className="notion-tail">
+        <div className={`notion-tail ${android && !blocks.length ? "android-empty-writing" : ""}`}>
           <NoteTextField
             value=""
             onChange={(text) => {
@@ -505,13 +627,25 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
                 );
               }
             }}
-            onCommand={(type) => onChange([...blocks, makeBlock(type)])}
+            onCommand={(type) =>
+              type === "ask-ai" ? setAsking(blocks.length) : onChange([...blocks, makeBlock(type)])
+            }
           />
         </div>
       )}
 
+      {asking !== null && (
+        <AskAi
+          blocks={blocks}
+          onClose={() => setAsking(null)}
+          onInsert={(made) =>
+            onChange([...blocks.slice(0, asking), ...made, ...blocks.slice(asking)])
+          }
+        />
+      )}
       {palette ? (
         <BlockPalette
+          anchor={paletteAnchor}
           onPick={add}
           onClose={() => {
             setPalette(false);
@@ -547,4 +681,4 @@ export const BlockStackEditor = ({ blocks, onChange, slashFirst = false }: Stack
         : null}
     </div>
   );
-};
+});
